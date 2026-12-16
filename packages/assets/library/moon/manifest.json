@@ -1,0 +1,26 @@
+{
+  "id": "moon",
+  "name": "Moon",
+  "version": "1.0.0",
+  "kind": "body",
+  "description": "The Moon with measured relief and its real pattern of dark seas.",
+  "fidelity": "measured",
+  "metresPerUnit": 1000000,
+  "radiiKm": { "equatorial": 1738.1, "polar": 1736.0, "mean": 1737.4 },
+  "nodes": {
+    "Moon": "Root. Local +X is 0° longitude, the centre of the near side; +Y is north.",
+    "Surface": "Relief displaced from laser altimetry, with baked brightness."
+  },
+  "anchors": { "NearSide": "Surface point at 0° N, 0° E: the middle of the face we see from Earth." },
+  "materials": ["regolith"],
+  "clips": {},
+  "exaggerations": [
+    "Relief is exaggerated 5 times so craters read at video size.",
+    "Surface brightness is grouped into soft bands; the pattern is real, the contrast is not."
+  ],
+  "sources": [
+    { "title": "NASA NSSDC Moon Fact Sheet", "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html", "licence": "NASA, public information" },
+    { "title": "NASA CGI Moon Kit, elevation from LRO LOLA", "url": "https://science.nasa.gov/svs/cgi-moon-kit", "licence": "NASA media guidelines; acknowledge NASA", "file": "ldem_4_uint.tif" },
+    { "title": "NASA CGI Moon Kit, colour from LRO LROC", "url": "https://science.nasa.gov/svs/cgi-moon-kit", "licence": "NASA media guidelines; acknowledge NASA", "file": "lroc_color_poles_2k.tif" }
+  ]
+}

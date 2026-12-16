@@ -1,0 +1,16 @@
+{
+  "name": "@wonderframe/film",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./cut": "./src/film-cut.ts", "./library": "./src/creative-library.ts" },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "5.3.2",
+    "@remotion/media": "4.0.550",
+    "@wonderframe/core": "*",
+    "@wonderframe/style": "*",
+    "react": "19.3.1",
+    "remotion": "4.0.550",
+    "zod": "^4.6.7"
+  }
+}

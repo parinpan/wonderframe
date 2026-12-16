@@ -1,0 +1,600 @@
+[
+  {
+    "id": "body.earth",
+    "kind": "body",
+    "version": "2.0.0",
+    "status": "provisional",
+    "summary": "Earth at true proportions: glazed enamel seas, felted land, ice, cloud and air.",
+    "tags": [
+      "earth",
+      "space",
+      "measured"
+    ],
+    "source": "assets.bodies.earth",
+    "options": {
+      "name": "'Earth'",
+      "cover": "0.47",
+      "air": "0.7",
+      "detail": "1440",
+      "land_height": "0.075",
+      "drift": "0.0",
+      "parent": "None"
+    }
+  },
+  {
+    "id": "body.moon",
+    "kind": "body",
+    "version": "2.0.0",
+    "status": "provisional",
+    "summary": "The Moon from LRO laser altimetry and colour, finished as cast plaster.",
+    "tags": [
+      "moon",
+      "space",
+      "measured"
+    ],
+    "source": "assets.bodies.moon",
+    "options": {
+      "name": "'Moon'",
+      "relief": "4.5",
+      "detail": "1440",
+      "parent": "None"
+    }
+  },
+  {
+    "id": "character.pip",
+    "kind": "character",
+    "version": "2.0.0",
+    "status": "provisional",
+    "summary": "Pip, a wool creature in an enamel viewfinder: expressive lids and brows, bead eyes, trailing scarf.",
+    "tags": [
+      "guide",
+      "puppet",
+      "hero"
+    ],
+    "source": "assets.pip.pip",
+    "options": {
+      "name": "'Pip'",
+      "fuzz": "1.0"
+    }
+  },
+  {
+    "id": "instrument.orrery",
+    "kind": "prop",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "Hand-cranked Earth-Moon orrery. Sizes to scale, distance shortened; a red pointer marks the Moon's near side.",
+    "tags": [
+      "earth",
+      "moon",
+      "orbit",
+      "rotation",
+      "tidal-locking",
+      "explain"
+    ],
+    "source": "assets.instruments.orrery",
+    "options": {
+      "location": "(0, 0, 0)",
+      "days": "27"
+    }
+  },
+  {
+    "id": "lens.bench",
+    "kind": "lens",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "70 mm at table height: makes models feel like precious objects.",
+    "tags": [
+      "model",
+      "explain"
+    ],
+    "source": "kit.render.bench",
+    "options": {
+      "fstop": "5.6"
+    }
+  },
+  {
+    "id": "lens.portrait",
+    "kind": "lens",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "85 mm, shallow focus: characters and small wonders.",
+    "tags": [
+      "close",
+      "character"
+    ],
+    "source": "kit.render.portrait",
+    "options": {
+      "fstop": "2.0"
+    }
+  },
+  {
+    "id": "lens.vista",
+    "kind": "lens",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "50 mm, gentle falloff: a subject held inside its world.",
+    "tags": [
+      "wide",
+      "establishing"
+    ],
+    "source": "kit.render.vista",
+    "options": {
+      "fstop": "4.0"
+    }
+  },
+  {
+    "id": "lighting.deep-space",
+    "kind": "lighting",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "One hard sun, the faintest cool fill: space stays dark and bodies stay round.",
+    "tags": [
+      "space",
+      "planet"
+    ],
+    "source": "kit.light.deep_space",
+    "options": {
+      "strength": "4.0",
+      "fill": "0.035"
+    }
+  },
+  {
+    "id": "lighting.moon-and-lamp",
+    "kind": "lighting",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "Night exterior: cool moonlight on one side, human lamplight on the other, a cold rim and a lit valley.",
+    "tags": [
+      "night",
+      "exterior",
+      "character",
+      "moon"
+    ],
+    "source": "kit.light.moon_and_lamp",
+    "options": {
+      "subject": "(0, 0, 0.7)",
+      "moon": "78.0",
+      "moon_size": "1.6",
+      "warm_from": "None",
+      "warm": "22.0",
+      "rim_from": "None",
+      "rim": "170.0",
+      "valley_from": "(-6, -2, 12)",
+      "valley": "3200.0",
+      "air": "0.25"
+    }
+  },
+  {
+    "id": "lighting.workbench",
+    "kind": "lighting",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "Model on a bench at night: warm raking key, cool rim, deep falloff behind.",
+    "tags": [
+      "interior",
+      "model",
+      "explain"
+    ],
+    "source": "kit.light.workbench",
+    "options": {
+      "scale": "1.0",
+      "key": "420.0",
+      "rim": "520.0",
+      "air": "0.05"
+    }
+  },
+  {
+    "id": "lighting.workshop-night",
+    "kind": "lighting",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "Interior: amber key raking a model, blue window from the far side, a soft glow on the watcher's face.",
+    "tags": [
+      "interior",
+      "night",
+      "warm",
+      "explain"
+    ],
+    "source": "kit.light.workshop_night",
+    "options": {
+      "subject": "(0, 0, 0.5)",
+      "watcher": "(-0.8, 1.35, 0.6)",
+      "key": "330.0",
+      "window": "330.0",
+      "face": "80.0",
+      "air": "0.1"
+    }
+  },
+  {
+    "id": "material.brass",
+    "kind": "material",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "Hand-finished brass with brushed grain and darker recesses.",
+    "tags": [
+      "metal",
+      "instrument"
+    ],
+    "source": "kit.materials.brass",
+    "options": {
+      "name": "'brass'",
+      "polish": "0.3"
+    }
+  },
+  {
+    "id": "material.enamel",
+    "kind": "material",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "Glazed enamel: deep colour under a clear coat, pooled thinner at edges.",
+    "tags": [
+      "glossy",
+      "painted"
+    ],
+    "source": "kit.materials.enamel",
+    "options": {
+      "name": "'enamel'",
+      "wear": "0.25"
+    }
+  },
+  {
+    "id": "material.felt",
+    "kind": "material",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "Pressed wool: soft sheen and fine tangled fibre. Pair with kit.geometry.fuzz for close-ups.",
+    "tags": [
+      "soft",
+      "fabric"
+    ],
+    "source": "kit.materials.felt",
+    "options": {
+      "name": "'felt'",
+      "scale": "60.0",
+      "blush": "None",
+      "skinned": "False",
+      "sheen": "0.6"
+    }
+  },
+  {
+    "id": "material.fibre",
+    "kind": "material",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "Hair shader matched to a felt colour, for fuzz and grass.",
+    "tags": [
+      "soft",
+      "hair"
+    ],
+    "source": "kit.materials.fibre",
+    "options": {
+      "name": "'fibre'"
+    }
+  },
+  {
+    "id": "material.glass-bead",
+    "kind": "material",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "Polished black glass for eyes; catches whatever the character looks at.",
+    "tags": [
+      "glossy",
+      "eye"
+    ],
+    "source": "kit.materials.glass_bead",
+    "options": {
+      "name": "'glass-bead'"
+    }
+  },
+  {
+    "id": "material.glow",
+    "kind": "material",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "Pure emitted light for flames, stars and lit windows.",
+    "tags": [
+      "light"
+    ],
+    "source": "kit.materials.glow",
+    "options": {
+      "colour": "(1.0, 0.45078578283822346, 0.10702310297826761)",
+      "strength": "12.0",
+      "name": "'glow'"
+    }
+  },
+  {
+    "id": "material.leather",
+    "kind": "material",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "Worn leather for boots and straps.",
+    "tags": [
+      "soft",
+      "worn"
+    ],
+    "source": "kit.materials.leather",
+    "options": {
+      "colour": "(0.06847816984440017, 0.02315336617811041, 0.010329823029626936)",
+      "name": "'leather'"
+    }
+  },
+  {
+    "id": "material.walnut",
+    "kind": "material",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "Oiled walnut with rings that follow the timber.",
+    "tags": [
+      "wood",
+      "instrument"
+    ],
+    "source": "kit.materials.walnut",
+    "options": {
+      "name": "'walnut'",
+      "scale": "1.0",
+      "along": "'Z'"
+    }
+  },
+  {
+    "id": "motion.anticipate",
+    "kind": "choreography",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "A small dip before a big move. Peaks at 1 and returns to 0.",
+    "tags": [
+      "character"
+    ],
+    "source": "kit.motion.anticipate",
+    "options": {
+      "length": "8"
+    }
+  },
+  {
+    "id": "motion.blink",
+    "kind": "choreography",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "Lid closedness 0 to 1 for blinks at the given frames: shut fast, open slower.",
+    "tags": [
+      "character",
+      "eyes"
+    ],
+    "source": "kit.motion.blink",
+    "options": {}
+  },
+  {
+    "id": "motion.cruise",
+    "kind": "choreography",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "Gather speed, hold it steady, ease to rest: machines, orbits and anything the viewer must count.",
+    "tags": [
+      "ease",
+      "mechanism"
+    ],
+    "source": "kit.motion.cruise",
+    "options": {
+      "ramp": "0.25"
+    }
+  },
+  {
+    "id": "motion.drift",
+    "kind": "choreography",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "Slow organic wander between -1 and 1 for breath, wind and flame.",
+    "tags": [
+      "ambient",
+      "idle"
+    ],
+    "source": "kit.motion.drift",
+    "options": {
+      "period": "60.0",
+      "seed": "0.0"
+    }
+  },
+  {
+    "id": "motion.settle",
+    "kind": "choreography",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "Ease from 0 to 1, slow at both ends: cameras and considered moves.",
+    "tags": [
+      "ease"
+    ],
+    "source": "kit.motion.settle",
+    "options": {}
+  },
+  {
+    "id": "motion.snap",
+    "kind": "choreography",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "A lively move that overshoots and settles, like a body with weight.",
+    "tags": [
+      "ease",
+      "character",
+      "overshoot"
+    ],
+    "source": "kit.motion.snap",
+    "options": {
+      "bounce": "0.35"
+    }
+  },
+  {
+    "id": "performance.alive",
+    "kind": "performance",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "The layer under every Pip pose: breath, sway and a scarf that answers the wind.",
+    "tags": [
+      "idle",
+      "character"
+    ],
+    "source": "assets.pip.alive",
+    "options": {
+      "wind": "1.0",
+      "seed": "0.0"
+    }
+  },
+  {
+    "id": "performance.follow",
+    "kind": "performance",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "Pip tracks a moving thing with the head, a beat late, with brows that keep up.",
+    "tags": [
+      "curious",
+      "character"
+    ],
+    "source": "assets.performances.follow",
+    "options": {}
+  },
+  {
+    "id": "performance.notice",
+    "kind": "performance",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "Pip is elsewhere, notices something above, and is struck by it.",
+    "tags": [
+      "hook",
+      "wonder",
+      "character"
+    ],
+    "source": "assets.performances.notice",
+    "options": {}
+  },
+  {
+    "id": "prop.cottage",
+    "kind": "prop",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "Small crooked cottage with lit windows, for far hillsides.",
+    "tags": [
+      "village",
+      "night",
+      "warm"
+    ],
+    "source": "assets.props.cottage",
+    "options": {
+      "location": "(0, 0, 0)",
+      "size": "1.0",
+      "turn": "0.0",
+      "seed": "1",
+      "wall": "(0.5, 0.42, 0.4)"
+    }
+  },
+  {
+    "id": "prop.lantern",
+    "kind": "prop",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "Brass storm lantern with a live flame that lights the scene.",
+    "tags": [
+      "light",
+      "night",
+      "warm"
+    ],
+    "source": "assets.props.lantern",
+    "options": {
+      "location": "(0, 0, 0)",
+      "size": "1.0",
+      "power": "5.0",
+      "parent": "None"
+    }
+  },
+  {
+    "id": "prop.stone",
+    "kind": "prop",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "Weathered field stone; every seed is a different one.",
+    "tags": [
+      "nature",
+      "ground"
+    ],
+    "source": "assets.props.stone",
+    "options": {
+      "location": "(0, 0, 0)",
+      "size": "0.1",
+      "seed": "1"
+    }
+  },
+  {
+    "id": "set.moon-in-sky",
+    "kind": "set",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "The Moon hung in a sky, near side toward the viewer, with its own sunlight.",
+    "tags": [
+      "moon",
+      "night"
+    ],
+    "source": "assets.sets.moon_in_sky",
+    "options": {
+      "distance": "90.0",
+      "degrees": "13.0",
+      "tilt": "-18.0",
+      "strength": "5.5",
+      "detail": "1440",
+      "limb": "0.0",
+      "halo": "0.14"
+    }
+  },
+  {
+    "id": "set.moor",
+    "kind": "set",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "A mossy crest at night above layered felt hills and a lamplit village.",
+    "tags": [
+      "exterior",
+      "night",
+      "establishing"
+    ],
+    "source": "assets.sets.moor",
+    "options": {
+      "grass": "1.0",
+      "village": "True",
+      "seed": "4"
+    }
+  },
+  {
+    "id": "set.night-cloud",
+    "kind": "set",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "A thin moonlit cloud bank that can be slid across the sky.",
+    "tags": [
+      "sky",
+      "weather",
+      "transition"
+    ],
+    "source": "assets.sets.night_cloud",
+    "options": {
+      "distance": "70.0",
+      "height": "12.0",
+      "width": "60.0",
+      "depth": "7.0",
+      "density": "0.75",
+      "seed": "2.0"
+    }
+  },
+  {
+    "id": "set.workshop",
+    "kind": "set",
+    "version": "1.0.0",
+    "status": "provisional",
+    "summary": "Pip's night workshop: walnut bench, crowded shelf, lamps falling out of focus.",
+    "tags": [
+      "interior",
+      "warm",
+      "explain"
+    ],
+    "source": "assets.sets.workshop",
+    "options": {
+      "seed": "3",
+      "shelf_height": "0.18"
+    }
+  }
+]

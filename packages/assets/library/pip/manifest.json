@@ -1,0 +1,23 @@
+{
+  "id": "pip",
+  "name": "Pip",
+  "version": "1.0.0",
+  "kind": "character",
+  "description": "Provisional guide character: a small walking viewfinder, curious about whatever is in frame.",
+  "fidelity": "stylised",
+  "metresPerUnit": 1,
+  "nodes": {
+    "Pip": "Root armature. Faces +Z, stands on y = 0.",
+    "PipBody": "Single skinned mesh."
+  },
+  "anchors": { "head": "Head bone.", "hand_L": "End of the pointing arm." },
+  "materials": ["shell", "screen", "eye", "limb", "brass"],
+  "clips": {
+    "idle": { "seconds": 4, "loop": true },
+    "look": { "seconds": 1.2, "loop": false },
+    "point": { "seconds": 1.2, "loop": false },
+    "wave": { "seconds": 2, "loop": true }
+  },
+  "exaggerations": [],
+  "sources": [{ "title": "Original Wonderframe design, built in blender/build_pip.py", "licence": "Project-owned" }]
+}

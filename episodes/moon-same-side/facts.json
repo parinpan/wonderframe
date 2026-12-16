@@ -1,0 +1,83 @@
+{
+  "facts": [
+    {
+      "id": "same-face",
+      "claim": "From Earth we always see almost exactly the same side of the Moon.",
+      "scenes": [
+        "hook",
+        "no-spin"
+      ],
+      "sources": [
+        {
+          "title": "NASA, Tidal Locking",
+          "url": "https://science.nasa.gov/moon/tidal-locking/",
+          "accessed": "2026-12-16"
+        },
+        {
+          "title": "NASA, Moon Phases (libration)",
+          "url": "https://science.nasa.gov/moon/moon-phases/",
+          "accessed": "2026-12-16"
+        }
+      ],
+      "note": "The script says 'almost exactly' because the Moon appears to rock slightly (libration)."
+    },
+    {
+      "id": "one-turn-per-orbit",
+      "claim": "The Moon turns once per orbit: 27.3217 days to orbit, 655.720 hours (27.3217 days) to rotate.",
+      "scenes": [
+        "no-spin",
+        "locked"
+      ],
+      "sources": [
+        {
+          "title": "NASA NSSDC Moon Fact Sheet",
+          "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html",
+          "accessed": "2026-12-16"
+        }
+      ]
+    },
+    {
+      "id": "spin-slowed",
+      "claim": "The Moon's rotation slowed over time until it locked to its orbit.",
+      "scenes": [
+        "braking",
+        "true-scale"
+      ],
+      "sources": [
+        {
+          "title": "NASA, Tidal Locking",
+          "url": "https://science.nasa.gov/moon/tidal-locking/",
+          "accessed": "2026-12-16"
+        }
+      ]
+    },
+    {
+      "id": "distance",
+      "claim": "The Moon's semi-major axis is 384,400 km.",
+      "scenes": [
+        "true-scale"
+      ],
+      "sources": [
+        {
+          "title": "NASA NSSDC Moon Fact Sheet",
+          "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html",
+          "accessed": "2026-12-16"
+        }
+      ],
+      "note": "Real distance varies from about 357,000 to 407,000 km."
+    }
+  ],
+  "simplifications": [
+    "The orbit is drawn as a circle in one flat plane. The real orbit has eccentricity 0.0549 and is inclined 5.145° to the ecliptic.",
+    "The Moon's 6.68° axial tilt and its libration are not shown.",
+    "Orbit scenes shorten the Earth-Moon distance about 20 times; body sizes stay to scale with each other.",
+    "Earth's daily rotation and axial tilt are not shown.",
+    "The 'Seen from Earth' view lights the whole face and leaves out the Moon's phases.",
+    "The number of extra turns and the time taken in the slowdown scene are illustrative.",
+    "The star field is decorative.",
+    "Proof film: the Moon over the moor is drawn about 23 times its true width in the sky (11.4 degrees instead of about 0.5).",
+    "Proof film: the Moon's light is set to one side so its craters show, so it is slightly short of full.",
+    "Proof film: coastlines and ice are measured; drylands are placed by hand, and clouds and felt texture are decorative.",
+    "Proof film: lunar relief is exaggerated 4.5 times, or 3 times in the far-side frame."
+  ]
+}

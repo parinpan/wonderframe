@@ -1,0 +1,24 @@
+{
+  "id": "earth",
+  "name": "Earth",
+  "version": "1.0.0",
+  "kind": "body",
+  "description": "Oblate Earth with raised continents cut from real coastlines.",
+  "fidelity": "measured",
+  "metresPerUnit": 1000000,
+  "radiiKm": { "equatorial": 6378.1, "polar": 6356.8, "mean": 6371.0 },
+  "nodes": {
+    "Earth": "Root. Local +X is 0° longitude, +Y is north.",
+    "Ocean": "Sea-level ellipsoid at true radii.",
+    "Land": "Continents and islands, raised above sea level.",
+    "Ice": "Antarctica and Greenland, kept separate so they can be styled."
+  },
+  "anchors": { "NorthPole": "Surface point at 90° N." },
+  "materials": ["ocean", "land", "ice"],
+  "clips": {},
+  "exaggerations": ["Land stands a uniform 70 km above the sea so coastlines catch light. Real mean land height is under 1 km."],
+  "sources": [
+    { "title": "NASA NSSDC Moon Fact Sheet (Earth comparison column)", "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html", "licence": "NASA, public information" },
+    { "title": "Natural Earth 1:110m land", "url": "https://www.naturalearthdata.com/about/terms-of-use/", "licence": "Public domain", "file": "ne_110m_land.geojson" }
+  ]
+}

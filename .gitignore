@@ -1,0 +1,11 @@
+node_modules/
+out/
+.env
+.DS_Store
+*.blend1
+__pycache__/
+.remotion/
+*.tsbuildinfo
+packages/film/cache/
+packages/film/renders/
+episodes/*/plates/
