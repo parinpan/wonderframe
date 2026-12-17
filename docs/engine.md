@@ -12,12 +12,14 @@ words + shots ──compile──▶ plan ──survey──▶ pictures ──c
 
 ```
 projects/<id>/
-  CLAUDE.md          purpose, workflow, rules, approvals
+  CLAUDE.md          purpose, status, and what nobody may do to it
+  RULES.md           what only this film needs
   project.json       every choice, by name, and the keywords only it may use
   production.json    shots
   words/en.json      everything said or written
   pictures/          drawings and photos, if it has any
   resources/         models and sets that only it could want, if it has any
+  production.lock.json   exactly what it is made from, written by wf lock
 ```
 
 ```json
@@ -31,12 +33,13 @@ projects/<id>/
   "renderers": ["blender"],
   "compositor": "remotion",
   "narrator": null,
+  "workflow": "explainer",
   "reviews": [],
   "packs": []
 }
 ```
 
-Names are folders: the renderer `"blender"` is `extensions/renderer-blender`, and `"social/landscape"` is `landscape.json` in `extensions/formats-social`.
+Names are folders: the renderer `"blender"` is `extensions/renderer-blender`, and `"social/landscape"` is `landscape.json` in `extensions/formats-social`. `workflow` may be left out: it only brings skills.
 
 A profile may have films of its own, to show and measure what it has. They are the same, in `profiles/<profile>/films/<film>/`, and commands call one `<profile>/<film>`. They are always in that profile's look.
 
@@ -321,6 +324,27 @@ extensions/pack-kitchenware/resources/kettle/
 ## Commands
 
 `npm run wf` lists them. Every one takes a project, and `--profile=<name>` shows it in another look.
+
+### Ask where something comes from
+
+`npm run wf explain <project>` prints every value, thing, default, rule and skill that the film is made with, and the origin of each. Add words to keep only what has them all: `npm run wf explain <project> -- captions`.
+
+### Lock it, and make the final
+
+`project.json` says what you chose. `npm run wf lock <project>` writes down what that came to, in `production.lock.json`: a hash for every shot and layer, and for every file that its pictures are made from.
+
+`npm run wf final <project>` makes the film, or with `--frames=10,200` single stills of it. It refuses, and says which layers and files, when:
+
+- the film differs from its lock in anything that could change a picture, including the version of a tool
+- something it is made from is not committed to Git
+- it leans on a default that the owner has not approved, or would lose its voice
+- it is asked for in another look than its own
+
+It checks again just before publishing, so an edit during a long render publishes nothing. Beside each file goes a receipt with the commit and the hash of the lock. Whoever checks out that commit, with the tools at the versions the lock names, can draw the same film, to within the noise of rendering.
+
+- **Hashes decide, not version numbers.** A new light that the film does not use, or a raised version, changes nothing. An edit to the renderer does, even to a comment, because only drawing it again could prove otherwise.
+- **`wf lock` refuses when a shared thing changed but its owner's version did not.** Raise it first.
+- **To look rather than deliver,** use `wf frames`. Its pictures go to `.wonderframe/`, get no receipt, and it says what would have kept them from being finals.
 
 ### Work with the preview open
 

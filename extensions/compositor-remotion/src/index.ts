@@ -14,9 +14,9 @@ const remotion: Compositor = {
   id: ID,
   /** `players/index.ts` has them. Naming them here keeps a browser's code out of the engine's own process. */
   plays: ['frames', 'still'],
-  start({ cacheFolder, profile, profileFolder }) {
+  start({ root, cacheFolder, profile, profileFolder }) {
     const { skin } = partOf(profile, ID, LookSchema)
-    return new RemotionSession(join(cacheFolder, 'stages'), resolve(profileFolder, skin))
+    return new RemotionSession(join(cacheFolder, 'stages'), resolve(profileFolder, skin), root)
   },
 }
 

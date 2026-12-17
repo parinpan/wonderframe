@@ -398,7 +398,7 @@ test('what a preview shows is the film, apart from the pictures', async () => {
   const prepared: FilmIngredients[] = []
   const { openStudio } = await open(new Keeper(), watching(prepared))
   const studio = openStudio()
-  await studio.film('draft')
+  await studio.draft()
   const { problems, ...preview } = await studio.asItStands(await studio.compileFromKept())
   const words = ({ shots, ...film }: FilmIngredients) => ({
     ...film,

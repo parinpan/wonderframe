@@ -28,6 +28,8 @@ export class ProjectFolder {
   constructor(
     readonly id: string,
     root: string = workspace.projects,
+    /** What `wf` calls it, which for a profile's own film begins with the profile. */
+    readonly called: string = id,
   ) {
     if (!/^[a-z][a-z0-9-]*$/.test(id)) throw new Error(`"${id}" is not a project id`)
     this.path = join(root, id)

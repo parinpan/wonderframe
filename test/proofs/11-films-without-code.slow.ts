@@ -47,7 +47,7 @@ test('a film of words and a drawing holds no code, and can be made', async () =>
   expect(files.map(({ name }) => extname(name)).sort()).toEqual(['.json', '.json', '.json', '.svg'])
   const studio = await open()
   expect((await studio.check()).unmeasured).toEqual([])
-  await access(await studio.film('draft'))
+  await access(await studio.draft())
 })
 
 test('what it draws is what it says: the title in its place, and the drawing in its place, half there as it fades', async () => {

@@ -80,7 +80,7 @@ test('each film can say which defaults it leans on', async () => {
 test('a default that nobody approved is said in a draft, and refused in a final', async () => {
   await usually({ ...APPROVED, approved: null })
   const [garden, kitchen] = [await workspace.studio('garden'), await workspace.studio('kitchen')]
-  const refusal = /leans on defaults that nobody approved[\s\S]*hamper\.open/
-  await expect(kitchen.film('final')).rejects.toThrow(refusal)
+  const refusal = /hamper\.open.*a default that nobody approved/
+  await expect(kitchen.final()).rejects.toThrow(refusal)
   expect((await garden.compile()).assumed).toEqual([])
 })

@@ -17,7 +17,7 @@ test('a voice recorded while a film is being finished does not reach it', async 
     const projectPath = join(folder, 'project')
     const ingredients = { name: 'film', shots, style: {}, players: {}, projectPath }
     const stages = join(folder, 'stages')
-    await new RemotionSession(stages, 'a-skin').prepare(ingredients as unknown as FilmIngredients)
+    await new RemotionSession(stages, 'a-skin', stages).prepare(ingredients as unknown as FilmIngredients)
     await writeFile(voice, 'the second take')
 
     const staged = (await readdir(stages, { recursive: true })).find((name) => name.endsWith('one.mp3')) ?? ''
@@ -81,7 +81,7 @@ test('only players that a film needs are bundled with it', async () => {
     const shots = [{ id: 'one', layers: [{ name: 'globe', mask: null, source }] }]
     const players = { 'yard/globe': '/yard/globe.tsx', 'yard/hedge': '/yard/hedge.tsx' }
     const film = { name: 'film', shots, style: {}, players, projectPath: folder }
-    await new RemotionSession(join(folder, 'stages'), '/a-skin.tsx').prepare(film as unknown as FilmIngredients)
+    await new RemotionSession(join(folder, 'stages'), '/a-skin.tsx', folder).prepare(film as unknown as FilmIngredients)
     const entry = (await readdir(folder)).find((name) => name.startsWith('entry-')) ?? ''
     const text = await readFile(join(folder, entry), 'utf8')
     expect(text).toContain('"/yard/globe.tsx"')

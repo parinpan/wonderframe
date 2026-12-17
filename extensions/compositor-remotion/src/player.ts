@@ -1,4 +1,4 @@
-import type { Style } from '@wonderframe/core'
+import type { FilmStyle } from '@wonderframe/core'
 import type { ComponentType } from 'react'
 
 /**
@@ -12,7 +12,7 @@ export interface PlayerProps {
   readonly frame: number
   /** Of its box, in pixels. */
   readonly size: { readonly width: number; readonly height: number }
-  readonly style: Style
+  readonly style: FilmStyle
   /** Where one of the source's files is served. */
   readonly fileAt: (name: string) => string
 }

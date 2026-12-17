@@ -140,7 +140,10 @@ export class ControlTracks {
     name: Name,
   ): NonNullable<Control['default']>[Name] {
     const value = shared?.[name]
-    if (shared && value !== undefined) this.assume({ what: `${USUAL[name]} of "${target}"`, approved: shared.approved })
+    if (shared && value !== undefined) {
+      const { because, approved } = shared
+      this.assume({ what: `${USUAL[name]} of "${target}"`, value, because, approved })
+    }
     return value
   }
 

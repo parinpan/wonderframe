@@ -5,7 +5,7 @@ import type { Inspection, Level } from './meaning'
 import type { MeasuredPlaces } from './places'
 import type { Profile } from './profile'
 import type { Catalogue, Resource, Shaped } from './resource'
-import type { Style } from './style'
+import type { FilmStyle } from './style'
 import type { Survey } from './survey'
 
 /*
@@ -61,6 +61,19 @@ export interface Endurance {
 export interface RenderContext extends ExtensionContext {
   /** Everyone whose resources this film may use. */
   readonly owners: readonly ResourceOwner[]
+}
+
+/**
+ * All that a result is made from besides what it was asked for. The same things give the same answer on any computer, so
+ * that a film can be held to it.
+ */
+export interface MadeFrom {
+  /** What else it goes by, as plain data, such as its part of the look and how carefully it draws. */
+  readonly told: unknown
+  /** The SHA-256 of every file that could change it, by its path from the repository. One outside keeps its whole path. */
+  readonly files: Readonly<Record<string, string>>
+  /** The exact version of every program and package it uses. */
+  readonly tools: Readonly<Record<string, string>>
 }
 
 /** One layer for a renderer to draw. `plan` is whatever its kind makes, and every value in it is worked out. */
@@ -128,6 +141,8 @@ export interface RenderSession {
   readonly kept?: KeptWork
   /** Makes whichever of these frames are missing. When it is told to stop, what it finished stays. */
   draw(drawing: Drawing, quality: Quality, frames: readonly number[], stop?: AbortSignal): Promise<Source>
+  /** Optional: without it, nobody could tell whether a final is still the film that was locked, so none is made. */
+  madeFrom?(drawing: Drawing, quality: Quality): Promise<MadeFrom>
   /** Optional: what a frame costs. */
   measure?(drawing: Drawing, quality: Quality, frames: readonly number[]): Promise<FrameCost>
   /** Optional: draws this many frames without stopping, and says whether it slowed or swelled. */
@@ -161,7 +176,7 @@ export interface FilmIngredients {
   readonly name: string
   readonly durationInFrames: number
   readonly shots: readonly FilmShot[]
-  readonly style: Style
+  readonly style: FilmStyle
   /** Files that play sources the compositor does not know itself, by the name of the player. */
   readonly players: Readonly<Record<string, string>>
   /** Audio paths are relative to here. */
@@ -186,6 +201,8 @@ export interface CompositorSession {
   /** Frames of a shot of this length that a storyboard shows. */
   boardFrames(durationInFrames: number): readonly number[]
   prepare(ingredients: FilmIngredients): Promise<PreparedFilm>
+  /** Optional, as for a renderer. Reads every file again, so that an edit since the last time is seen. */
+  madeFrom?(ingredients: FilmIngredients): Promise<MadeFrom>
   /** Optional: opens a window in which a film in progress plays. */
   preview?(film: FilmInProgress): Promise<PreviewWindow>
 }

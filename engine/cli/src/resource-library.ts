@@ -4,8 +4,9 @@ import { Catalogue, isAbout, madeOf, type Resource, type ResourceOwner, Resource
 import { readData } from './data-file'
 import { exists } from './exists'
 
-const RESOURCES = 'resources'
-const DEFINITION = 'resource.json'
+/** In each owner's folder. */
+export const RESOURCES = 'resources'
+export const DEFINITION = 'resource.json'
 
 /**
  * The resources one film may use: its own, its profile's, and those of the packs of both. Each is found by its name

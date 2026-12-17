@@ -1,5 +1,5 @@
 import { Audio } from '@remotion/media'
-import type { FilmIngredients, Speech, Style } from '@wonderframe/core'
+import type { FilmIngredients, FilmStyle, Speech } from '@wonderframe/core'
 import { AbsoluteFill, Sequence, staticFile, useCurrentFrame } from 'remotion'
 import { Layers } from './layers'
 import type { Players } from './player'
@@ -43,7 +43,7 @@ export function FilmVideo({ shots, style, skin, players }: DressedFilmProps) {
 }
 
 interface PicturesProps extends Pick<ServedShot, 'layers'> {
-  readonly style: Style
+  readonly style: FilmStyle
   readonly players: Players
 }
 
@@ -53,7 +53,7 @@ function Pictures(props: PicturesProps) {
 
 interface WordsProps {
   readonly shot: ServedShot
-  readonly style: Style
+  readonly style: FilmStyle
   readonly skin: Skin
 }
 

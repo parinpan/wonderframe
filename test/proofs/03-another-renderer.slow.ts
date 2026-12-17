@@ -246,7 +246,7 @@ test('one film, one word apart: the same plans, and the same things in the same 
 })
 
 test('and both become a film through the same compositor', async () => {
-  const films = await Promise.all(PLANNED.map(async (renderer) => (await studioIn(renderer)).film('draft')))
+  const films = await Promise.all(PLANNED.map(async (renderer) => (await studioIn(renderer)).draft()))
   expect((await Promise.all(films.map((file) => stat(file)))).every(({ size }) => size > 10_000)).toBe(true)
   const stills = await Promise.all(
     PLANNED.map(async (renderer) => (await studioIn(renderer)).stills([0, LAST], 'draft')),

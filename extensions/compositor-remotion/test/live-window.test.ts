@@ -77,7 +77,7 @@ test('whoever is reading the film while it changes reads a whole one', async () 
 
 test('a preview knows every player there is, since the next edit may need another', async () => {
   const players = { 'yard/globe': '/yard/globe.tsx', 'yard/hedge': '/yard/hedge.tsx' }
-  await new RemotionSession(join(folder, 'stages'), 'a-skin').preview({ ...film(), name: 'film', players })
+  await new RemotionSession(join(folder, 'stages'), 'a-skin', folder).preview({ ...film(), name: 'film', players })
   const entry = (await readdir(folder)).find((name) => name.startsWith('entry-')) ?? ''
   const text = await readFile(join(folder, entry), 'utf8')
   expect(text).toContain('/yard/hedge.tsx')

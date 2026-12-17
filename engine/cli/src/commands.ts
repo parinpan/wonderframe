@@ -4,6 +4,7 @@ import { Benchmark } from './benchmark'
 import { Installed } from './installed'
 import { timeJobs } from './job-times'
 import { LivePreview } from './live-preview'
+import { codeFromElsewhere } from './own-code'
 import { ProjectFolder, spokenLines } from './project-folder'
 import { finishedProjects, isFinished, ProtectedFiles } from './protected-files'
 import { RecordingSession } from './recording-session'
@@ -75,6 +76,13 @@ const COMMANDS: Readonly<Record<string, Command>> = {
         )
     },
   },
+  explain: {
+    usage: '[terms]',
+    summary: 'every value, thing, default, rule and skill that a film is made with, and where each comes from',
+    async run({ studio, details }) {
+      console.log(await studio.explain(details))
+    },
+  },
   survey: {
     usage: '[--calibrate]',
     summary: 'compile, then check every shot through the camera, without rendering',
@@ -115,7 +123,7 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     usage: '',
     summary: 'low-sample film with captions and labels',
     async run({ studio }) {
-      console.log(await studio.film('draft'))
+      console.log(await studio.draft())
     },
   },
   preview: {
@@ -123,20 +131,28 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     summary: 'open a window that shows the film as it is, follows every edit, and draws what is missing',
     run: ({ folder, project, places }) => new LivePreview(folder.path, () => new Studio(folder, project, places)).run(),
   },
-  final: {
+  lock: {
     usage: '',
-    summary: 'full-quality film',
+    summary: 'write down exactly what the film is made from; a final refuses anything else',
     isExport: true,
     async run({ studio }) {
-      console.log(await studio.film('final'))
+      console.log((await studio.lock()).join('\n') || 'nothing changed since it was last locked')
+    },
+  },
+  final: {
+    usage: '[--frames=10,200]',
+    summary: 'full-quality film, or stills of it, from exactly what is locked and committed, with a receipt',
+    isExport: true,
+    async run({ studio, options: { frames } }) {
+      console.log((await studio.final(frames === undefined ? undefined : framesIn(frames))).join('\n'))
     },
   },
   frames: {
     usage: '--frames=10,200',
-    summary: 'full-quality stills',
-    async run({ studio, options }) {
-      if (!options.frames) throw new Error('say which: --frames=10,200')
-      console.log((await studio.stills(options.frames.split(',').map(Number), 'final')).join('\n'))
+    summary: 'full-quality stills to look at and compare, whatever state the film is in',
+    async run({ studio, options: { frames } }) {
+      if (!frames) throw new Error('say which: --frames=10,200')
+      console.log((await studio.stills(framesIn(frames), 'final')).join('\n'))
     },
   },
   open: {
@@ -192,13 +208,11 @@ export async function runCommand(
   const command = COMMANDS[name]
   if (!command) throw new Error(name ? `there is no command "${name}"\n${usage()}` : usage())
   if (!id) throw new Error(`name a project: wf ${name} <project> ${command.usage}`)
-  if (command.isExport && options.profile) {
-    throw new Error('--profile is for looking; to export in another look, choose that profile in the project')
-  }
   const { folder: shelf, name: film } = where.shelfOf(id)
-  const folder = new ProjectFolder(film, shelf)
+  const folder = new ProjectFolder(film, shelf, id)
   if (await isFinished(folder.path))
     throw new Error(`${id} is finished, so nothing is made from it: try wf verify ${id}`)
+  if (command.isExport) await mayExport(id, options, where)
   const project = await new Installed(where).open(folder, options.profile)
   for (const note of project.notes) console.log(`- ${note}`)
   const places = {
@@ -207,6 +221,15 @@ export async function runCommand(
     outputFolder: options.profile ? join(where.outputOf(id), `as-${project.profile.id}`) : where.outputOf(id),
   }
   return command.run({ folder, project, places, studio: new Studio(folder, project, places), details, options })
+}
+
+/** Only the film's own look leaves the studio, and only made with this repository's code. */
+async function mayExport(id: string, { profile }: CommandOptions, where: Workspace): Promise<void> {
+  if (profile)
+    throw new Error('--profile is for looking; to export in another look, choose that profile in the project')
+  const elsewhere = await codeFromElsewhere(where.root)
+  if (elsewhere.length > 0)
+    throw new Error(`${id} would be made with code from elsewhere:\n  ${elsewhere.join('\n  ')}`)
 }
 
 async function verify(ids: readonly string[], where: Workspace): Promise<void> {
@@ -224,6 +247,11 @@ async function verify(ids: readonly string[], where: Workspace): Promise<void> {
 
 function lengthOf({ shots, durationInFrames, fps }: Cut): string {
   return `${shots.length} shots, ${(durationInFrames / fps).toFixed(1)} s`
+}
+
+/** Studio says which of them the film does not have. */
+function framesIn(text: string): number[] {
+  return text.split(',').map((each) => (each.trim() === '' ? Number.NaN : Number(each)))
 }
 
 function countFrom(text: string): number {

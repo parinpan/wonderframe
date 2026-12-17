@@ -57,6 +57,7 @@ export type {
   FrameCost,
   KeptPictures,
   KeptWork,
+  MadeFrom,
   Narrator,
   NarratorSession,
   PreparedFilm,
@@ -111,7 +112,7 @@ export {
 } from './production'
 export { ProductionCompiler, ProductionProblems } from './production-compiler'
 export { type Profile, ProfileSchema, partOf } from './profile'
-export { type ChosenRenderer, type Project, type ProjectChoices, ProjectSchema } from './project'
+export { type ChosenRenderer, type Project, type ProjectChoices, ProjectSchema, type UsedPackage } from './project'
 export type { Edges, Rectangle } from './rectangle'
 export {
   Catalogue,
@@ -134,6 +135,6 @@ export type { Assume, Assumption } from './shared-default'
 export { askedTwice, filesNeeded, type LayerContext, resourcesNeeded, ShotLayers } from './shot-layers'
 export { type Sight, shareSeen, shareShown, sightOf } from './sight'
 export { estimateSpeech } from './speech-estimate'
-export { captionArea, fitProfile, pictureArea, type Style, type StylePart } from './style'
+export { captionArea, type FilmStyle, filmStyleOf, fitProfile, pictureArea, type Style, type StylePart } from './style'
 export { type Survey, SurveySchema } from './survey'
 export { type ShotReview, SurveyReview } from './survey-review'

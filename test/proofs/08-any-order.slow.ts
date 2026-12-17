@@ -78,7 +78,7 @@ describe('in a finished film with a layer drawn live', () => {
   async function everyWay() {
     const alone = await stills(MOMENTS)
     const backwards = await stills(MOMENTS.toReversed())
-    const video = await framesOfVideo(await (await workspace.studio('flat')).film('draft'), MOMENTS)
+    const video = await framesOfVideo(await (await workspace.studio('flat')).draft(), MOMENTS)
     return { alone, backwards, video }
   }
 

@@ -32,6 +32,8 @@ export const ProjectSchema = z.strictObject({
   narrator: z.string(choiceOf('narrator')).nullable(),
   /** Standards this project must meet. An empty list is a choice too. */
   reviews: z.array(z.string(), choiceOf('review')),
+  /** The way of working that whoever makes it follows: `explainer` is `extensions/workflow-explainer`. No picture depends on it. */
+  workflow: NameSchema.optional(),
   /** Packs it uses besides its profile, for what they add. */
   packs: z.array(z.string(), choiceOf('pack')),
   /** Where this film departs from its profile. Those for another profile than the one in use are left alone. */
@@ -50,6 +52,16 @@ export interface ChosenRenderer {
   readonly part: Renderer
 }
 
+/** Somebody's work that a film is made with. */
+export interface UsedPackage {
+  readonly name: string
+  readonly version: string
+  /** Absolute. */
+  readonly folder: string
+  /** How the film came to it, such as `the profile's pack`. */
+  readonly because: string
+}
+
 /** The same project with every name looked up and loaded. Nothing is inherited, so everything is here. */
 export interface Project {
   readonly id: string
@@ -63,6 +75,8 @@ export interface Project {
   readonly narrator: Narrator | null
   /** Everyone whose resources it may use: itself, its profile, and the packs of both. */
   readonly owners: readonly ResourceOwner[]
+  /** All that it is made with, the engine too. */
+  readonly packages: readonly UsedPackage[]
   /** What it may ask for by meaning, such as `staging/tabletop`. */
   readonly meanings: Readonly<Record<string, Meaning>>
   /** Names that mean the same in any look, by the kind of name, such as `Light`. Only editors read it. */

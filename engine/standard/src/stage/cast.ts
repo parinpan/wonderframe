@@ -237,7 +237,10 @@ export class StageCast {
         if (said !== undefined && !values.includes(said)) {
           report(`"${path}" has no option ${name}=${said}; it has ${values.join(', ')}`)
         }
-        if (said === undefined && shared) assume({ what: `"${name}" of "${path}"`, approved: shared.approved })
+        if (said === undefined && shared) {
+          const { value, because, approved } = shared
+          assume({ what: `"${name}" of "${path}"`, value, because, approved })
+        }
         if (said === undefined && !shared) report(`"${path}" does not say its "${name}": ${values.join(', ')}`)
         return [name, said ?? shared?.value ?? '']
       }),

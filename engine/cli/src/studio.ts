@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, rename, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
 import { WorkFolder } from '@wonderframe/cache'
 import {
   type Catalogue,
@@ -12,6 +12,7 @@ import {
   type FilmInProgress,
   type FilmShot,
   filesNeeded,
+  filmStyleOf,
   fitProfile,
   type GivenFile,
   gather,
@@ -35,15 +36,31 @@ import {
   SurveyReview,
   type Words,
 } from '@wonderframe/core'
+import { z } from 'zod'
 import type { LongRun, Measurement } from './benchmark'
+import { commitOf, isOurs } from './commit'
 import { concurrently } from './concurrently'
+import { readData } from './data-file'
+import { explained } from './explain'
+import { differences, type FilmLock, type FilmState, LockFile } from './film-lock'
+import { type LockedParts, silent, stateOf } from './film-state'
 import { type Artist, type Claims, type Commission, LayerWork, type MeasureOptions } from './layer-work'
 import { productionSchemaFor } from './production-schema'
 import type { ProjectFolder } from './project-folder'
+import { type Occasion, receiptBeside, receiptOf } from './receipt'
 import { ResourceLibrary } from './resource-library'
 import { Started } from './started'
+import { writeWhole } from './write-whole'
 
 export type FilmQuality = Exclude<Quality, 'board'>
+
+/** Everything that keeps a film from being a final, and what would go on its receipt if nothing does. */
+interface Readiness {
+  readonly problems: readonly string[]
+  /** When each file it is made from was last written to, in milliseconds. */
+  readonly written: ReadonlyMap<string, string>
+  readonly occasion: Occasion | null
+}
 
 export interface StudioPlaces {
   readonly root: string
@@ -227,9 +244,134 @@ export class Studio {
     return this.deliver('storyboard.png', (file) => film.storyboard(file))
   }
 
-  async film(quality: FilmQuality): Promise<string> {
-    const film = await this.wholeFilm(quality)
-    return this.deliver(`${this.folder.id}-${quality}.mp4`, (file) => film.video(file))
+  /** Low samples, to see how it moves. */
+  async draft(): Promise<string> {
+    const surveyed = await this.survey()
+    refuse(`${this.folder.id} would lose its voice`, await this.folder.unvoicedShots(surveyed.cut))
+    const film = await this.prepare(surveyed, 'draft', ({ durationInFrames }) => allFrames(durationInFrames))
+    return this.deliver(`${this.folder.id}-draft.mp4`, (file) => film.video(file))
+  }
+
+  /**
+   * The film itself, or single frames of it, for delivery. It is made only of exactly what was locked and committed, and
+   * a receipt beside it says what that was.
+   */
+  async final(frames?: readonly number[]): Promise<string[]> {
+    const surveyed = await this.survey()
+    if (frames) this.mustHave(frames, surveyed.cut)
+    const { problems, occasion, written } = await this.readiness(surveyed)
+    refuse(`${this.folder.id} cannot be a final yet`, problems)
+    if (!occasion) throw new Error(`${this.folder.id} has nothing to say on a receipt`)
+    const isUnchanged = async () => {
+      const now = await this.readiness(surveyed)
+      // Somebody may have changed a file, and changed it back after it was drawn from.
+      const touched = [...written].filter(([file, at]) => now.written.get(file) !== at)
+      refuse(`${this.folder.id} changed while it was drawn, so it was not published`, [
+        ...now.problems,
+        ...touched.map(([file]) => `written to meanwhile: ${file}`),
+        ...(occasion.commit === now.occasion?.commit ? [] : ['there is another commit now']),
+      ])
+    }
+    if (!frames) {
+      const film = await this.prepare(surveyed, 'final', ({ durationInFrames }) => allFrames(durationInFrames))
+      const deliver = (file: string) => film.video(file)
+      return [await this.deliver(`${this.folder.id}-final.mp4`, deliver, { occasion, isUnchanged })]
+    }
+    return this.single(surveyed, 'final', frames, (name, write) => this.deliver(name, write, { occasion, isUnchanged }))
+  }
+
+  /** Everything that decides its pictures and its sound, worked out without drawing it. */
+  async madeFrom(): Promise<FilmState> {
+    return stateOf(await this.lockedParts(await this.survey()))
+  }
+
+  /** Writes down what the film is made from now, and returns what that changes. */
+  async lock(): Promise<string[]> {
+    const state = await this.madeFrom()
+    const file = new LockFile(this.folder.path)
+    const before = await file.read().catch((error: unknown) => (error instanceof Error ? error : new Error(`${error}`)))
+    if (before instanceof Error) {
+      await file.write(state)
+      return [`${before.message.split('\n')[0]}; this one replaces it, compared with nothing`]
+    }
+    refuse(`${this.folder.id} was not locked`, file.objections(before, state))
+    await file.write(state)
+    return before ? differences(before, state) : ['locked for the first time']
+  }
+
+  /** Everything that decides how the film comes out, and where each of it comes from. Draws nothing. */
+  async explain(terms: readonly string[]): Promise<string> {
+    const { folder, project, places } = this
+    const made = await this.compileFromKept().then(
+      async (cut) => ({
+        cut,
+        catalogue: (await this.declaration()).catalogue,
+        // One that cannot be read is there, and says why it holds nothing.
+        isLocked: await new LockFile(folder.path).read().then(
+          (lock) => lock !== undefined,
+          () => true,
+        ),
+        sinceLocked: await this.sinceLocked(cut).catch((error: Error) => [error.message.split('\n')[0] ?? '']),
+      }),
+      (error: unknown) => ({ objection: error instanceof Error ? error.message : String(error) }),
+    )
+    return explained(
+      {
+        root: places.root,
+        filmFolder: folder.path,
+        called: folder.called,
+        choices: await folder.choices(),
+        project,
+        profile: await readData(join(project.profileFolder, 'profile.json'), z.json()),
+        made,
+      },
+      terms,
+    )
+  }
+
+  /** What differs from the lock. Nothing, if it has none, or if too little was measured to tell. */
+  private async sinceLocked(compiled: Cut): Promise<readonly string[] | undefined> {
+    const locked = await new LockFile(this.folder.path).read()
+    const { cut, sights, unmeasured } = await this.judge(compiled)
+    if (!locked || unmeasured.length > 0) return undefined
+    return differences(locked, await stateOf(await this.lockedParts({ cut, sights })))
+  }
+
+  private async readiness({ cut, sights }: SurveyedCut): Promise<Readiness> {
+    const soFar = [...(await this.folder.unvoicedShots(cut)), ...unapproved(cut)]
+    const parts = await this.lockedParts({ cut, sights })
+    const mute = silent(parts)
+    if (mute.length > 0) return { problems: [...soFar, ...mute], occasion: null, written: new Map() }
+    const file = new LockFile(this.folder.path)
+    const locked = await file.read()
+    const state = await stateOf(parts)
+    const { problems: uncommitted, commit } = await commitOf({
+      root: this.places.root,
+      folders: [this.folder.path, ...this.project.packages.map(({ folder }) => folder)],
+      files: Object.keys(state.files),
+    })
+    const problems = [...soFar, ...lockProblems(locked, state, this.folder.called), ...uncommitted]
+    return {
+      problems,
+      occasion: locked && commit !== null ? { film: this.folder.id, commit, lock: await file.sha256() } : null,
+      written: await writtenAt(this.places.root, Object.keys(state.files)),
+    }
+  }
+
+  private async lockedParts({ cut, sights }: Pick<SurveyedCut, 'cut' | 'sights'>): Promise<LockedParts> {
+    const { compositor, packages } = this.project
+    const drawn = await this.catalogueOf(cut)
+    const { catalogue } = await this.declaration()
+    return {
+      id: this.folder.id,
+      root: this.places.root,
+      film: await this.assemble(cut, sights, 'final', async (shot) => this.layers.undrawn(shot)),
+      compositor: { id: compositor.id, session: this.compositor },
+      commissions: Object.fromEntries(cut.shots.map((shot) => [shot.id, this.layers.commissions(shot, drawn)])),
+      catalogue,
+      packages,
+      owners: this.project.owners,
+    }
   }
 
   /** Opens a window in the compositor's own interactive preview. */
@@ -238,22 +380,36 @@ export class Studio {
     return this.compositor.preview(film)
   }
 
-  /** Single frames, numbered within the whole film. */
+  /** Single frames to look at, numbered within the whole film. They are no finals, and say why they could not be. */
   async stills(frames: readonly number[], quality: FilmQuality): Promise<string[]> {
     const surveyed = await this.survey()
-    const { durationInFrames } = surveyed.cut
+    this.mustHave(frames, surveyed.cut)
+    const { problems } = await this.readiness(surveyed).catch((error: Error) => ({ problems: [error.message] }))
+    for (const problem of problems) console.log(`- only to look at: ${problem}`)
+    const folder = await nextFolder(join(this.places.cacheFolder, 'stills', this.project.profile.id))
+    return this.single(surveyed, quality, frames, (name, write) => this.deliver(name, write, { folder }))
+  }
+
+  private mustHave(frames: readonly number[], { durationInFrames }: Cut): void {
     const outside = frames.filter((frame) => !(Number.isInteger(frame) && frame >= 0 && frame < durationInFrames))
     refuse(
       `${this.folder.id} has frames 0 to ${durationInFrames - 1}`,
       outside.map((frame) => `there is no frame ${frame}`),
     )
+  }
 
+  private async single(
+    surveyed: SurveyedCut,
+    quality: FilmQuality,
+    frames: readonly number[],
+    deliver: (name: string, write: (file: string) => Promise<void>) => Promise<string>,
+  ): Promise<string[]> {
     const film = await this.prepare(surveyed, quality, (shot) =>
       frames.map((frame) => frame - shot.startFrame).filter((frame) => frame >= 0 && frame < shot.durationInFrames),
     )
     const files: string[] = []
     for (const frame of frames) {
-      files.push(await this.deliver(`${quality}-${plateName(frame)}`, (file) => film.still(file, frame)))
+      files.push(await deliver(`${quality}-${plateName(frame)}`, (file) => film.still(file, frame)))
     }
     return files
   }
@@ -433,14 +589,6 @@ export class Studio {
     return { problems: problems.map(({ check, text }) => `${text} [${check}]`), notes }
   }
 
-  private async wholeFilm(quality: FilmQuality): Promise<PreparedFilm> {
-    const surveyed = await this.survey()
-    refuse(`${this.folder.id} would lose its voice`, await this.folder.unvoicedShots(surveyed.cut))
-    if (quality === 'final')
-      refuse(`${this.folder.id} leans on defaults that nobody approved`, unapproved(surveyed.cut))
-    return this.prepare(surveyed, quality, ({ durationInFrames }) => allFrames(durationInFrames))
-  }
-
   private async prepare(
     { cut, sights }: SurveyedCut,
     quality: Quality,
@@ -479,28 +627,71 @@ export class Studio {
       name: `${style.id}-${name}`,
       durationInFrames: cut.durationInFrames,
       shots,
-      style,
+      style: filmStyleOf(style),
       players: this.project.players,
       projectPath: folder.path,
     }
   }
 
   /** Written elsewhere on the same disk first, so that a finished file is never replaced by half of one. */
-  private async deliver(name: string, write: (file: string) => Promise<void>): Promise<string> {
-    const { outputFolder } = this.places
-    this.drafts ??= WorkFolder.create(join(outputFolder, '.unfinished'))
+  private async deliver(
+    name: string,
+    write: (file: string) => Promise<void>,
+    { folder = this.places.outputFolder, occasion, isUnchanged }: Delivery = {},
+  ): Promise<string> {
+    this.drafts ??= WorkFolder.create(join(this.places.outputFolder, '.unfinished'))
     const draft = join(await (await this.drafts).folder('delivery'), name)
-    const file = join(outputFolder, name)
+    const file = join(folder, name)
     await write(draft)
+    await isUnchanged?.()
+    const receipt = occasion && (await receiptOf(draft, name, occasion))
+    // Never beside a picture that it is not about.
+    await rm(receiptBeside(file), { force: true })
     await rename(draft, file)
+    if (receipt) await writeWhole(receiptBeside(file), receipt)
     return file
   }
+}
+
+interface Delivery {
+  /** Instead of the film's own. */
+  readonly folder?: string
+  /** For a final, what its receipt says. */
+  readonly occasion?: Occasion
+  /** Throws if what it was made from is no longer what was locked. Asked last, before anybody can see it. */
+  readonly isUnchanged?: () => Promise<void>
+}
+
+/**
+ * When each of our files was last written, and which file it is. Not when anything about it changed, because serving
+ * a picture links it, and a link is a change.
+ */
+async function writtenAt(root: string, files: readonly string[]): Promise<Map<string, string>> {
+  const times = files.filter(isOurs).map(async (file) => {
+    const { mtimeNs, ino, size } = await stat(resolve(root, file), { bigint: true })
+    return [file, `${mtimeNs} ${ino} ${size}`] as const
+  })
+  return new Map(await Promise.all(times))
+}
+
+/** A new one each time, so that one set of stills can be compared with the next. */
+async function nextFolder(parent: string): Promise<string> {
+  await mkdir(parent, { recursive: true })
+  const numbers = (await readdir(parent)).map(Number).filter((number) => Number.isInteger(number))
+  const folder = join(parent, String(Math.max(0, ...numbers) + 1))
+  await mkdir(folder)
+  return folder
+}
+
+function lockProblems(locked: FilmLock | undefined, state: FilmState, id: string): string[] {
+  if (!locked) return [`it was never locked; run wf lock ${id}`]
+  return differences(locked, state).map((what) => `not as it was locked: ${what}`)
 }
 
 /** Shared defaults that a film leans on before the owner has seen them. */
 function unapproved({ assumed }: Cut): string[] {
   const whats = assumed.filter(({ approved }) => approved === null).map(({ what }) => what)
-  return [...new Set(whats)].map((what) => `${what} is a default; state it, or have the default approved`)
+  return [...new Set(whats)].map((what) => `${what} is a default that nobody approved; state it, or ask the owner`)
 }
 
 /** One line however many shots it is true of, so that it cannot push others out of sight. */

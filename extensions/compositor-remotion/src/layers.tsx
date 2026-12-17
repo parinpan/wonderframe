@@ -1,4 +1,4 @@
-import type { Mask, Style } from '@wonderframe/core'
+import type { FilmStyle, Mask } from '@wonderframe/core'
 import type { CSSProperties } from 'react'
 import { Img, staticFile } from 'remotion'
 import type { Players } from './player'
@@ -8,7 +8,7 @@ interface LayersProps {
   readonly layers: readonly ServedLayer[]
   /** Within the shot. */
   readonly frame: number
-  readonly style: Style
+  readonly style: FilmStyle
   readonly players: Players
 }
 

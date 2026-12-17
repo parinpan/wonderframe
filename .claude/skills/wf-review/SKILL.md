@@ -5,17 +5,18 @@ description: Review a Wonderframe production before it is called finished - tech
 
 # Review a production
 
-Judge it by its own standards. Read the project's `CLAUDE.md` and its profile's `CLAUDE.md`, and apply the review lists of the workflow and profile it names. Do not apply another production's.
+Judge it by its own standards. Read the project's `CLAUDE.md`, run `npm run wf explain <id>`, and apply the rules, workflow and review lists that it lists. Do not apply another production's.
 
 **Sound**
 - `npm run check` and `npm run wf survey <id>` pass.
+- `npm run wf explain <id> -- lock` says that the lock holds, or why not.
 - Every finding silenced with `allow` still has a true reason.
 - Watch the draft. No black, empty or frozen stretches, flicker or popping that nobody intended.
 - Nothing overlaps a caption, label or the frame edge at any moment. Cues land on their words.
 
 **Right for this project**
 - Does it do what the project's purpose says? Name the weakest shot and say why.
-- Does it meet each requirement in the project's `CLAUDE.md`?
+- Does it meet each requirement in the project's `RULES.md`?
 - Does it meet the profile's own tests, at full size and at thumbnail size?
 
 **Clean**

@@ -203,6 +203,11 @@ export class LayerWork {
     return drawn
   }
 
+  /** The same layers, with nothing yet where a renderer has still to draw. */
+  undrawn({ layers }: CutShot): DrawnLayer[] {
+    return layers.map((layer) => ({ ...shownAs(layer), source: layer.content.source ?? this.nothingOf(layer) }))
+  }
+
   private drawLayer(layer: LayerPlan, catalogue: Catalogue, ...request: DrawRequest): Promise<Source> {
     const { artist, drawing } = this.commission(layer, catalogue)
     return artist.work.session.draw(drawing, ...request)
@@ -228,8 +233,14 @@ export class LayerWork {
 
   private finishedPictures(layer: LayerPlan, frames: number): KeptPictures {
     const source = this.finished.get(layer)
-    const nothing: Source = { player: this.artistOf(layer).player, files: {}, isKept: true, data: null }
-    return { source: source ?? nothing, standing: Array<Standing>(frames).fill(source ? 'right' : 'none') }
+    return {
+      source: source ?? this.nothingOf(layer),
+      standing: Array<Standing>(frames).fill(source ? 'right' : 'none'),
+    }
+  }
+
+  private nothingOf(layer: LayerPlan): Source {
+    return { player: this.artistOf(layer).player, files: {}, isKept: true, data: null }
   }
 
   private async byLayer<Result>(

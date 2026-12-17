@@ -1,4 +1,4 @@
-import type { Mask, Style } from '@wonderframe/core'
+import type { FilmStyle, Mask } from '@wonderframe/core'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test, vi } from 'vitest'
 import { Layers } from '../src/layers'
@@ -21,7 +21,7 @@ function layer(name: string, change: Partial<ServedLayer> = {}): ServedLayer {
   return { name, folder: `one/${name}/v1`, area: AREA, mask: null, opacity: [0, 0.5, 1], source, ...change }
 }
 const drawn = (layers: readonly ServedLayer[], frame = 1) =>
-  renderToStaticMarkup(<Layers layers={layers} frame={frame} style={{} as Style} players={OWN_PLAYERS} />)
+  renderToStaticMarkup(<Layers layers={layers} frame={frame} style={{} as FilmStyle} players={OWN_PLAYERS} />)
 
 test('layers lie in the order given, each in its own box and as solid as that frame says', () => {
   const html = drawn([layer('back'), layer('front', { opacity: [1, 1, 0] })])

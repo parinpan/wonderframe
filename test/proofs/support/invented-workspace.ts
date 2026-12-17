@@ -149,10 +149,14 @@ async function write(folder: string, files: Files): Promise<void> {
   }
 }
 
-/** Everything that decides a film's pictures, as text: its settings, its plans, its keys and what its reviews say. */
+/**
+ * Everything that decides a film's pictures, as text: its settings, its plans, its keys, what its reviews say and what
+ * a lock would hold it to, or why it would not.
+ */
 export async function openFilm(root: string, id: string): Promise<string> {
-  const { project, cut, keys, said } = await inspected(root, id)
-  return JSON.stringify({ project, cut, keys: Object.values(keys), said })
+  const { project, cut, keys, said, studio } = await inspected(root, id)
+  const lock = await studio.madeFrom().catch(({ message }: Error) => message)
+  return JSON.stringify({ project, cut, keys: Object.values(keys), said, lock })
 }
 
 /** For each shot of a film, the key that its final pictures are kept by. Only what can change them changes it. */
@@ -179,5 +183,5 @@ async function inspected(root: string, id: string) {
   )
   const subject = { cut, catalogue, projectPath: folder.path }
   const said = (await Promise.all(project.reviews.map((review) => review.examine(subject)))).flat()
-  return { project, cut, keys: Object.fromEntries(keys), said }
+  return { project, cut, keys: Object.fromEntries(keys), said, studio }
 }

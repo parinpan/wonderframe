@@ -1,9 +1,9 @@
-import type { Style } from '@wonderframe/core'
+import type { FilmStyle } from '@wonderframe/core'
 import { useEffect, useState } from 'react'
 import { useDelayRender } from 'remotion'
 
 /** Holds the first frame until the profile's typeface can be drawn. */
-export function useTypeface({ family, captions: { px, weight } }: Style['type']): void {
+export function useTypeface({ family, captions: { px, weight } }: FilmStyle['type']): void {
   const { delayRender, continueRender, cancelRender } = useDelayRender()
   const [handle] = useState(() => delayRender('Loading the typeface'))
   useEffect(() => {

@@ -251,3 +251,20 @@ function reaching(files: readonly TextFile[], allowed: RegExp): string[] {
     return [...foreign, ...(reached ? [reached] : [])].map((name) => `${path} reaches for ${name}`)
   })
 }
+
+const LONGEST_INSTRUCTIONS = 1500
+
+/**
+ * What an agent is told about one film or look just because it read a file nearby. With many films open, rules would pile
+ * up. So `CLAUDE.md` is short and says where the rest is, and skills are where only `wf explain` finds them.
+ */
+export function overheard(files: readonly TextFile[]): string[] {
+  return files.flatMap(({ path, text }) => {
+    if (/^(profiles|projects)\/[^/]+\/(.*\/)?\.claude\//.test(path)) return [`${path} loads by itself`]
+    if (!/^(profiles|projects)\/[^/]+\/CLAUDE\.md$/.test(path)) return []
+    return [
+      ...(text.includes('npm run wf explain') ? [] : [`${path} does not say to run wf explain`]),
+      ...(text.length > LONGEST_INSTRUCTIONS ? [`${path} is long; move what is not status or prohibition`] : []),
+    ]
+  })
+}

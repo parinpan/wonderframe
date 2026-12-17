@@ -2,9 +2,17 @@ import { createHash } from 'node:crypto'
 import { mkdir, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { WorkFolder } from '@wonderframe/cache'
-import type { CompositorSession, FilmIngredients, FilmInProgress, PreparedFilm, PreviewWindow } from '@wonderframe/core'
+import type {
+  CompositorSession,
+  FilmIngredients,
+  FilmInProgress,
+  MadeFrom,
+  PreparedFilm,
+  PreviewWindow,
+} from '@wonderframe/core'
 import type { FilmProps } from './film-video'
 import { LiveWindow } from './live-window'
+import { filmMadeFrom } from './made-from'
 import { type RemotionCommand, remotion, type StagedFiles } from './run'
 import { serveFilm } from './serving'
 import { boardFrames } from './storyboard-frames'
@@ -20,6 +28,8 @@ export class RemotionSession implements CompositorSession {
     /** Each command stages its films in a folder of its own in here. */
     private readonly stagesFolder: string,
     private readonly skinModule: string,
+    /** The repository. */
+    private readonly root: string,
   ) {}
 
   private stages: Promise<WorkFolder> | undefined
@@ -36,6 +46,12 @@ export class RemotionSession implements CompositorSession {
     await writeFile(propsFile, JSON.stringify(props))
     const entry = await this.entryFile(stage, 'filmRoot', playersFor(ingredients))
     return new StagedFilm({ entry, propsFile, served })
+  }
+
+  madeFrom(ingredients: FilmIngredients): Promise<MadeFrom> {
+    const players = Object.values(playersFor(ingredients))
+    const { family } = ingredients.style.type
+    return filmMadeFrom({ root: this.root, skin: this.skinModule, players, family })
   }
 
   async preview(film: FilmInProgress): Promise<PreviewWindow> {

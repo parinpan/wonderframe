@@ -28,9 +28,9 @@ When something moves up, leave behind the numbers, names and timing that came fr
 
 ## Before you work
 
-1. Read the `CLAUDE.md` of the project. It names the profile, the extensions and its own rules.
-2. Read the `CLAUDE.md` of that profile. **Never bring a rule, look or habit from another project or profile.**
-3. Skills sit with their owner, in `.claude/skills/` beside it. If they are not listed, read the file.
+1. Read the `CLAUDE.md` of the project: its status, and what nobody may do to it.
+2. Run `npm run wf explain <project>`. It lists every rule, skill, value and default that applies, and where each comes from.
+3. Read the rules and skills it lists, such as each `RULES.md`. Nothing loads those by itself. **Never bring a rule, look or habit from a project or profile that it does not list.**
 4. A new project chooses everything in `project.json`. If the owner has not named a profile, ask. There is no default.
 
 ## Rules for every layer
@@ -40,6 +40,7 @@ When something moves up, leave behind the numbers, names and timing that came fr
 - **Every frame is a pure function of its number.** No clocks, unseeded randomness or simulation state.
 - **Measure performance** with `wf bench`, before and after. Record a design choice with its numbers in `docs/decisions/`.
 - **Fix the layer at fault**, add the check that would have caught it, and record it: shared lessons in `docs/lessons.md`, others with their owner.
+- **Only `wf final` makes a final,** from exactly what is locked and committed. Once the owner has approved a film, lock it again only after they agree.
 - **Never weaken a boundary test to get something through.** Never commit with `--no-verify`.
 
 ## Guardrails

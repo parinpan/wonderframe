@@ -1,4 +1,4 @@
-import type { FilmInProgress, Standing, Style } from '@wonderframe/core'
+import type { FilmInProgress, FilmStyle, Standing } from '@wonderframe/core'
 import type { ComponentType, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -48,7 +48,7 @@ const STYLE = {
   colour: { ink: '#000000', paper: '#ffffff' },
   speech: { volume: 1 },
   type: {},
-} as unknown as Style
+} as unknown as FilmStyle
 const AREA = { left: 0, top: 0, width: 100, height: 100 }
 const FIRST_SHOT_FRAMES = 10
 

@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto'
-import { access, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { access, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { join, relative } from 'node:path'
 import {
   type Asset,
   type Drawing,
   type Inspection,
   type Level,
   lookUp,
+  type MadeFrom,
   partOf,
   plateName,
   type Quality,
@@ -45,6 +46,7 @@ class FlatSession implements RenderSession {
   constructor(
     private readonly look: Look,
     private readonly folder: string,
+    private readonly root: string,
   ) {}
 
   lacks(drawing: Drawing): string[] {
@@ -113,6 +115,19 @@ class FlatSession implements RenderSession {
       await rename(unfinished, file)
     }
     return { player: FRAMES, files, isKept: true, data: null }
+  }
+
+  /** All of this folder, and every model. It has no tool but itself. */
+  async madeFrom(drawing: Drawing): Promise<MadeFrom> {
+    const own = (await readdir(import.meta.dirname)).filter((name) => name.endsWith('.ts'))
+    const files = [...own.map((name) => join(import.meta.dirname, name)), ...Object.values(drawing.assets).map(fileOf)]
+    const hashed = files.map(async (file) => {
+      const sha256 = createHash('sha256')
+        .update(await readFile(file))
+        .digest('hex')
+      return [relative(this.root, file), sha256] as const
+    })
+    return { told: this.usedBy(drawing), files: Object.fromEntries(await Promise.all(hashed)), tools: {} }
   }
 
   /** All of the look that can change this drawing, so that nothing else has it drawn again. */
@@ -214,7 +229,8 @@ const flat: Renderer = {
   draws: [STAGE],
   reads: [MODEL],
   player: FRAMES,
-  start: ({ profile, cacheFolder }) => new FlatSession(partOf(profile, ID, LookSchema), join(cacheFolder, 'flat')),
+  start: ({ profile, cacheFolder, root }) =>
+    new FlatSession(partOf(profile, ID, LookSchema), join(cacheFolder, 'flat'), root),
 }
 
 export default flat

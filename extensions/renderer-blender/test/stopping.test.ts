@@ -23,8 +23,16 @@ async function standIn(script: string): Promise<string> {
 const endless = () =>
   standIn(`[ "$1" = --version ] && echo "Blender 1.2.3" && exit\necho $$ > "${join(folder, PID)}"\nexec sleep 60`)
 
+/** The file is there a moment before anything is in it. */
 const started = () =>
-  vi.waitFor(async () => Number((await readFile(join(folder, PID), 'utf8')).trim() || Number.NaN), { timeout: 5000 })
+  vi.waitFor(
+    async () => {
+      const pid = Number(await readFile(join(folder, PID), 'utf8'))
+      if (pid > 0) return pid
+      throw new Error('it has not said its process id yet')
+    },
+    { timeout: 5000 },
+  )
 const isAlive = (pid: number) => {
   try {
     return process.kill(pid, 0)
@@ -51,6 +59,7 @@ test.each(['draw', 'survey', 'places'] as const)('told to stop, %s ends Blender 
     blenderPath: await endless(),
     root: folder,
     enginePath: join(folder, 'renderer'),
+    sourcePath: join(folder, 'renderer'),
     owners: [],
     look: new BlenderLook('bare', BlenderLookSchema.parse(LOOK), folder),
     cacheFolder: join(folder, 'cache'),

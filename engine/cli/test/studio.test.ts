@@ -47,12 +47,14 @@ describe('the engine makes a film from nothing but a project and its choices', (
     const rendered: string[] = []
     const received: FilmIngredients[] = []
     const studio = await studioFor({ renderers: chosen(renderer(rendered)), compositor: compositor(received) })
-    await studio.film('draft')
+    await studio.draft()
     expect(rendered).toEqual(['boil.stage draft 37', 'wait.stage draft 50'])
     const [film] = received
     expect(film?.shots.map(({ speech }) => speech?.text ?? null)).toEqual(['Lift the lid.', null])
     expect(film?.shots.map(({ labels }) => labels.map(({ lines }) => lines))).toEqual([[['The lid']], []])
-    expect(film?.style).toMatchObject({ id: 'test', format: { id: 'square' } })
+    expect(film?.style).toMatchObject({ type: { family: 'Any' }, format: { id: 'square' } })
+    // Whoever finishes a film sees nothing that its lock would not notice.
+    expect(film?.style).not.toHaveProperty('version')
     expect(film?.style).not.toHaveProperty('looks')
   })
 
@@ -64,7 +66,7 @@ describe('the engine makes a film from nothing but a project and its choices', (
     const write = { verb: 'write', words: 'lid', at: 'top', seconds: 1 }
     const shots = [{ id: 'card', layers: [], beats: [{ cue: 'start', actions: [write] }] }]
     await writeFile(join(scratch, 'tea/production.json'), JSON.stringify({ id: 'tea', shots }))
-    await studio.film('draft')
+    await studio.draft()
     const [title] = received[0]?.shots[0]?.titles ?? []
     // Seven letters of 40 pixels, in the middle of the safe area and at its top, because captions are at the bottom.
     expect(title).toMatchObject({ lines: ['The lid'], left: 400, top: 50, width: 280, height: 80 })
@@ -74,8 +76,8 @@ describe('the engine makes a film from nothing but a project and its choices', (
     const received: FilmIngredients[] = []
     const { pacing } = PROFILE
     const slower = { ...PROFILE, id: 'slower', pacing: { ...pacing, tailSeconds: 2 } }
-    await (await studioFor({ compositor: compositor(received) })).film('draft')
-    await (await studioFor({ compositor: compositor(received), profile: slower })).film('draft')
+    await (await studioFor({ compositor: compositor(received) })).draft()
+    await (await studioFor({ compositor: compositor(received), profile: slower })).draft()
     const [first, second] = received.map(({ name, durationInFrames }) => ({ name, frames: durationInFrames }))
     expect(second?.name).not.toBe(first?.name)
     expect(second?.frames).toBeGreaterThan(first?.frames ?? 0)
@@ -102,8 +104,8 @@ describe('the engine makes a film from nothing but a project and its choices', (
         },
       }),
     }
-    await (await studioFor()).film('draft')
-    await expect((await studioFor({ compositor: failing })).film('draft')).rejects.toThrow('the disk is full')
+    await (await studioFor()).draft()
+    await expect((await studioFor({ compositor: failing })).draft()).rejects.toThrow('the disk is full')
     expect(await readFile(join(scratch, 'out/tea-draft.mp4'), 'utf8')).toBe('a picture')
     expect((await readdir(join(scratch, 'out'))).sort()).toEqual(['.unfinished', 'tea-draft.mp4'])
   })
@@ -351,12 +353,12 @@ describe('what a check and a draft say out loud', () => {
         ...rest,
         controls: { lid: { ...lid, default: { ...lid.default, approved: null } } },
       }))
-      for (const work of [() => studio.check(), () => studio.film('draft')]) {
+      for (const work of [() => studio.check(), () => studio.draft()]) {
         said.mockClear()
         await work()
         expect(said.mock.calls.flat().join('\n')).toContain('the usual time of "kettle.lid" is a default')
       }
-      await expect(studio.film('final')).rejects.toThrow('nobody approved')
+      await expect(studio.final()).rejects.toThrow('nobody approved')
     } finally {
       said.mockRestore()
     }
@@ -449,7 +451,8 @@ describe('recording a voice', () => {
   test('a film with a voice may not lose it', async () => {
     const studio = await studioFor()
     await session('Something older.').record(signal)
-    await expect(studio.film('draft')).rejects.toThrow(/lose its voice:\n {2}boil/)
+    await expect(studio.draft()).rejects.toThrow(/lose its voice:\n {2}boil/)
+    await expect(studio.final()).rejects.toThrow(/cannot be a final yet:\n {2}boil/)
   })
 })
 

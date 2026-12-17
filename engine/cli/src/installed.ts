@@ -12,9 +12,11 @@ import {
   type Profile,
   ProfileSchema,
   type Project,
+  type ProjectChoices,
   type Renderer,
   type ResourceOwner,
   type Review,
+  type UsedPackage,
 } from '@wonderframe/core'
 import { z } from 'zod'
 import { readData } from './data-file'
@@ -24,6 +26,9 @@ import type { ProjectFolder } from './project-folder'
 import type { Workspace } from './workspace'
 
 type Kind = 'renderer' | 'compositor' | 'narrator' | 'review'
+
+/** Who a package is. */
+const IdentitySchema = z.looseObject({ version: z.string().default('none') })
 
 /** The part of a package's manifest that says which file to load. */
 const ManifestSchema = z.looseObject({
@@ -47,13 +52,16 @@ export class Installed {
   /** Looks up every choice. Another profile may be tried without touching the project. */
   async open(folder: ProjectFolder, triedProfile?: string): Promise<Project> {
     const choices = await folder.choices()
-    const { id, language, narrator, reviews, packs, adds = {}, overrides = [] } = choices
+    const { id, language, narrator, reviews, workflow, packs, adds = {}, overrides = [] } = choices
+    if (workflow !== undefined) await found(this.where.extensions, 'workflow-', workflow, 'workflow')
     const profileName = triedProfile ?? choices.profile
     const profileFolder = await found(this.where.profiles, '', profileName, 'profile')
     const profile = await profileIn(profileFolder, profileName, overrides)
+    const ofProfile = await this.packs(profile.packs ?? [], `${profileName}'s pack`)
+    const ofFilm = await this.packs(packs, "the film's pack", ofProfile)
     const owners = [
       await shelfIn(profileFolder, profileName),
-      ...(await this.packs([...(profile.packs ?? []), ...packs])),
+      ...ofFilm.map(({ shelf }) => shelf),
       { owner: id, folder: folder.path, adds },
     ]
     const shelves = [await shelfIn(join(this.where.engine, 'standard'), null), ...owners]
@@ -74,6 +82,12 @@ export class Installed {
       vocabulary: library.vocabulary,
       reviews: await Promise.all(reviews.map((name) => this.part<Review>('review', name))),
       library,
+      packages: await this.identified([
+        ...(await this.engines()),
+        { folder: profileFolder, name: profileName, because: "the film's profile" },
+        ...ofFilm.map(({ shelf, because }) => ({ folder: shelf.folder, name: `pack-${shelf.owner}`, because })),
+        ...this.tools(choices),
+      ]),
       players: library.players,
       notes: overrides
         .filter(({ profile }) => profile !== profileName)
@@ -91,18 +105,58 @@ export class Installed {
     throw new Error(`${folder} must export by default an object that can "${does}", as every ${kind} does`)
   }
 
-  /** These packs, and those they are built on, each once. */
-  private async packs(names: readonly string[]): Promise<OwnShelf[]> {
-    const shelves = new Map<string, OwnShelf>()
-    const waiting = names.toReversed()
-    for (let name = waiting.pop(); name !== undefined; name = waiting.pop()) {
-      if (shelves.has(name)) continue
+  /** These packs, and those they are built on, each once, after those that are here already. */
+  private async packs(
+    names: readonly string[],
+    because: string,
+    before: readonly UsedPack[] = [],
+  ): Promise<UsedPack[]> {
+    const packs = new Map(before.map((pack) => [pack.shelf.owner, pack]))
+    const waiting = names.toReversed().map((name) => ({ name, because }))
+    for (let next = waiting.pop(); next !== undefined; next = waiting.pop()) {
+      const { name } = next
+      if (packs.has(name)) continue
       const folder = await found(this.where.extensions, 'pack-', name, 'pack')
-      shelves.set(name, await shelfIn(folder, name))
+      packs.set(name, { shelf: await shelfIn(folder, name), because: next.because })
       const { dependencies = {} } = await readData(join(folder, 'package.json'), AddingSchema)
-      waiting.push(...Object.keys(dependencies).flatMap((dependency) => PACK.exec(dependency)?.[1] ?? []))
+      const under = Object.keys(dependencies).flatMap((dependency) => PACK.exec(dependency)?.[1] ?? [])
+      waiting.push(...under.map((each) => ({ name: each, because: `pack-${name} is built on it` })))
     }
-    return [...shelves.values()]
+    return [...packs.values()]
+  }
+
+  /** The engine, in its own parts. */
+  private async engines(): Promise<Unidentified[]> {
+    const names = (await readdir(this.where.engine, { withFileTypes: true }))
+      .filter((entry) => entry.isDirectory())
+      .map(({ name }) => name)
+    return names.sort().map((name) => ({ name, folder: join(this.where.engine, name), because: 'the engine' }))
+  }
+
+  /** Everything that the film chose for a job. */
+  private tools({ format, renderers, compositor, narrator, reviews, workflow }: ProjectChoices): Unidentified[] {
+    const chosen = [
+      ...renderers.map((name) => ['renderer', name]),
+      ['compositor', compositor],
+      ...(narrator === null ? [] : [['narrator', narrator]]),
+      ...reviews.map((name) => ['review', name]),
+      ...(workflow === undefined ? [] : [['workflow', workflow]]),
+      ['formats', format.split('/')[0]],
+    ]
+    return chosen.map(([kind, name]) => ({
+      name: `${kind}-${name}`,
+      folder: join(this.where.extensions, `${kind}-${name}`),
+      because: `the film's ${kind === 'formats' ? 'format' : kind}`,
+    }))
+  }
+
+  private identified(parts: readonly Unidentified[]): Promise<UsedPackage[]> {
+    return Promise.all(
+      parts.map(async (part) => ({
+        ...part,
+        version: (await readData(join(part.folder, 'package.json'), IdentitySchema)).version,
+      })),
+    )
   }
 
   /** `social/vertical` is `vertical.json` in `extensions/formats-social`. */
@@ -120,6 +174,13 @@ export class Installed {
 
 /** Somebody's, so not the engine's. */
 type OwnShelf = Shelf & { readonly owner: string }
+
+type Unidentified = Omit<UsedPackage, 'version'>
+
+interface UsedPack {
+  readonly shelf: OwnShelf
+  readonly because: string
+}
 
 /** What a package says it adds, without running any of it. */
 async function shelfIn<Owner extends string | null>(folder: string, owner: Owner): Promise<Shelf & { owner: Owner }> {

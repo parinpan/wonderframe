@@ -8,6 +8,7 @@
   "renderers": ["blender"],
   "compositor": "remotion",
   "narrator": null,
+  "workflow": "explainer",
   "reviews": ["facts"],
   "packs": ["mechanisms"],
   "note": "No voice has been chosen yet, so the film is silent and its timing is estimated."

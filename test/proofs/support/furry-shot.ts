@@ -121,6 +121,7 @@ export class FurryStudio {
       blenderPath: BLENDER,
       root: this.folder,
       enginePath: join(this.folder, 'renderer'),
+      sourcePath: join(this.folder, 'renderer'),
       owners: this.owners,
       look: new BlenderLook('daylight', DRAWN, join(parts, 'profiles/daylight')),
       cacheFolder: resolve(this.folder, 'caches', cache),

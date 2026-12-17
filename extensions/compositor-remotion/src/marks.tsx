@@ -1,4 +1,4 @@
-import type { Standing, Style } from '@wonderframe/core'
+import type { FilmStyle, Standing } from '@wonderframe/core'
 import type { CSSProperties } from 'react'
 import { AbsoluteFill, useCurrentFrame } from 'remotion'
 import type { ServedShot } from './served'
@@ -15,7 +15,7 @@ const PROBLEMS_SHOWN = 5
 
 interface MarksProps {
   readonly shots: readonly ServedShot[]
-  readonly style: Style
+  readonly style: FilmStyle
   readonly problems: readonly string[]
 }
 

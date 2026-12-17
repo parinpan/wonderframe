@@ -21,7 +21,8 @@ const blender: Renderer = {
   start({ root, cacheFolder, profile, profileFolder, owners }) {
     const look = new BlenderLook(profile.id, partOf(profile, ID, BlenderLookSchema), profileFolder)
     const blenderPath = process.env.BLENDER_PATH || USUAL_PLACE
-    return new BlenderRenderer({ blenderPath, root, enginePath: ENGINE, cacheFolder, owners, look })
+    const own = { enginePath: ENGINE, sourcePath: import.meta.dirname }
+    return new BlenderRenderer({ ...own, blenderPath, root, cacheFolder, owners, look })
   },
 }
 

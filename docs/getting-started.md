@@ -25,5 +25,7 @@ Keys and machine settings go in `.env`; copy `.env.example`. It is only needed b
 - **"says nothing about …"**: the film needs a part that its profile leaves out, such as labels, or a renderer it was not written for.
 - **"has no surface …"**, or light, guide, framing or creep: the film asks this look for a name that it does not have. The message lists those it has.
 - **"is not what its definition says"**: a resource was built with other parts, marks, controls or surfaces than its `resource.json` promises. Correct whichever is wrong.
+- **"cannot be a final yet"**: the film is not exactly what was locked and committed, or leans on a default that nobody approved. The message lists what differs. `docs/engine.md`, "Lock it, and make the final".
+- **"is still …; raise its version"**: a pack or profile changed something this film uses. Raise its version in `package.json`, and for a profile in `profile.json` too.
 - **"would lose its voice"**: words changed after they were recorded. `wf narrate <project>` lists them.
 - **"changed after they were timed"**: the saved narration belongs to other words.

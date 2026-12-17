@@ -1,4 +1,4 @@
-import type { Edges, LabelBox, Style } from '@wonderframe/core'
+import type { Edges, FilmStyle, LabelBox } from '@wonderframe/core'
 import { type EasingFunction, interpolate } from 'remotion'
 import type { LabelsProps } from '../skin'
 import { type Shadow, textShadow } from './shadow'
@@ -26,7 +26,7 @@ interface LabelProps {
   readonly box: LabelBox
   /** Where the thing it names is on this frame. */
   readonly subject: Edges
-  readonly style: Style
+  readonly style: FilmStyle
   readonly look: LeaderLook
   readonly frame: number
 }

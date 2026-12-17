@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { InputSnapshot, RenderCache, type SnapshotFile } from '@wonderframe/cache'
@@ -11,6 +11,7 @@ import {
   type Inspection,
   type KeptWork,
   type Level,
+  type MadeFrom,
   type MeasuredPlaces,
   plateName,
   type Quality,
@@ -37,6 +38,8 @@ export interface RendererSettings {
   readonly root: string
   /** The folder holding the Python `engine` package and its entry point. */
   readonly enginePath: string
+  /** The half of this renderer that tells Blender what to do. */
+  readonly sourcePath: string
   readonly owners: readonly ResourceOwner[]
   readonly look: BlenderLook
   /** Plates and surveys, kept by content. Nothing here is ever deleted by a render. */
@@ -174,6 +177,24 @@ export class BlenderRenderer implements RenderSession {
       ])
       return found === undefined ? undefined : readInspection(found)
     },
+  }
+
+  /** A survey decides where labels go, so its code counts too. */
+  async madeFrom(drawing: Drawing, quality: Quality): Promise<MadeFrom> {
+    const { inputs } = await this.workshop()
+    const plates = await this.identify('plates', drawing, quality)
+    const survey = await this.identify('survey', drawing, 'plain')
+    const { sourcePath } = this.settings
+    const entries = await readdir(sourcePath, { withFileTypes: true })
+    const own = await Promise.all(
+      entries.filter((entry) => entry.isFile()).map(({ name }) => inputs.take(join(sourcePath, name))),
+    )
+    const files = [...plates.dependencies, ...survey.dependencies, ...own.flatMap((file) => file ?? [])]
+    return {
+      told: { look: plates.look, quality: QUALITY[quality], promises: plates.assets.map(promisesOf) },
+      files: Object.fromEntries(files.map(({ name, sha256 }) => [name, sha256])),
+      tools: { Blender: briefly(await this.process.version()) },
+    }
   }
 
   /** Saves the shot as a .blend, to open and look around in. */
@@ -331,6 +352,13 @@ export class BlenderRenderer implements RenderSession {
       await rm(folder, { recursive: true })
     }
   }
+}
+
+/** Enough of what Blender says about its build to tell it from any other. */
+function briefly(version: string): string {
+  const [name = ''] = version.split('\n', 1)
+  const told = (what: string) => new RegExp(`${what}: *(.+)`).exec(version)?.[1] ?? 'unknown'
+  return `${name.replace('Blender ', '')}, ${told('build hash')}, built ${told('build date')} ${told('build time')}`
 }
 
 /** What a stage asks of a look: its own light, and all that its resources wear and bring along. */

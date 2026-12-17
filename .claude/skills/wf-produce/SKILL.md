@@ -7,8 +7,8 @@ description: Make or change a Wonderframe production with the wf command - set u
 
 This covers the engine only. **What to make and what counts as good come from the project and its profile**, so read these first:
 
-1. `projects/<id>/CLAUDE.md`, its `project.json`, and the workflow it names.
-2. The `CLAUDE.md` of its profile.
+1. `projects/<id>/CLAUDE.md`, for its status and prohibitions.
+2. `npm run wf explain <id>`, and every rule and skill that it lists. No others apply. `-- <terms>` narrows it: `-- captions`.
 3. `docs/engine.md` for the vocabulary.
 
 For a new project, ask the owner for the purpose, the profile and the format. Never reuse the last project's by habit.
@@ -23,6 +23,7 @@ For a new project, ask the owner for the purpose, the profile and the format. Ne
 5. `npm run wf frames <id> -- --frames=...` for a few full-quality stills. Open them at full size.
 6. `npm run wf draft <id>`. Look at the motion, not only at stills.
 7. Show the owner. Never record a voice or render a final before they approve.
+8. Once they have: `npm run wf lock <id>` writes down what the film is made from. Ask before committing it, then `npm run wf final <id>`, which refuses anything that is not locked and committed. `-- --frames=...` delivers stills. A receipt beside each file names the commit. Locking a film again after the owner approved it needs their yes.
 
 Silence a check only with `allow` and a true reason.
 

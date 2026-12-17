@@ -1,4 +1,4 @@
-import type { Style } from '@wonderframe/core'
+import type { FilmStyle } from '@wonderframe/core'
 import { AbsoluteFill, useCurrentFrame } from 'remotion'
 
 export interface FilmStockLook {
@@ -21,7 +21,7 @@ export interface FilmStockLook {
 }
 
 /** Grain and vignette over every plate, so separately rendered shots share one film stock. */
-export function FilmStock({ style, look }: { style: Style; look: FilmStockLook }) {
+export function FilmStock({ style, look }: { style: FilmStyle; look: FilmStockLook }) {
   const frame = useCurrentFrame()
   const { grain, vignette } = look
   const ellipse = `ellipse ${vignette.width}% ${vignette.height}% at 50% ${vignette.middle}%`

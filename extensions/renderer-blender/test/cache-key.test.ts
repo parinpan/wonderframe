@@ -1,11 +1,11 @@
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { chmod, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { RenderCache } from '@wonderframe/cache'
 import type { Asset, Drawing, FramesShown, Quality } from '@wonderframe/core'
 import { plateName } from '@wonderframe/core'
 import { STAGE } from '@wonderframe/standard'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { BlenderLook, BlenderLookSchema, BlenderRenderer } from '../src'
 
 const FILES = {
@@ -14,6 +14,7 @@ const FILES = {
   'pack/resources/ball/seams.png': 'a map',
   'pack/resources/ball/unread.py': '',
   'pack/resources/old-room/room.py': 'from engine import geometry\nfrom assets.shapes.ball import knot\n',
+  'half/process.ts': 'starts it',
   'look/look/__init__.py': '',
   'look/look/paint.py': 'from engine.shader import Shader\n',
   'look/look/surfaces/__init__.py': '',
@@ -75,12 +76,13 @@ beforeEach(async () => {
 afterEach(() => rm(copy, { recursive: true }))
 
 /** A new one each time, as each command has: within one command, nothing it has read can change. */
-const renderer = (look: object = LOOK) =>
+const renderer = (look: object = LOOK, blenderPath = '/bin/echo') =>
   new BlenderRenderer({
     // `echo` stands in for Blender: only its version line is asked for.
-    blenderPath: '/bin/echo',
+    blenderPath,
     root: copy,
     enginePath: join(copy, 'renderer'),
+    sourcePath: join(copy, 'half'),
     owners: [{ name: 'shapes', folder: join(copy, 'pack') }],
     look: new BlenderLook('invented', BlenderLookSchema.parse(look), copy),
     cacheFolder: join(copy, 'cache'),
@@ -293,4 +295,53 @@ test('a version that is right now does not take the place of one that came befor
   const shown = (source.data as FramesShown).shown.map((name) => source.files[name ?? ''] ?? '')
   const texts = await Promise.all(shown.map((file) => readFile(file, 'utf8')))
   expect(texts).toEqual(['version 1', 'version 1', 'version 2'])
+})
+
+describe('what a lock is told', () => {
+  const madeFrom = (look?: object, quality: Quality = 'final', shot: object = scene) =>
+    renderer(look).madeFrom(drawingOf(shot), quality)
+
+  test('names every file that draws or measures, and this half of the renderer, by a hash', async () => {
+    const { files, tools } = await madeFrom()
+    for (const file of [
+      'pack/resources/ball/ball.py',
+      'pack/resources/ball/knot.py',
+      'pack/resources/ball/seams.png',
+      'renderer/engine/camera.py',
+      'renderer/engine/survey.py',
+      'look/look/surfaces/clay.py',
+      'half/process.ts',
+    ]) {
+      const before = files[file]
+      expect(before, file).toMatch(/^[0-9a-f]{64}$/)
+      await edit(file)
+      expect((await madeFrom()).files[file], file).not.toBe(before)
+    }
+    expect(files).not.toHaveProperty(['look/look/surfaces/glass.py'])
+    expect(tools.Blender).toBeTruthy()
+  })
+
+  test('tells two builds of one version apart', async () => {
+    const build = async (date: string) => {
+      const program = join(copy, 'blender.sh')
+      await writeFile(program, `#!/bin/sh\necho "Blender 5.3.1\n\tbuild date: ${date}\n\tbuild hash: abc"\n`)
+      await chmod(program, 0o755)
+      return (await renderer(LOOK, program).madeFrom(drawingOf(scene), 'final')).tools.Blender
+    }
+    expect(await build('2026-12-08')).toContain('5.3.1, abc, built 2026-12-08')
+    expect(await build('2026-12-09')).toContain('built 2026-12-09')
+  })
+
+  test('changes with the part of the look that is used, with the quality, and with what a thing promises', async () => {
+    const { told } = await madeFrom()
+    const { palette } = LOOK
+    expect((await madeFrom({ ...LOOK, palette: { ...palette, sky: '#000000' } })).told).toEqual(told)
+    expect((await madeFrom({ ...LOOK, palette: { ...palette, rust: '#aa4423' } })).told).not.toEqual(told)
+    expect((await madeFrom(LOOK, 'draft')).told).not.toEqual(told)
+    const promising = drawingOf(scene)
+    const ball = promising.assets[BALL]
+    if (!ball || 'from' in ball.resource.definition) throw new Error('there is a ball')
+    ball.resource.definition.parts.seam = 'Where it is sewn'
+    expect((await renderer().madeFrom(promising, 'final')).told).not.toEqual(told)
+  })
 })

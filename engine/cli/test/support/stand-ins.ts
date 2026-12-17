@@ -1,5 +1,5 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import type {
   Compositor,
   FilmIngredients,
@@ -10,6 +10,7 @@ import type {
   Survey,
 } from '@wonderframe/core'
 import { stagePlanOf } from '@wonderframe/standard'
+import { hashOfBytes } from '../../src/film-lock'
 import { InstalledLibrary } from '../../src/installed-library'
 
 const STANDARD = resolve(import.meta.dirname, '../../../standard')
@@ -99,13 +100,13 @@ export const PROFILE = {
 } satisfies Profile
 
 /** Sees everything clearly and renders nothing. */
-export function renderer(rendered: string[] = []): Renderer {
+export function renderer(rendered: string[] = [], pencil = '2B'): Renderer {
   return {
     id: 'stand-in',
     draws: ['stage'],
     reads: ['sketch'],
     player: 'frames',
-    start: () => ({
+    start: ({ root }) => ({
       survey: async (drawing): Promise<Survey> => {
         const { id, cast, durationInFrames } = stagePlanOf(drawing)
         const every = Array.from({ length: durationInFrames }, (): [number, number, number, number] => [
@@ -125,8 +126,23 @@ export function renderer(rendered: string[] = []): Renderer {
         rendered.push(`${stagePlanOf(drawing).id} ${quality} ${frames.length}`)
         return { player: 'frames', files: {}, isKept: true, data: null }
       },
+      madeFrom: async ({ assets }) => ({
+        told: 'in pencil',
+        files: Object.fromEntries(
+          await Promise.all(
+            Object.values(assets).map(({ resource: { folder, definition } }) =>
+              hashed(root, join(folder, definition.forms.sketch ?? '')),
+            ),
+          ),
+        ),
+        tools: { pencil },
+      }),
     }),
   }
+}
+
+async function hashed(root: string, file: string): Promise<[name: string, sha256: string]> {
+  return [relative(root, file), hashOfBytes(await readFile(file))]
 }
 
 /** Keeps what it was given instead of making a film of it. */
@@ -136,6 +152,7 @@ export function compositor(received: FilmIngredients[] = []): Compositor {
     plays: ['frames', 'still'],
     start: () => ({
       boardFrames: () => [0, 1],
+      madeFrom: async () => ({ told: null, files: {}, tools: { scissors: '1.0.0' } }),
       prepare: async (ingredients) => {
         received.push(ingredients)
         const write = (file: string) => writeFile(file, 'a picture')
@@ -207,6 +224,7 @@ export async function makeProject(root: string, choices: Partial<Project> = {}):
     compositor: compositor(),
     narrator: null,
     owners: [{ name: 'tea', folder: path }],
+    packages: [],
     meanings: {},
     vocabulary: {},
     reviews: [],

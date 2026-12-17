@@ -1,6 +1,6 @@
 {
   "name": "@wonderframe/profile-plain",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Daylight, matt surfaces and a system typeface. A reference for writing profiles, not a look to ship.",

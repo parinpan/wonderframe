@@ -9,6 +9,9 @@ export const Approval = {
 /** A value that a film was given because it said nothing. Finals refuse one that nobody approved. */
 export interface Assumption {
   readonly what: string
+  /** What was given, and why that is a good choice. */
+  readonly value: string | number
+  readonly because: string
   readonly approved: string | null
 }
 

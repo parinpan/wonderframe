@@ -35,7 +35,7 @@ They are in `engine/core/src/extensions.ts`, those for movement in `action.ts`, 
 | `Verb`       | What an action writes to the score       |                                                   |
 | `LayerKind`  | One kind of picture, from data to source | A pen for its own verbs, files of the film's own  |
 
-A workflow is an extension made of skills. A project names it in its `CLAUDE.md`.
+A workflow is an extension made of skills. A project names it with `"workflow"`.
 
 ## Who owns what
 
@@ -80,6 +80,9 @@ So a planet may be three things: its measured shape in a pack, its enamel in a p
 | Python of a resource or a look stays at home                                                                      | `test/architecture.test.ts`, and `ledger.py`, which watches every file that Blender opens                                                   |
 | Numbers that make pictures are in one table, in a look or in a resource                                           | `test/architecture.test.ts`. In `marks.tsx`, `storyboard.tsx`, the engine's curves, and for whether a reason is good, it is judgement       |
 | A shared default has a reason, and a final waits for its approval                                                 | The schema, and `wf final`                                                                                                                  |
+| A final is made of exactly what is locked and committed                                                           | `wf final`, before it draws and again before it publishes; `engine/cli/test/finals.test.ts`, and proof 16 with real commands                |
+| A shared thing that changed has another version                                                                   | `wf lock` refuses; a test that a profile says one version                                                                                   |
+| Rules of one film or look do not reach another                                                                    | `test/architecture.test.ts`: instructions that load by themselves are short, and name `wf explain`                                          |
 | A film names everything it uses                                                                                   | The resolver finds nothing else; proofs 2 and 15                                                                                            |
 | None of this is skipped                                                                                           | The pre-commit hook runs both checks, and says so when it skips finished films. Proofs that render run only in `check:full`                 |
 
@@ -95,14 +98,15 @@ Permanent, in `test/proofs/`. Each also catches a mistake planted for it. Files 
 | 4   | Add behaviours from outside           | passed, in both renderers                                                                         |
 | 5   | Add a medium from outside             | passed                                                                                            |
 | 6   | Profiles side by side                 | passed                                                                                            |
-| 7   | Switch between projects               | passed                                                                                            |
+| 7   | Switch between projects               | passed, for locks too                                                                             |
 | 8   | Any order of drawing                  | passed, for Blender and for finished frames with a layer drawn live                               |
-| 9   | A cache that breaks                   | partly verified: a final is not yet checked against a lock. Step 6                                |
-| 10  | Only what changed                     | passed                                                                                            |
+| 9   | A cache that breaks                   | passed. Finals that change while they are drawn: proof 16                                         |
+| 10  | Only what changed                     | passed, for locks too                                                                             |
 | 11  | Films with no code                    | partly verified: words and a drawing, on finished frames. With a profile's character: step 7      |
 | 12  | Change a shared default               | passed                                                                                            |
 | 13  | Finished films are safe               | partly verified: restored from this computer. From independent storage: step 10                   |
 | 14  | Budgets                               | partly verified: measured with fur and large maps too. The owner has not confirmed the objectives |
 | 15  | Films that share a profile            | passed                                                                                            |
+| 16  | A final is only what is locked        | passed, with real commands in a repository of its own                                             |
 
 A test cannot recognise every stylistic habit. The question in `CLAUDE.md`, "Where does this belong?", covers the rest.

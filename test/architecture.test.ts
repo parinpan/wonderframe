@@ -16,6 +16,7 @@ import {
   mentions,
   numbersWithoutKind,
   type OwnWords,
+  overheard,
   ownedNames,
   reachingMovements,
   reachingPictures,
@@ -194,6 +195,23 @@ describe('every profile stands alone', () => {
   })
 })
 
+test('nothing about one film or look is told to whoever only reads nearby', async () => {
+  // A finished film has its own record, and nothing left to explain.
+  const told = (await textFiles(['profiles', 'projects'], /(^|\/)CLAUDE\.md$|\/\.claude\//)).filter(
+    ({ path }) => path.startsWith('profiles/') || living.some((id) => path.startsWith(`projects/${id}/`)),
+  )
+  expect(told.length).toBeGreaterThan(living.length)
+  expect(overheard(told)).toEqual([])
+})
+
+test('a profile says the same version in both places, because a lock goes by it', async () => {
+  const versionIn = async (file: string) => JSON.parse(await readFile(join(ROOT, file), 'utf8')).version
+  for (const { layer, folder } of all.filter((each) => each.layer === 'profiles')) {
+    const place = `${layer}/${folder}`
+    expect(await versionIn(`${place}/package.json`), place).toBe(await versionIn(`${place}/profile.json`))
+  }
+})
+
 describe('every project', () => {
   test.each(projects.map(({ folder }) => [folder]))('%s has its own instructions', async (folder) => {
     expect(await exists(join(ROOT, 'projects', folder, 'CLAUDE.md'))).toBe(true)
@@ -236,6 +254,15 @@ describe('every resource, whoever owns it', () => {
 })
 
 describe('these rules notice what they are for', () => {
+  test('instructions that load by themselves', () => {
+    const good = 'Status: new. Run `npm run wf explain tea`.'
+    expect(overheard([{ path: 'projects/tea/CLAUDE.md', text: good }])).toEqual([])
+    expect(overheard([{ path: 'projects/tea/CLAUDE.md', text: 'Always use blue.' }])).toHaveLength(1)
+    expect(overheard([{ path: 'profiles/tea/CLAUDE.md', text: good.padEnd(5000, '.') }])).toHaveLength(1)
+    expect(overheard([{ path: 'profiles/tea/.claude/skills/pour/SKILL.md', text: '' }])).toHaveLength(1)
+    expect(overheard([{ path: 'profiles/tea/films/cup/.claude/x.md', text: '' }])).toHaveLength(1)
+  })
+
   const blank = { folder: 'x', keywords: [], dependencies: [] }
   const core = { ...blank, layer: 'engine', name: '@wonderframe/core' } as const
   const look = { ...blank, layer: 'profiles', folder: 'night-shift', name: '@wonderframe/profile-night-shift' } as const

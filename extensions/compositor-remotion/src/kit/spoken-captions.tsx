@@ -1,4 +1,4 @@
-import type { Rectangle, Style } from '@wonderframe/core'
+import type { FilmStyle, Rectangle } from '@wonderframe/core'
 import { type EasingFunction, interpolate } from 'remotion'
 import type { CaptionsProps } from '../skin'
 import { type Shadow, textShadow } from './shadow'
@@ -83,7 +83,7 @@ export function SpokenCaptions({ captions, style, frame, look }: CaptionsProps &
 
 interface ShadeProps {
   readonly area: Rectangle
-  readonly style: Style
+  readonly style: FilmStyle
   readonly look: CaptionLook['shade']
   readonly presence: number
 }

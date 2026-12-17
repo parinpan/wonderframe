@@ -95,6 +95,13 @@ describe('a name is found', () => {
     await write('extensions/pack-glaze/package.json', needs())
     const names = (await open()).owners.map(({ name }) => name)
     expect(names.toSorted()).toEqual(['black-tea', 'cups', 'glaze', 'plain-tea', 'saucers'])
+    const { packages } = await open()
+    const because = Object.fromEntries(packages.map(({ name, because: why }) => [name, why]))
+    expect(because).toMatchObject({
+      'pack-cups': "the film's pack",
+      'pack-saucers': 'pack-cups is built on it',
+      'plain-tea': "the film's profile",
+    })
   })
 
   test('another profile may be tried without touching the project', async () => {

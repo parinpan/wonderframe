@@ -1,4 +1,4 @@
-import type { LabelBox, Style } from '@wonderframe/core'
+import type { FilmStyle, LabelBox } from '@wonderframe/core'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test } from 'vitest'
@@ -12,7 +12,7 @@ const style = {
   colour: { ink: 'ink', paper: 'paper', stress: 'stress' },
   format: { fps: FPS, width: 100, height: 100 },
   type: { family: 'Any', captions: {}, labels: {} },
-} as unknown as Style
+} as unknown as FilmStyle
 
 const CAPTIONS = {
   enterSeconds: 0.2,

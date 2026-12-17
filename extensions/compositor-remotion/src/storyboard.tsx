@@ -1,4 +1,4 @@
-import type { Format, Style } from '@wonderframe/core'
+import type { FilmStyle, Format } from '@wonderframe/core'
 import { AbsoluteFill } from 'remotion'
 import type { DressedFilmProps } from './film-video'
 import { Layers } from './layers'
@@ -48,7 +48,7 @@ function rowHeight(format: Format): number {
 
 interface PanelProps {
   readonly shot: ServedShot
-  readonly style: Style
+  readonly style: FilmStyle
   readonly skin: Skin
   readonly players: Players
   readonly frame: number

@@ -50,6 +50,7 @@ const fresh = (after: ReadonlyMap<string, Made>, before: ReadonlyMap<string, Mad
 async function changeWhatItDoesNotUse(workspace: InventedWorkspace): Promise<void> {
   await workspace.plant(`${WORLD}/resources/lamp`, { 'resource.json': { nonsense: true }, 'lamp.py': 'syntax error (' })
   await workspace.plant('projects/kitchen', { 'words/en.json': { pantry: 'Cheese.', lunch: 'Lift the {lid}lid.' } })
+  await workspace.rewrite(`${WORLD}/package.json`, (manifest: object) => ({ ...manifest, version: '1.0.1' }))
   await workspace.rewrite(`${WORLD}/profile.json`, (told: Daylight) => {
     const look = structuredClone(told)
     look.version = '1.0.1'
@@ -75,6 +76,22 @@ describe.each([
     expect(fresh(await drawn(workspace), first)).toEqual([])
     await changeWhatItDoesNotUse(workspace)
     expect(fresh(await drawn(workspace), first)).toEqual([])
+  })
+
+  test('and its lock holds, until something in it changes', async () => {
+    const workspace = await world(renderer)
+    const lock = async () => (await workspace.studio(FILM)).lock()
+    await lock()
+    expect(await lock()).toEqual([])
+    await changeWhatItDoesNotUse(workspace)
+    expect(await lock()).toEqual([])
+    await workspace.plant(CHEST, { 'chest.glb': BETTER_CHEST })
+    await expect(lock()).rejects.toThrow('daylight/chest changed, and daylight is still 1.0.1')
+    await workspace.rewrite(`${WORLD}/package.json`, (manifest: object) => ({ ...manifest, version: '1.1.0' }))
+    const said = await lock()
+    expect(said).toContain('treasure/stage: its files changed')
+    expect(said).toContain(`${CHEST}/chest.glb was edited (treasure/stage)`)
+    expect(said).toHaveLength(2)
   })
 
   test('a thing that changed is drawn again where it is, and ends as a clean start would', async () => {

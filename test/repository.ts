@@ -85,6 +85,7 @@ function film({
   compositor,
   narrator,
   reviews,
+  workflow,
   packs,
 }: ProjectChoices): Package {
   const dependencies = [
@@ -94,6 +95,7 @@ function film({
     `compositor-${compositor}`,
     ...(narrator === null ? [] : [`narrator-${narrator}`]),
     ...reviews.map((name) => `review-${name}`),
+    ...(workflow === undefined ? [] : [`workflow-${workflow}`]),
     ...packs.map((name) => `pack-${name}`),
   ]
   return {

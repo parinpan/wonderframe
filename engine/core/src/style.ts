@@ -18,6 +18,14 @@ export interface Style extends Omit<Profile, 'extensions' | 'type' | keyof Parts
   readonly unstated: readonly StylePart[]
 }
 
+/**
+ * As much of a style as whoever finishes a film is given. Cameras, pacing and standards have done their work by then,
+ * so that changing them could not change a finished frame unseen.
+ */
+export interface FilmStyle extends Pick<Style, 'type' | 'colour' | 'format' | 'scale'> {
+  readonly speech: Pick<Style['speech'], 'volume'>
+}
+
 /** The parts a profile may leave out, as it names them. */
 export type StylePart = keyof Parts | 'type.captions' | 'type.labels' | 'type.titles'
 
@@ -89,13 +97,17 @@ export function fitProfile({ extensions: _, ...profile }: Profile, format: Forma
   }
 }
 
+export function filmStyleOf({ type, colour, format, scale, speech: { volume } }: Style): FilmStyle {
+  return { type, colour, format, scale, speech: { volume } }
+}
+
 /** All of it, whatever is safe. */
 export function wholePicture({ width, height }: Format): Rectangle {
   return { left: 0, top: 0, width, height }
 }
 
 /** The strip of the safe area that belongs to captions. */
-export function captionArea({ format, type: { captions } }: Style): Rectangle {
+export function captionArea({ format, type: { captions } }: Pick<Style, 'format' | 'type'>): Rectangle {
   const { left, top, width, height } = format.safeArea
   const strip = captions.px * captions.lineHeight * captions.lines
   return { left, width, height: strip, top: captions.place === 'top' ? top : top + height - strip }

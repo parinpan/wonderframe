@@ -34,6 +34,7 @@ export async function buildAll(owner: { name: string; folder: string }, others: 
       blenderPath: BLENDER,
       root: at.root,
       enginePath: join(at.root, 'extensions/renderer-blender/blender'),
+      sourcePath: join(at.root, 'extensions/renderer-blender/src'),
       owners,
       look: await lookOf(at, Object.keys(definition.surfaces)),
       cacheFolder: join(at.root, '.wonderframe/building'),
