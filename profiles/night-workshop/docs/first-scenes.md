@@ -13,7 +13,7 @@ Each was drawn at final quality with the original's own camera, light, sway and 
 | Behind the Moon | 59.7 and 59.3 dB          | 36.1 dB                                                | 65 to 66 dB                      |
 
 - **So a copy is not the same picture.** It is closer to the original than a change of noise is, and farther than a plain repeat. What differs is noise, in fur and fine detail. The colour of the whole frame is within 0.0002.
-- The moor was compared before the last change to how globes are built. The other two were compared after it, and did not move.
+- The moor was compared again after the review's fixes, and did not move. The other two were compared just before them. The fixes did not change the showcase's own pictures of those scenes, except that the orrery's Moon comes to rest 0.75 degrees further on.
 - Pip's acting is the original's: every joint on every frame within 0.00001 degrees, given the original's noise. Following the real, measured Moon, his head is within 0.04 degrees.
 - His idle sway uses the engine's own noise, so it is as strong and as fast as before, and not the same.
 - Frames of him repeat at 65.3 dB or better, in any order and alone. The usual mark of 60 dB holds for films with him.
