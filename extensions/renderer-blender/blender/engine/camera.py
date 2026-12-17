@@ -1,6 +1,7 @@
 """The camera: where each view stands, and how it travels between them."""
 
-from dataclasses import dataclass
+import math
+from dataclasses import dataclass, replace
 from typing import Self
 
 import bpy
@@ -18,6 +19,18 @@ FIRST_DISTANCE = 10
 
 
 @dataclass(frozen=True)
+class Around:
+    """How far the camera has left its framing. The compiler's `camera-controls.ts` gives the units."""
+
+    turn: float = 0
+    rise: float = 0
+    distance: float = 1
+    across: float = 0
+    up: float = 0
+    lens: float = 1
+
+
+@dataclass(frozen=True)
 class View:
     """One place to stand, with its lens."""
 
@@ -25,6 +38,8 @@ class View:
     turn: Quaternion
     focal: float
     fstop: float
+    # The middle of what it frames.
+    centre: Vector
 
     def towards(self, other: Self, share: float) -> "View":
         """Part of the way to another view."""
@@ -33,7 +48,17 @@ class View:
             self.turn.slerp(other.turn, share),
             self.focal + (other.focal - self.focal) * share,
             self.fstop + (other.fstop - self.fstop) * share,
+            self.centre.lerp(other.centre, share),
         )
+
+    def moved(self, around: Around, aspect: float) -> "View":
+        """Stand elsewhere around the same subject."""
+        right = self.turn @ Vector((1, 0, 0))
+        swing = Quaternion((0, 0, 1), math.radians(around.turn)) @ Quaternion(right, math.radians(-around.rise))
+        facing, offset = swing @ self.turn, swing @ (self.place - self.centre) * around.distance
+        tall = (facing.inverted() @ offset).z * SENSOR_HEIGHT / self.focal
+        shift = facing @ Vector((around.across * tall * aspect, around.up * tall, 0))
+        return replace(self, place=self.centre + offset + shift, turn=facing, focal=self.focal * around.lens)
 
 
 class Camera:
@@ -83,7 +108,10 @@ class Camera:
         (_, view), *later = self.views
         for move, target in later:
             view = view.towards(target, move.progress.at(frame))
-        return view
+        if not self.shot.around:
+            return view
+        size, around = self.shot.size, self.shot.around.items()
+        return view.moved(Around(**{name: track.at(frame) for name, track in around}), size.width / size.height)
 
     def _frame_up(self, corners: list[Vector], framing: Framing) -> View:
         """Move back until the subject fills its share of the picture area, then centre it there."""
@@ -104,7 +132,7 @@ class Camera:
             grow = max((high.x - low.x) / fit.x, (high.y - low.y) / fit.y)
             shift = ((low + high) / 2 - wanted) * depth
             place = place + turn @ Vector((shift.x, shift.y, 0)) + away * depth * (grow - 1)
-        return View(place, turn, framing.focal, framing.fstop)
+        return View(place, turn, framing.focal, framing.fstop, centre)
 
 
 def _extent(corners: list[Vector], place: Vector, turn: Quaternion) -> tuple[Vector, Vector]:

@@ -2,7 +2,7 @@
 
 **Status:** the owner has approved the world, its materials, its lighting and Pip's design. Performance, camera and words are provisional until they say so in chat.
 
-This describes one look. It applies to a film only if its `project.ts` chooses this profile.
+This describes one look. It applies to a film only if its `project.json` chooses this profile.
 
 ## The idea
 

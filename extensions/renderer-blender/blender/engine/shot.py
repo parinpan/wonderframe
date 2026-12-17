@@ -86,6 +86,7 @@ class Shot:
     cast: dict[str, Part]
     stage_for: str
     controls: dict[str, dict[str, Track]]
+    around: dict[str, Track]
     camera: tuple[CameraMove, ...]
     attention: tuple[Glance, ...]
     elapsed: Track
@@ -114,6 +115,7 @@ class Shot:
                 alias: {name.replace("-", "_"): track(values) for name, values in controls.items()}
                 for alias, controls in plan["controls"].items()
             },
+            around={name: track(values) for name, values in plan["around"].items()},
             camera=tuple(CameraMove(**travelling(move)) for move in plan["camera"]),
             attention=tuple(Glance(**travelling(glance)) for glance in plan["attention"]),
             elapsed=track(plan["elapsed"]),

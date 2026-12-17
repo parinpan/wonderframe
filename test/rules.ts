@@ -108,9 +108,25 @@ export function styledAssets(files: readonly TextFile[]): string[] {
   return files.filter(({ text }) => /srgb|#[0-9a-f]{6}\b|palette|ShaderNode/i.test(text)).map(({ path }) => path)
 }
 
-/** Anything but a declaration in a production file. */
-export function logic(files: readonly TextFile[]): string[] {
-  return files
-    .filter(({ text }) => /=>|\bfunction\b|\bif\b|\bfor\b|\blet\b|Math\./.test(text.replace(/^import .*$/gm, '')))
-    .map(({ path }) => path)
+/** A film is data. Only its own assets, verbs and curves are written in a programming language. */
+export function codeInFilm(files: readonly TextFile[]): string[] {
+  return files.map(({ path }) => path).filter((path) => !['assets', 'code'].includes(path.split('/')[2] ?? ''))
+}
+
+/** What a movement may be made of. */
+const FOR_MOVEMENT = ['@wonderframe/core', '@wonderframe/standard', 'zod']
+const OUTSIDE_WORLD =
+  /\b(Math\.random|Date|performance|process|globalThis|fetch|setTimeout|crypto|require|eval)\b|\bimport\(/
+
+/** Verbs and curves that look at more than their frame: a file, a clock, dice or the network. */
+export function reachingMovements(files: readonly TextFile[]): string[] {
+  return files.flatMap(({ path, text }) => {
+    const code = text.replace(/\/\*(.|\n)*?\*\/|\/\/.*/g, '')
+    const imports = [...code.matchAll(/\bfrom '([^']+)'|^import '([^']+)'/gm)].map(
+      ([, from, bare]) => from ?? bare ?? '',
+    )
+    const foreign = imports.filter((name) => !(name.startsWith('.') || FOR_MOVEMENT.includes(name)))
+    const reached = OUTSIDE_WORLD.exec(code)?.[0]
+    return [...foreign, ...(reached ? [reached] : [])].map((name) => `${path} reaches for ${name}`)
+  })
 }

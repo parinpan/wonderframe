@@ -1,0 +1,126 @@
+import { access, readdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import {
+  AdditionsSchema,
+  type AssetPack,
+  type Compositor,
+  type Format,
+  FormatSchema,
+  type Narrator,
+  type Profile,
+  ProfileSchema,
+  type Project,
+  type Renderer,
+  type Review,
+} from '@wonderframe/core'
+import { z } from 'zod'
+import { readData } from './data-file'
+import { InstalledActions, type Shelf } from './installed-actions'
+import type { ProjectFolder } from './project-folder'
+import type { Workspace } from './workspace'
+
+type Kind = 'renderer' | 'compositor' | 'narrator' | 'review'
+
+/** The part of a package's manifest that says which file to load. */
+const ManifestSchema = z.looseObject({
+  exports: z.union([z.string(), z.looseObject({ '.': z.string() }).transform((paths) => paths['.'])]),
+})
+
+const AddingSchema = z.looseObject({ wonderframe: AdditionsSchema.optional() })
+
+/**
+ * What a project may choose, found by name: `blender` as a renderer is `extensions/renderer-blender`, and what that
+ * exports by default is the part. Only what a project names is looked up, so it costs the same however much there is.
+ */
+export class Installed {
+  constructor(private readonly where: Workspace) {}
+
+  /** Looks up every choice. Another profile may be tried without touching the project. */
+  async open(folder: ProjectFolder, triedProfile?: string): Promise<Project> {
+    const choices = await folder.choices()
+    const { id, language, narrator, reviews, packs, adds = {} } = choices
+    const profile = triedProfile ?? choices.profile
+    return {
+      id,
+      language,
+      profile: await this.profile(profile),
+      format: await this.format(choices.format),
+      renderer: await this.part<Renderer>('renderer', choices.renderer),
+      compositor: await this.part<Compositor>('compositor', choices.compositor),
+      narrator: narrator === null ? null : await this.part<Narrator>('narrator', narrator),
+      assets: await ownAssets(folder),
+      reviews: await Promise.all(reviews.map((name) => this.part<Review>('review', name))),
+      actions: await InstalledActions.open([
+        await shelfIn(join(this.where.engine, 'standard'), null),
+        await shelfIn(await found(this.where.profiles, '', profile, 'profile'), profile),
+        ...(await Promise.all(packs.map((name) => this.pack(name)))),
+        { owner: id, folder: folder.path, adds },
+      ]),
+    }
+  }
+
+  private async part<Part>(kind: Kind, name: string): Promise<Part> {
+    const folder = await found(this.where.extensions, `${kind}-`, name, kind)
+    const part = await defaultExportOf(folder)
+    const does = kind === 'review' ? 'examine' : 'start'
+    if (typeof part === 'object' && part !== null && does in part) return part as Part
+    throw new Error(`${folder} must export by default an object that can "${does}", as every ${kind} does`)
+  }
+
+  private async pack(name: string): Promise<Shelf> {
+    return shelfIn(await found(this.where.extensions, 'pack-', name, 'pack'), name)
+  }
+
+  private async profile(name: string): Promise<Profile> {
+    const folder = await found(this.where.profiles, '', name, 'profile')
+    return ProfileSchema.parse(await defaultExportOf(folder))
+  }
+
+  /** `social/vertical` is `vertical.json` in `extensions/formats-social`. */
+  private async format(id: string): Promise<Format> {
+    const [pack = '', name = ''] = id.split('/')
+    const folder = await found(this.where.extensions, 'formats-', pack, 'package of formats')
+    const file = join(folder, `${name}.json`)
+    if (!(await exists(file))) {
+      const others = (await readdir(folder)).filter((each) => each.endsWith('.json') && each !== 'package.json')
+      throw new Error(`there is no format called "${id}"; ${pack} has ${others.join(', ').replaceAll('.json', '')}`)
+    }
+    return { id, ...(await readData(file, FormatSchema.omit({ id: true }))) }
+  }
+}
+
+/** What a package says it adds, without running any of it. */
+async function shelfIn(folder: string, owner: string | null): Promise<Shelf> {
+  const { wonderframe: adds = {} } = await readData(join(folder, 'package.json'), AddingSchema)
+  return { owner, folder, adds }
+}
+
+/** The film's own models and sets, where it has any. */
+async function ownAssets({ id, path: projectPath }: ProjectFolder): Promise<AssetPack[]> {
+  const path = join(projectPath, 'assets')
+  return (await exists(path)) ? [{ id: `${id.replaceAll('-', '_')}_assets`, path }] : []
+}
+
+async function found(parent: string, prefix: string, name: string, what: string): Promise<string> {
+  const folder = join(parent, `${prefix}${name}`)
+  if (/^[a-z0-9-]+$/.test(name) && (await exists(join(folder, 'package.json')))) return folder
+  const others = (await readdir(parent, { withFileTypes: true }))
+    .filter((each) => each.isDirectory() && each.name.startsWith(prefix))
+    .map((each) => each.name.slice(prefix.length))
+  throw new Error(`there is no ${what} called "${name}"; there is ${others.sort().join(', ') || 'none at all'}`)
+}
+
+async function defaultExportOf(folder: string): Promise<unknown> {
+  const { exports: entry } = await readData(join(folder, 'package.json'), ManifestSchema)
+  const module: { default?: unknown } = await import(pathToFileURL(join(folder, entry)).href)
+  if (module.default === undefined) throw new Error(`${folder} exports nothing by default, so it offers nothing`)
+  return module.default
+}
+
+function exists(path: string): Promise<boolean> {
+  return access(path).then(
+    () => true,
+    () => false,
+  )
+}

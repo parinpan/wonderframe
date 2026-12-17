@@ -1,6 +1,10 @@
-import { mkdir, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
 import type { Compositor, FilmIngredients, Profile, Project, Renderer, Resource, Survey } from '@wonderframe/core'
+import { InstalledActions } from '../../src/installed-actions'
+
+const STANDARD = resolve(import.meta.dirname, '../../../standard')
+const standard = JSON.parse(await readFile(join(STANDARD, 'package.json'), 'utf8'))
 
 /** A subject nobody has made a film about, so nothing here can lean on one that exists. */
 const KETTLE: Resource = {
@@ -14,7 +18,15 @@ const KETTLE: Resource = {
   module: 'kettle',
   anchors: { whole: 'All of it', lid: 'The lid' },
   drivers: {
-    lid: { summary: 'Lifts', positions: { on: 0, off: 1 }, start: 'on', seconds: 0.5, ease: 'settle', declare: '' },
+    lid: {
+      summary: 'Lifts',
+      positions: { on: 0, off: 1 },
+      start: 'on',
+      seconds: 0.5,
+      ease: 'settle',
+      mix: 'exclusive',
+      declare: '',
+    },
   },
   options: {},
   reveals: {},
@@ -146,7 +158,7 @@ const PRODUCTION = {
 }
 
 const FILES = {
-  'production.ts': `export default ${JSON.stringify(PRODUCTION)}`,
+  'production.json': JSON.stringify(PRODUCTION),
   'words/en.json': JSON.stringify({ boil: 'Lift the {lid}lid.', lid: 'The lid' }),
   'assets/models/kettle.txt': 'a kettle',
 }
@@ -168,6 +180,7 @@ export async function makeProject(root: string, choices: Partial<Project> = {}):
     narrator: null,
     assets: [{ id: 'models', path: join(path, 'assets') }],
     reviews: [],
+    actions: await InstalledActions.open([{ owner: null, folder: STANDARD, adds: standard.wonderframe }]),
     ...choices,
   }
 }

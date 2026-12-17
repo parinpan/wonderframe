@@ -1,6 +1,7 @@
 import { join } from 'node:path'
-import type { Profile, Project } from '@wonderframe/core'
+import type { Cut, Project } from '@wonderframe/core'
 import { Benchmark } from './benchmark'
+import { Installed } from './installed'
 import { timeJobs } from './job-times'
 import { ProjectFolder, spokenLines } from './project-folder'
 import { finishedProjects, isFinished, ProtectedFiles } from './protected-files'
@@ -54,14 +55,27 @@ const COMMANDS: Readonly<Record<string, Command>> = {
       }
     },
   },
+  check: {
+    usage: '',
+    summary: 'names, timing and facts, without starting a renderer; run it after every edit',
+    async run({ studio, options }) {
+      // In a look that is only being tried, an editor would be told of framings the film does not have.
+      if (!options.profile) await studio.writeSchema()
+      const { cut, unmeasured } = await studio.check()
+      if (unmeasured.length === 0) console.log(`${lengthOf(cut)}, nothing wrong`)
+      else
+        console.log(
+          `${lengthOf(cut)}; names and timing are right. Not measured yet: ${unmeasured.join(', ')}; run wf survey`,
+        )
+    },
+  },
   survey: {
     usage: '[--calibrate]',
     summary: 'compile, then check every shot through the camera, without rendering',
     async run({ studio, options }) {
       const { cut, surveys } = await studio.survey({ isCalibrated: options.calibrate })
-      const seconds = (cut.durationInFrames / cut.fps).toFixed(1)
       const slowest = Math.max(...surveys.map((survey) => survey.seconds))
-      console.log(`${cut.shots.length} shots, ${seconds} s, all clear; slowest survey ${slowest} s`)
+      console.log(`${lengthOf(cut)}, all clear; slowest survey ${slowest} s`)
     },
   },
   board: {
@@ -74,10 +88,11 @@ const COMMANDS: Readonly<Record<string, Command>> = {
   narrate: {
     usage: '[--record]',
     summary: 'list lines without a recorded voice; --record speaks them, which may cost money',
-    async run({ folder, project, options }) {
-      if (!project.narrator) throw new Error(`${project.id} has no narrator; choose one in its project.ts`)
+    async run({ folder, project, places, options }) {
+      if (!project.narrator) throw new Error(`${project.id} has no narrator; choose one in its project.json`)
       const lines = spokenLines(await folder.production(), await folder.words(project.language))
-      const session = new RecordingSession(folder, project.narrator, lines)
+      const narrator = project.narrator.start({ ...places, profile: project.profile })
+      const session = new RecordingSession(folder, narrator, lines)
       if (!options.record) {
         console.log(`not recorded yet: ${(await session.missing()).join(', ') || 'nothing'}`)
         return
@@ -173,8 +188,7 @@ export async function runCommand(
   const folder = new ProjectFolder(id, where.projects)
   if (await isFinished(folder.path))
     throw new Error(`${id} is finished, so nothing is made from it: try wf verify ${id}`)
-  const chosen = await folder.project()
-  const project = options.profile ? { ...chosen, profile: await profileNamed(options.profile) } : chosen
+  const project = await new Installed(where).open(folder, options.profile)
   const places = {
     root: where.root,
     cacheFolder: where.cacheOf(id),
@@ -195,13 +209,12 @@ async function verify(ids: readonly string[], where: Workspace): Promise<void> {
   }
 }
 
+function lengthOf({ shots, durationInFrames, fps }: Cut): string {
+  return `${shots.length} shots, ${(durationInFrames / fps).toFixed(1)} s`
+}
+
 function countFrom(text: string): number {
   const count = Number(text)
   if (Number.isInteger(count) && count > 0) return count
   throw new Error(`"${text}" is not a number of frames`)
-}
-
-async function profileNamed(name: string): Promise<Profile> {
-  const module: { default: Profile } = await import(`@wonderframe/profile-${name}`)
-  return module.default
 }

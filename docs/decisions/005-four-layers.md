@@ -1,5 +1,7 @@
 # 5. Four layers, and every choice explicit
 
+_Decision 8 later replaced `project.ts` with names in `project.json`._
+
 **Before:** the first films had become the engine. The core validated one look's settings, the command line always loaded one profile, captions and clarity limits were constants, the fact check could not be turned off, the voice came from a style file, and the repository's rules described one puppet world. A second kind of film would have had to undo all of it.
 
 **Now:** `engine`, `extensions`, `profiles` and `projects`, with dependencies in one direction only. See `docs/architecture.md`.

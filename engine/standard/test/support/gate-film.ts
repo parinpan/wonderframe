@@ -1,7 +1,4 @@
 import {
-  annotate,
-  at,
-  attend,
   Catalogue,
   type Cut,
   type CutShot,
@@ -10,11 +7,11 @@ import {
   type Production,
   ProductionCompiler,
   type Profile,
-  production,
   type Resource,
-  run,
   type Words,
-} from '../../src'
+} from '@wonderframe/core'
+import { standard } from './standard'
+import { annotate, at, attend, run } from './verbs'
 
 /* An invented film about a gate, for every test of the compiler. */
 
@@ -35,6 +32,7 @@ export const gate: Resource = {
       start: 'shut',
       seconds: 1,
       ease: 'settle',
+      mix: 'exclusive',
       declare: '',
     },
   },
@@ -124,7 +122,8 @@ export function speech(text = SPOKEN, secondsPerLetter = 0.1) {
 }
 
 export function gateFilm(change: Partial<Production['shots'][number]> = {}): Production {
-  return production('film', {
+  return {
+    id: 'film',
     shots: [
       {
         id: 'one',
@@ -143,11 +142,11 @@ export function gateFilm(change: Partial<Production['shots'][number]> = {}): Pro
         ...change,
       },
     ],
-  })
+  }
 }
 
 export const compile = (film: Production, spoken = speech()): Cut =>
-  new ProductionCompiler(catalogue, style).compile(film, words, spoken)
+  new ProductionCompiler(catalogue, style, standard).compile(film, words, { speech: spoken })
 export const only = (cut: Cut) => {
   const [shot] = cut.shots
   if (!shot) throw new Error('no shot')

@@ -1,24 +1,19 @@
-import { describe, expect, test } from 'vitest'
 import {
-  annotate,
-  at,
-  attend,
+  type Action,
   Catalogue,
   type CutShot,
+  captionArea,
   estimateSpeech,
   fitProfile,
   layOutLabels,
-  missingChoices,
-  moveCamera,
   ProductionCompiler,
-  reveal,
-  run,
+  ProjectSchema,
+  pictureArea,
   type Survey,
   SurveyReview,
   type Words,
-} from '../src'
-import { captionArea, pictureArea } from '../src/style'
-
+} from '@wonderframe/core'
+import { describe, expect, test } from 'vitest'
 import {
   catalogue,
   compile,
@@ -34,6 +29,8 @@ import {
   style,
   words,
 } from './support/gate-film'
+import { standard } from './support/standard'
+import { annotate, at, attend, moveCamera, reveal, run } from './support/verbs'
 
 describe('compiling a production', () => {
   test('a movement starts just before its word is spoken', () => {
@@ -154,13 +151,23 @@ test('unrecorded words are timed at the pace the profile asks for', () => {
   expect(durationSeconds).toBeCloseTo(1)
 })
 
+test('a name that every object answers to is still nobody', () => {
+  const doing = (action: Action) => () => compile(gateFilm({ beats: [{ cue: 'start', actions: [action] }] }))
+  expect(doing({ verb: 'attend', target: 'gate.constructor' })).toThrow('"gate.constructor" is not an anchor')
+  expect(doing({ verb: 'run', target: 'gate.slide', to: 'constructor' })).toThrow('no position "constructor"')
+})
+
+test('a shot longer than the whole film may be is refused before anything is worked out', () => {
+  expect(() => compile(gateFilm({ seconds: 1e9 }))).toThrow('lasts 1000000000.0 s by itself')
+})
+
 test('a project must make every choice itself', () => {
-  expect(missingChoices({ id: 'x', language: 'en', narrator: null, assets: [], reviews: [] })).toEqual([
-    'it does not choose a profile',
-    'it does not choose a format',
-    'it does not choose a renderer',
-    'it does not choose a compositor',
-  ])
+  const { error } = ProjectSchema.safeParse({ id: 'x', summary: 'Empty', keywords: [] })
+  expect(error?.issues.map(({ message }) => message)).toEqual(
+    ['profile', 'format', 'language', 'renderer', 'compositor', 'narrator', 'review', 'pack'].map(
+      (choice) => `it does not choose a ${choice}`,
+    ),
+  )
 })
 
 describe('moments that collide', () => {
@@ -336,5 +343,7 @@ describe('what a renderer and a skin are given', () => {
 
 function compileWith(spoken: Words, timing: ReturnType<typeof speech>): CutShot {
   const film = gateFilm({ beats: [] })
-  return only(new ProductionCompiler(catalogue, style).compile(film, { ...words, ...spoken }, timing))
+  return only(
+    new ProductionCompiler(catalogue, style, standard).compile(film, { ...words, ...spoken }, { speech: timing }),
+  )
 }

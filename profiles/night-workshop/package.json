@@ -15,5 +15,9 @@
     "@wonderframe/compositor-remotion": "*",
     "@wonderframe/core": "*",
     "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@wonderframe/standard": "*",
+    "zod": "^4.6.7"
   }
 }

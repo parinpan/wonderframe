@@ -23,7 +23,7 @@ HAIR_SEED = 7
         tags=("invented",),
         anchors={"whole": "the ball"},
         drivers={
-            "spin": Driver("once around", {"home": 0, "around": 1}, "home", seconds=0.4, ease="cruise"),
+            "spin": Driver("once around", {"home": 0, "around": 1}, "home", seconds=0.4, ease="cruise", mix="add"),
             "hop": Driver("off the table", {"down": 0, "up": 1}, "down", seconds=0.3, ease="snap"),
         },
         slots={"coat": "soft-coat"},

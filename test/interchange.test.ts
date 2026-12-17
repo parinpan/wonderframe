@@ -1,7 +1,5 @@
-import { join } from 'node:path'
 import { removeWorkFolders } from '@wonderframe/cache'
-import { ProjectFolder, Studio } from '@wonderframe/cli'
-import type { Profile } from '@wonderframe/core'
+import { Installed, ProjectFolder, Studio, workspace } from '@wonderframe/cli'
 import { afterAll, expect, test } from 'vitest'
 import { exists, livingProjects, packages, ROOT } from './repository'
 
@@ -18,17 +16,12 @@ afterAll(removeWorkFolders)
 
 /** Null when the film is clear in this look, otherwise why it is not. */
 async function objection(id: string, profileName: string): Promise<string | null> {
-  const { default: profile } = (await import(profileName)) as { default: Profile }
   const folder = new ProjectFolder(id)
-  const studio = new Studio(
-    folder,
-    { ...(await folder.project()), profile },
-    {
-      root: ROOT,
-      cacheFolder: join(ROOT, '.wonderframe', id),
-      outputFolder: join(ROOT, 'out', id),
-    },
-  )
+  const studio = new Studio(folder, await new Installed(workspace).open(folder, profileName), {
+    root: ROOT,
+    cacheFolder: workspace.cacheOf(id),
+    outputFolder: workspace.outputOf(id),
+  })
   return studio.survey().then(
     () => null,
     (error: unknown) => String(error),
@@ -41,9 +34,9 @@ test.skipIf(!(await exists(BLENDER)))(
     const profiles = all.filter(({ layer }) => layer === 'profiles')
     const looksPerProject: number[] = []
     for (const id of await livingProjects(all)) {
-      const own = (await new ProjectFolder(id).project()).profile.id
+      const own = (await new ProjectFolder(id).choices()).profile
       const objections = new Map<string, string | null>()
-      for (const { folder, name } of profiles) objections.set(folder, await objection(id, name))
+      for (const { folder } of profiles) objections.set(folder, await objection(id, folder))
       expect(objections.get(own), `${id} in ${own}`).toBeNull()
       looksPerProject.push([...objections.values()].filter((why) => why === null).length)
     }

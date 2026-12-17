@@ -1,0 +1,113 @@
+{
+  "$schema": "../../.wonderframe/padlock/production.schema.json",
+  "id": "padlock",
+  "maximumSeconds": 20,
+  "shots": [
+    {
+      "id": "inside",
+      "say": "inside",
+      "set": { "id": "set.workshop" },
+      "cast": { "lock": { "id": "instrument.padlock" } },
+      "camera": { "on": "lock.case", "framing": "wide" },
+      "beats": [
+        { "cue": "start", "actions": [{ "verb": "reveal", "target": "lock.case", "as": "cutaway" }] },
+        { "cue": "start", "plusSeconds": 0.7, "actions": [{ "verb": "attend", "target": "lock.works" }] },
+        { "cue": "pins", "actions": [{ "verb": "camera", "on": "lock.works", "framing": "explain" }] },
+        {
+          "cue": "jam",
+          "actions": [
+            { "verb": "annotate", "target": "lock.shear-line", "words": "pins-cross", "side": "below" },
+            { "verb": "run", "target": "lock.turn", "to": "blocked", "seconds": 0.2 }
+          ]
+        },
+        {
+          "cue": "jam",
+          "plusSeconds": 0.25,
+          "actions": [{ "verb": "run", "target": "lock.turn", "to": "home", "seconds": 0.25 }]
+        },
+        {
+          "cue": "jam",
+          "plusSeconds": 0.7,
+          "actions": [{ "verb": "run", "target": "lock.turn", "to": "blocked", "seconds": 0.2 }]
+        },
+        {
+          "cue": "jam",
+          "plusSeconds": 0.95,
+          "actions": [{ "verb": "run", "target": "lock.turn", "to": "home", "seconds": 0.25 }]
+        }
+      ]
+    },
+    {
+      "id": "wrong-key",
+      "say": "wrong-key",
+      "set": { "id": "set.workshop" },
+      "cast": { "lock": { "id": "instrument.padlock", "options": { "key": "wrong" } } },
+      "begin": { "lock.open-case": "open" },
+      "camera": { "on": "lock.works", "framing": "detail" },
+      "beats": [
+        { "cue": "push", "actions": [{ "verb": "run", "target": "lock.key", "to": "in" }] },
+        {
+          "cue": "wrong",
+          "actions": [
+            { "verb": "attend", "target": "lock.shear-line" },
+            { "verb": "annotate", "target": "lock.shear-line", "words": "still-crossing", "side": "below" }
+          ]
+        },
+        { "cue": "stuck", "actions": [{ "verb": "run", "target": "lock.turn", "to": "blocked", "seconds": 0.2 }] },
+        {
+          "cue": "stuck",
+          "plusSeconds": 0.25,
+          "actions": [{ "verb": "run", "target": "lock.turn", "to": "home", "seconds": 0.25 }]
+        },
+        {
+          "cue": "stuck",
+          "plusSeconds": 0.65,
+          "actions": [{ "verb": "run", "target": "lock.turn", "to": "blocked", "seconds": 0.2 }]
+        },
+        {
+          "cue": "stuck",
+          "plusSeconds": 0.9,
+          "actions": [{ "verb": "run", "target": "lock.turn", "to": "home", "seconds": 0.25 }]
+        }
+      ]
+    },
+    {
+      "id": "right-key",
+      "say": "right-key",
+      "set": { "id": "set.workshop" },
+      "cast": { "lock": { "id": "instrument.padlock" } },
+      "begin": { "lock.open-case": "open" },
+      "camera": { "on": "lock.works", "framing": "explain" },
+      "beats": [
+        { "cue": "push", "actions": [{ "verb": "run", "target": "lock.key", "to": "in" }] },
+        {
+          "cue": "gap",
+          "actions": [
+            { "verb": "attend", "target": "lock.shear-line" },
+            {
+              "verb": "annotate",
+              "target": "lock.shear-line",
+              "words": "gaps-line-up",
+              "side": "below",
+              "seconds": 1.6
+            }
+          ]
+        },
+        {
+          "cue": "turn",
+          "actions": [
+            { "verb": "run", "target": "lock.turn", "to": "open" },
+            { "verb": "attend", "target": "lock.works" }
+          ]
+        },
+        {
+          "cue": "turn",
+          "plusSeconds": 0.6,
+          "actions": [{ "verb": "camera", "on": "lock.body", "framing": "hero", "seconds": 1.1 }]
+        },
+        { "cue": "open", "actions": [{ "verb": "run", "target": "lock.shackle", "to": "open" }] },
+        { "cue": "open", "plusSeconds": 0.4, "actions": [{ "verb": "run", "target": "lock.swing", "to": "aside" }] }
+      ]
+    }
+  ]
+}

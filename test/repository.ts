@@ -1,5 +1,6 @@
 import { access, readdir, readFile } from 'node:fs/promises'
-import { join, relative, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
+import { AdditionsSchema, type ProjectChoices, ProjectSchema } from '@wonderframe/core'
 import { z } from 'zod'
 
 export const ROOT = resolve(import.meta.dirname, '..')
@@ -7,7 +8,7 @@ export const ROOT = resolve(import.meta.dirname, '..')
 export const LAYERS = ['engine', 'extensions', 'profiles', 'projects'] as const
 export type Layer = (typeof LAYERS)[number]
 
-const ManifestSchema = z.object({
+const PackageSchema = z.object({
   name: z.string(),
   description: z.string().min(1),
   keywords: z.array(z.string()).default([]),
@@ -39,11 +40,11 @@ export async function packages(): Promise<Package[]> {
   return (await Promise.all(found)).flat()
 }
 
-/** Projects still in production. A finished one may keep the tools that made it, and has no `project.ts`. */
+/** Projects still in production. A finished one may keep the tools that made it, and has no `project.json`. */
 export async function livingProjects(all: readonly Package[]): Promise<string[]> {
   const living: string[] = []
   for (const { layer, folder } of all) {
-    if (layer === 'projects' && (await exists(join(ROOT, layer, folder, 'project.ts')))) living.push(folder)
+    if (layer === 'projects' && (await exists(join(ROOT, layer, folder, 'project.json')))) living.push(folder)
   }
   return living
 }
@@ -56,9 +57,45 @@ export function exists(path: string): Promise<boolean> {
 }
 
 async function readPackage(layer: Layer, folder: string): Promise<Package> {
-  const text = await readFile(join(ROOT, layer, folder, 'package.json'), 'utf8')
-  const { name, keywords, dependencies, devDependencies } = ManifestSchema.parse(JSON.parse(text))
+  const choices = join(ROOT, layer, folder, 'project.json')
+  if (layer === 'projects' && (await exists(choices))) return film(ProjectSchema.parse(await readJson(choices)))
+  const manifest = await readJson(join(ROOT, layer, folder, 'package.json'))
+  const { name, keywords, dependencies, devDependencies } = PackageSchema.parse(manifest)
   return { layer, folder, name, keywords, dependencies: Object.keys({ ...dependencies, ...devDependencies }) }
+}
+
+/** A film is data, so what it depends on is what it chose. */
+function film({
+  id,
+  keywords,
+  profile,
+  format,
+  renderer,
+  compositor,
+  narrator,
+  reviews,
+  packs,
+}: ProjectChoices): Package {
+  const dependencies = [
+    `profile-${profile}`,
+    `formats-${format.split('/')[0]}`,
+    `renderer-${renderer}`,
+    `compositor-${compositor}`,
+    ...(narrator === null ? [] : [`narrator-${narrator}`]),
+    ...reviews.map((name) => `review-${name}`),
+    ...packs.map((name) => `pack-${name}`),
+  ]
+  return {
+    layer: 'projects',
+    folder: id,
+    name: `@wonderframe/project-${id}`,
+    keywords,
+    dependencies: dependencies.map((name) => `@wonderframe/${name}`),
+  }
+}
+
+async function readJson(file: string): Promise<unknown> {
+  return JSON.parse(await readFile(file, 'utf8'))
 }
 
 const NOT_OURS = /(^|\/)(node_modules|__pycache__|plates|\.git|\.ruff_cache)(\/|$)/
@@ -76,4 +113,29 @@ export async function textFiles(places: readonly string[], matching: RegExp): Pr
     .map((path) => relative(ROOT, path))
     .filter((path) => matching.test(path) && !NOT_OURS.test(path))
   return Promise.all(paths.map(async (path) => ({ path, text: await readFile(join(ROOT, path), 'utf8') })))
+}
+
+const AddingSchema = z.looseObject({ wonderframe: AdditionsSchema.optional(), adds: AdditionsSchema.optional() })
+
+/** Every file that a package or a film lists as a verb or a curve, and every file of ours that those import. */
+export async function movementFiles(all: readonly Package[]): Promise<TextFile[]> {
+  const found = new Map<string, string>()
+  const follow = async (path: string): Promise<void> => {
+    if (found.has(path)) return
+    const text = await readFile(path, 'utf8')
+    found.set(path, text)
+    for (const [, near = ''] of text.matchAll(/from '(\.[^']*)'/g)) {
+      await follow(join(dirname(path), near.endsWith('.ts') ? near : `${near}.ts`))
+    }
+  }
+  for (const { layer, folder } of all) {
+    const home = join(ROOT, layer, folder)
+    for (const manifest of ['package.json', 'project.json']) {
+      if (!(await exists(join(home, manifest)))) continue
+      const { wonderframe, adds } = AddingSchema.parse(await readJson(join(home, manifest)))
+      const { verbs = {}, curves = {} } = wonderframe ?? adds ?? {}
+      for (const file of Object.values({ ...verbs, ...curves })) await follow(join(home, file))
+    }
+  }
+  return [...found].map(([path, text]) => ({ path: relative(ROOT, path), text }))
 }

@@ -13,14 +13,14 @@ const ENGINE = resolve(import.meta.dirname, '../blender')
 /** Where the macOS installer puts it. Anywhere else, set BLENDER_PATH. */
 const USUAL_PLACE = '/Applications/Blender.app/Contents/MacOS/Blender'
 
-export function blender(): Renderer {
-  return {
-    id: ID,
-    start({ root, cacheFolder, profile, assets }) {
-      const look = LookSchema.safeParse(profile.looks[ID])
-      if (!look.success) throw new Error(`the profile "${profile.id}" does not say how it looks in ${ID}`)
-      const blenderPath = process.env.BLENDER_PATH || USUAL_PLACE
-      return new BlenderRenderer({ blenderPath, root, enginePath: ENGINE, cacheFolder, assets, look: look.data })
-    },
-  }
+const blender: Renderer = {
+  id: ID,
+  start({ root, cacheFolder, profile, assets }) {
+    const look = LookSchema.safeParse(profile.looks[ID])
+    if (!look.success) throw new Error(`the profile "${profile.id}" does not say how it looks in ${ID}`)
+    const blenderPath = process.env.BLENDER_PATH || USUAL_PLACE
+    return new BlenderRenderer({ blenderPath, root, enginePath: ENGINE, cacheFolder, assets, look: look.data })
+  },
 }
+
+export default blender

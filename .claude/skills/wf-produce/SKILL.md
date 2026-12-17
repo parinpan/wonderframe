@@ -7,7 +7,7 @@ description: Make or change a Wonderframe production with the wf command - set u
 
 This covers the engine only. **What to make and what counts as good come from the project and its profile**, so read these first:
 
-1. `projects/<id>/CLAUDE.md`, its `project.ts`, and the workflow it names.
+1. `projects/<id>/CLAUDE.md`, its `project.json`, and the workflow it names.
 2. The `CLAUDE.md` of its profile.
 3. `docs/engine.md` for the vocabulary.
 
@@ -17,7 +17,7 @@ For a new project, ask the owner for the purpose, the profile and the format. Ne
 
 1. Words in `words/<language>.json`. Mark the word each movement should land on: `Lift the {lid}lid`.
 2. `npm run wf resources <id> -- <terms>`: what can these assets already do? A missing movement is a new control on an asset, never code in a production.
-3. Shots in `production.ts`.
+3. Shots in `production.json`. Run `npm run wf check <id>` after every edit: it finds wrong names and timing in under a second, and tells the editor which names exist.
 4. `npm run wf board <id>`, and look at it. Fix staging here, where it costs seconds.
 5. `npm run wf frames <id> -- --frames=...` for a few full-quality stills. Open them at full size.
 6. `npm run wf draft <id>`. Look at the motion, not only at stills.

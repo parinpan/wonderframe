@@ -1,32 +1,54 @@
+import { z } from 'zod'
+import type { ActionLibrary } from './action'
+import { AdditionsSchema } from './additions'
 import type { AssetPack, Compositor, Narrator, Renderer, Review } from './extensions'
 import type { Format } from './format'
+import { NameSchema } from './names'
 import type { Profile } from './profile'
 
-/** One independent production, and every choice it makes. Nothing is inherited, so everything is stated. */
+/** Plain words for a choice nobody made. There are no defaults, so every gap is an error. */
+const choiceOf = (what: string) => ({
+  error: ({ input }: { readonly input?: unknown }) =>
+    input === undefined ? `it does not choose a ${what}` : undefined,
+})
+
+/** What `project.json` says: one independent production, and every choice it makes, by name. */
+export const ProjectSchema = z.strictObject({
+  id: NameSchema,
+  summary: z.string().min(1),
+  /** Names that belong only to this film, such as its characters. Shared code may not use them. */
+  keywords: z.array(z.string()),
+  profile: z.string(choiceOf('profile')),
+  /** Such as `social/vertical`: a package of formats, and one of them. */
+  format: z.string(choiceOf('format')).regex(/^[a-z0-9-]+\/[a-z0-9-]+$/, 'use package/format'),
+  /** Which file in `words/` to speak and write. */
+  language: z.string(choiceOf('language')).regex(/^[a-z]{2,3}(-[A-Za-z0-9]+)*$/, 'use a language such as en or pt-BR'),
+  renderer: z.string(choiceOf('renderer')),
+  compositor: z.string(choiceOf('compositor')),
+  /** `null` for a project that has no voice, or none yet. */
+  narrator: z.string(choiceOf('narrator')).nullable(),
+  /** Standards this project must meet. An empty list is a choice too. */
+  reviews: z.array(z.string(), choiceOf('review')),
+  /** Packs it uses besides its profile, for what they add. */
+  packs: z.array(z.string(), choiceOf('pack')),
+  /** What only this film could want. */
+  adds: AdditionsSchema.optional(),
+  note: z.string().optional(),
+})
+
+/** The choices in `project.json`, by name. */
+export type ProjectChoices = z.infer<typeof ProjectSchema>
+
+/** The same project with every name looked up and loaded. Nothing is inherited, so everything is here. */
 export interface Project {
   readonly id: string
   readonly profile: Profile
   readonly format: Format
-  /** Which file in `words/` to speak and write. */
   readonly language: string
   readonly renderer: Renderer
   readonly compositor: Compositor
-  /** `null` for a project that will never record a voice. */
   readonly narrator: Narrator | null
   readonly assets: readonly AssetPack[]
-  /** Standards this project must meet. An empty list is a choice too. */
   readonly reviews: readonly Review[]
-}
-
-export function defineProject(project: Project): Project {
-  return project
-}
-
-const CHOICES = ['profile', 'format', 'language', 'renderer', 'compositor', 'narrator', 'assets', 'reviews'] as const
-
-/** Plain words for a choice nobody made, for projects written without a type checker looking. */
-export function missingChoices(project: Partial<Project>): string[] {
-  return CHOICES.filter((choice) => project[choice] === undefined).map(
-    (choice) => `it does not choose a ${choice.replace(/s$/, '')}`,
-  )
+  readonly actions: ActionLibrary
 }

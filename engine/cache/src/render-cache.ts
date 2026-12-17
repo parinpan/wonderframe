@@ -66,6 +66,12 @@ export class RenderCache {
     }
   }
 
+  /** The same folder if every wanted file is already here and intact. Makes nothing, and waits for nobody. */
+  async find(id: EntryId, wanted: readonly string[]): Promise<string | undefined> {
+    const view = await this.work.folder('view')
+    return (await this.collect(id, wanted, view)).length === 0 ? view : undefined
+  }
+
   /** Publishes one file in an entry's folder, all at once. For makers written in TypeScript. */
   async publish(folder: string, name: string, contents: Uint8Array | string): Promise<void> {
     const partial = join(this.work.path, randomUUID())

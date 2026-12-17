@@ -1,5 +1,6 @@
+import type { ExtensionContext } from '@wonderframe/core'
 import { expect, it } from 'vitest'
-import { ElevenLabs } from '../src'
+import narration, { ElevenLabs } from '../src'
 
 const signal = new AbortController().signal
 const request = { text: 'Hi.', previousText: '', nextText: 'More.' }
@@ -50,4 +51,12 @@ it('rejects timing for different text', async () => {
 it('asks for a key only when it has to speak', async () => {
   const keyless = new ElevenLabs({ apiKey: undefined, voiceId: undefined }, direction)
   await expect(keyless.speak(request, signal)).rejects.toThrow(/ELEVENLABS_API_KEY/)
+})
+
+it('will not start for a profile that does not say how it should sound', () => {
+  const start = (looks: object) => () =>
+    narration.start({ root: '', cacheFolder: '', profile: { id: 'quiet', looks } } as unknown as ExtensionContext)
+  expect(start({})).toThrow('"quiet" does not say how it sounds')
+  expect(start({ 'narrator-elevenlabs': { ...direction, speed: 2 } })).toThrow('does not say how it sounds')
+  expect(start({ 'narrator-elevenlabs': direction })).not.toThrow()
 })

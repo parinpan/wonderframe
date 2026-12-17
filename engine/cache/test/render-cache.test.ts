@@ -66,6 +66,15 @@ test.each([
   expect((await ask(NAMES)).made).toEqual([])
 })
 
+test('finding makes nothing, and half an entry is not found', async () => {
+  const find = async (names: readonly string[]) => (await RenderCache.open(path)).find(ID, names)
+  expect(await find(NAMES)).toBeUndefined()
+  await ask(NAMES)
+  const view = await find(NAMES)
+  expect(await readFile(join(view ?? '', '1.txt'), 'utf8')).toBe('this is 1.txt')
+  expect(await find([...NAMES, '3.txt'])).toBeUndefined()
+})
+
 test('a maker that leaves something out is an error, not a gap', async () => {
   const cache = await RenderCache.open(path)
   await expect(cache.fill(ID, NAMES, async () => undefined)).rejects.toThrow('made without 0.txt, 1.txt, 2.txt')

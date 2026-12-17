@@ -20,7 +20,8 @@ Keys and machine settings go in `.env`; copy `.env.example`. It is only needed b
 
 ## When something fails
 
-- **"it does not choose a …"**: `project.ts` leaves something open. Nothing is assumed.
+- **"it does not choose a …"**: `project.json` leaves something open. Nothing is assumed.
+- **"there is no … called …"**: `project.json` names a part that is not in `extensions/` or `profiles/`. The message lists what is.
 - **"does not say how it looks in …"**: the profile has no entry in `looks` for that renderer or compositor.
 - **"changed since it was last described"**: run `npm run wf resources <project> -- --refresh`.
 - **"would lose its voice"**: words changed after they were recorded. `wf narrate <project>` lists them.

@@ -1,0 +1,14 @@
+{
+  "id": "padlock",
+  "summary": "How a key opens a lock.",
+  "keywords": ["padlock", "shear line"],
+  "profile": "night-workshop",
+  "format": "social/vertical",
+  "language": "en",
+  "renderer": "blender",
+  "compositor": "remotion",
+  "narrator": null,
+  "reviews": ["facts"],
+  "packs": [],
+  "note": "No voice has been chosen yet, so the film is silent and its timing is estimated."
+}

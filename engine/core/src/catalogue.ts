@@ -1,11 +1,15 @@
 import { z } from 'zod'
+import { OwnedNameSchema } from './action'
 
 const DriverSchema = z.strictObject({
   summary: z.string(),
   positions: z.record(z.string(), z.number()),
   start: z.string(),
   seconds: z.number().positive(),
-  ease: z.enum(['settle', 'cruise', 'snap']),
+  /** How it speeds up and slows down, by the name of a curve. */
+  ease: OwnedNameSchema,
+  /** Whether it can be told one thing at a time, or layers `add` to it or `multiply` it. */
+  mix: z.enum(['exclusive', 'add', 'multiply']),
   declare: z.string(),
 })
 
@@ -41,6 +45,10 @@ export class Catalogue {
     this.byId = new Map(resources.map((resource) => [resource.id, resource]))
   }
 
+  get all(): readonly Resource[] {
+    return [...this.byId.values()]
+  }
+
   find(id: string): Resource | undefined {
     return this.byId.get(id)
   }
@@ -52,20 +60,5 @@ export class Catalogue {
       const text = [id, summary, ...tags, ...Object.keys(anchors), ...Object.keys(drivers)].join(' ').toLowerCase()
       return terms.every((term) => text.includes(term.toLowerCase()))
     })
-  }
-
-  /** The type that lets an editor and `tsc` catch a misspelled name. */
-  toTypeScript(): string {
-    const union = (names: readonly string[]) => names.map((name) => `'${name}'`).join(' | ') || 'never'
-    const fields = (entries: readonly (readonly [string, readonly string[]])[]) =>
-      entries.length === 0 ? '{}' : `{ ${entries.map(([name, values]) => `'${name}': ${union(values)}`).join('; ')} }`
-    const rows = [...this.byId.values()].map(
-      ({ id, anchors, drivers, options }) => `  '${id}': {
-    anchors: ${union(Object.keys(anchors))}
-    drivers: ${fields(Object.entries(drivers).map(([name, { positions }]) => [name, Object.keys(positions)]))}
-    options: ${fields(Object.entries(options))}
-  }`,
-    )
-    return `// Written by \`wf resources <project> --refresh\`. Do not edit.\nexport type AssetNames = {\n${rows.join('\n')}\n}\n`
   }
 }

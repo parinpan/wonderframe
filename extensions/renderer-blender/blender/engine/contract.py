@@ -8,13 +8,15 @@ from typing import Any
 
 @dataclass(frozen=True)
 class Driver:
-    """A control from 0 to 1. `positions` names the values worth stopping at."""
+    """A control, usually from 0 to 1. `positions` names the values worth stopping at."""
 
     summary: str
     positions: dict[str, float]
     start: str
     seconds: float = 1.0
     ease: str = "settle"
+    # `exclusive` does one thing at a time. With `add` or `multiply`, several movements may be layered on it.
+    mix: str = "exclusive"
     # Set when moving this control bends the facts. The production's fact sheet must repeat it.
     declare: str = ""
 

@@ -1,0 +1,146 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { Installed, ProjectFolder, Workspace } from '../src'
+import { FORMAT, PROFILE } from './support/stand-ins'
+
+/* A workspace on disk with invented parts, because finding them by name is what is being tested. */
+
+const CHOICES = {
+  id: 'black-tea',
+  summary: 'Tea',
+  keywords: [],
+  profile: 'plain-tea',
+  format: 'round/small',
+  language: 'en',
+  renderer: 'steam',
+  compositor: 'steam',
+  narrator: null,
+  reviews: ['taste'],
+  packs: ['cups'],
+}
+const { id: _, ...SMALL } = FORMAT
+const part = (name: string, source: string, more: object = {}) => ({
+  [`${name}/package.json`]: JSON.stringify({ name, type: 'module', exports: './index.ts', ...more }),
+  [`${name}/index.ts`]: source,
+})
+const verbs = { verbs: { pour: './pour.ts' }, phrases: './phrases.json' }
+const SIP = { summary: 'Sips', blanks: {}, steps: [{ actions: [{ verb: 'cups/pour' }] }] }
+/** Anyone who loads this file is told so. */
+const LOUD = "throw new Error('loaded without being used')"
+
+const FILES: Readonly<Record<string, string>> = {
+  ...part('engine/standard', '', { wonderframe: { curves: { settle: './settle.ts' } } }),
+  ...part('extensions/renderer-steam', "export default { id: 'steam', start() {} }"),
+  ...part('extensions/compositor-steam', "export default { id: 'steam', start() {} }"),
+  ...part('extensions/review-taste', "export default { id: 'taste', examine() {} }"),
+  ...part('extensions/review-old', 'export default () => []'),
+  ...part('extensions/review-shy', 'export const taste = 1'),
+  ...part('extensions/pack-cups', LOUD, { wonderframe: verbs }),
+  'extensions/pack-cups/pour.ts': LOUD,
+  'extensions/pack-cups/phrases.json': JSON.stringify({ sip: SIP }),
+  'extensions/formats-round/package.json': '{}',
+  'extensions/formats-round/small.json': JSON.stringify(SMALL),
+  ...part('profiles/plain-tea', `export default ${JSON.stringify({ ...PROFILE, id: 'plain-tea' })}`),
+  ...part('profiles/rich-tea', `export default ${JSON.stringify({ ...PROFILE, id: 'rich-tea' })}`),
+  'profiles/README.md': 'Looks',
+  'projects/black-tea/project.json': JSON.stringify(CHOICES),
+  'projects/black-tea/assets/pot.txt': 'a pot',
+}
+
+let root: string
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), 'wonderframe-installed-'))
+  for (const [name, text] of Object.entries(FILES)) await write(name, text)
+})
+afterEach(() => rm(root, { recursive: true }))
+
+async function write(name: string, text: string): Promise<void> {
+  await mkdir(dirname(join(root, name)), { recursive: true })
+  await writeFile(join(root, name), text)
+}
+const choose = (choices: object) => write('projects/black-tea/project.json', JSON.stringify({ ...CHOICES, ...choices }))
+const open = (profile?: string) => {
+  const where = new Workspace(root)
+  return new Installed(where).open(new ProjectFolder('black-tea', where.projects), profile)
+}
+
+describe('a name is found', () => {
+  test('as a folder, and nothing is loaded that is not used', async () => {
+    const { renderer, compositor, reviews, profile, format, assets, actions } = await open()
+    expect([renderer.id, compositor.id, reviews.map(({ id }) => id), profile.id]).toEqual([
+      'steam',
+      'steam',
+      ['taste'],
+      'plain-tea',
+    ])
+    expect(format).toEqual({ id: 'round/small', ...SMALL })
+    expect(assets).toEqual([{ id: 'black_tea_assets', path: join(root, 'projects/black-tea/assets') }])
+    expect(actions.names).toEqual(['cups/pour', 'cups/sip'])
+    await expect(actions.verb('cups/pour')).rejects.toThrow('loaded without being used')
+  })
+
+  test('another profile may be tried without touching the project', async () => {
+    expect((await open('rich-tea')).profile.id).toBe('rich-tea')
+  })
+})
+
+describe('a name that leads nowhere is refused', () => {
+  test.each([
+    [{ renderer: 'smoke' }, 'there is no renderer called "smoke"; there is steam'],
+    [{ renderer: '../review-taste' }, 'there is no renderer called "../review-taste"'],
+    [{ profile: 'strong' }, 'there is no profile called "strong"; there is plain-tea, rich-tea'],
+    [{ format: 'round/huge' }, 'there is no format called "round/huge"; round has small'],
+    [{ format: 'square/small' }, 'there is no package of formats called "square"; there is round'],
+    [{ format: 'small' }, 'use package/format'],
+    [{ packs: ['mugs'] }, 'there is no pack called "mugs"; there is cups'],
+    [{ language: '../../other/words/en' }, 'use a language'],
+    [{ id: 'green-tea' }, 'calls itself "green-tea"'],
+  ])('%o', async (choices, complaint) => {
+    await choose(choices)
+    await expect(open()).rejects.toThrow(complaint)
+  })
+
+  test('so is a part that cannot do its work', async () => {
+    await choose({ reviews: ['old'] })
+    await expect(open()).rejects.toThrow('must export by default an object that can "examine"')
+    await choose({ reviews: ['shy'] })
+    await expect(open()).rejects.toThrow('exports nothing by default')
+  })
+
+  test('a choice made twice is refused, because one of them would be lost', async () => {
+    const twice = JSON.stringify(CHOICES).replace('{', '{"profile":"rich-tea",')
+    await write('projects/black-tea/project.json', twice)
+    await expect(open()).rejects.toThrow('says "profile" twice in one place')
+  })
+})
+
+describe('what a film adds for itself', () => {
+  const adds = { verbs: { stir: './code/stir.ts' }, curves: { swirl: './code/swirl.ts' } }
+
+  test('goes by its own name, and nobody else sees it', async () => {
+    await choose({ adds })
+    await write('projects/black-tea/code/swirl.ts', 'export default (share: number) => share')
+    const { actions } = await open()
+    expect(actions.names).toContain('black-tea/stir')
+    expect((await actions.curve('black-tea/swirl'))?.(0.5)).toBe(0.5)
+  })
+
+  test('must be what it says it is', async () => {
+    await choose({ adds })
+    await write('projects/black-tea/code/stir.ts', 'export default { play() {} }')
+    await write('projects/black-tea/code/swirl.ts', 'export default 3')
+    const { actions } = await open()
+    await expect(actions.verb('black-tea/stir')).rejects.toThrow('is not a verb')
+    await expect(actions.curve('black-tea/swirl')).rejects.toThrow('is not a curve')
+  })
+
+  test('two owners may not share a name, nor a verb and a phrase', async () => {
+    await choose({ packs: ['cups', 'cups'] })
+    await expect(open()).rejects.toThrow('two owners are called "cups"')
+    await choose({})
+    await write('extensions/pack-cups/phrases.json', JSON.stringify({ pour: SIP }))
+    await expect(open()).rejects.toThrow('"cups/pour" is both a verb and a phrase')
+  })
+})

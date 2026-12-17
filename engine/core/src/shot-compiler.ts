@@ -1,102 +1,105 @@
+import { z } from 'zod'
+import type { Action, Curve, Score, StagePen } from './action'
+import { type ActionSet, dataOf, fillIn } from './action-set'
+import { CAMERA, CAMERA_CONTROLS } from './camera-controls'
 import { layOutCaptions } from './captions'
 import type { Catalogue } from './catalogue'
 import { ControlTracks } from './control-tracks'
-import { settle } from './curves'
 import { FrameClock } from './frame-clock'
 import { KeyedFrames } from './keyed-frames'
 import { labelRoom } from './labels'
-import { MomentTrack, type Report } from './moment-track'
+import type { Report } from './moment-track'
+import { lookUp } from './names'
 import { NarrationScript } from './narration-script'
 import { SceneSpeech, type SceneSpeechData } from './narration-track'
-import type { Action, Beat, Shot, Words } from './production'
+import { FollowedPlaces, type MeasuredPlaces } from './places'
+import type { Beat, Shot, Words } from './production'
 import type { Rectangle } from './rectangle'
-import type { AttentionMoment, CameraMove, CutShot, Moment, PlacedLabel, ScenePlan, Travelling } from './scene-plan'
-import { ShotCast } from './shot-cast'
+import type { CutShot, PlacedLabel, ScenePlan, Track } from './scene-plan'
+import { ShotCast, splitTarget } from './shot-cast'
+import { StageTracks } from './stage-tracks'
 import { pictureArea, type Style } from './style'
 
 /** How long a label appearing counts as something happening. */
 const LABEL_ENTRANCE_FRAMES = 2
+const FIRST_KEY = -1
 
-type ActionOf<Verb extends Action['verb']> = Extract<Action, { verb: Verb }>
-
-/** When a beat's actions begin. Movement starts a little early, so it is under way when its word is heard. */
-interface BeatTiming {
-  readonly onWord: number
-  readonly early: number
-}
-
-/** Where a shot is compiled: the resources it draws on, the style it is made in, and where to report problems. */
+/** Where a shot is compiled: what it draws on, the style it is made in, and where to report problems. */
 export interface CompilingContext {
   readonly catalogue: Catalogue
   readonly style: Style
   readonly words: Words
+  readonly actions: ActionSet
+  readonly places: MeasuredPlaces | undefined
+  /** Works out frames from the last to the first. The result may not differ. */
+  readonly isBackwards: boolean
+  /** The whole film may last this long, so one shot may too. */
+  readonly maximumSeconds: number
   readonly report: Report
 }
 
 /** Turns one declared shot into a value for everything that moves, on every frame. The voice is the clock. */
 export class ShotCompiler {
-  private readonly style: Style
-  private readonly words: Words
-  private readonly report: Report
   private readonly clock: FrameClock
   private readonly cast: ShotCast
   private readonly controls: ControlTracks
-  private readonly camera: MomentTrack<CameraMove>
-  private readonly attention: MomentTrack<AttentionMoment>
+  private readonly stage: StageTracks
+  private readonly places: FollowedPlaces
   private readonly labels: PlacedLabel[] = []
   private readonly cues: ReadonlyMap<string, number>
   private readonly speechFrame: number
+  private readonly report: Report
 
   constructor(
     private readonly shot: Shot,
     private readonly spoken: SceneSpeechData | null,
-    { catalogue, style, words, report }: CompilingContext,
+    private readonly context: CompilingContext,
   ) {
-    this.style = style
-    this.words = words
-    this.report = (problem) => report(`${shot.id}: ${problem}`)
+    const { catalogue, style, places } = context
+    this.report = (problem) => context.report(`${shot.id}: ${problem}`)
     this.clock = new FrameClock(style.format.fps)
     this.cast = new ShotCast(shot, catalogue, this.report)
-    this.controls = new ControlTracks(this.cast, shot.begin ?? {}, this.clock, this.report)
-    this.camera = new MomentTrack('the camera', this.report)
-    this.attention = new MomentTrack('attention', this.report)
+    const around = Object.entries(CAMERA_CONTROLS).map(([name, driver]) => ({ target: `${CAMERA}.${name}`, driver }))
+    this.controls = new ControlTracks([...this.cast.controls, ...around], shot.begin ?? {}, this.report)
+    this.stage = new StageTracks(shot.camera, this.cast, style.framings, this.report)
+    this.places = new FollowedPlaces(places, this.report)
     this.speechFrame = this.clock.at(style.pacing.leadSeconds)
     this.cues = this.placeCues()
   }
 
   compile(startFrame: number): CutShot {
     const { shot, spoken, speechFrame } = this
-    this.travel({ frame: 0, length: 1, ...shot.camera })
+    const { style } = this.context
     this.cast.requireAnchor(this.cast.lead)
     for (const beat of shot.beats) this.play(beat)
+    this.places.refuseChains()
 
     const scene = this.plan()
     return {
       startFrame,
       scene,
+      wanted: this.places.wanted(FIRST_KEY),
       labels: this.labels.map((label) => ({ ...label, endFrame: Math.min(label.endFrame, scene.durationInFrames) })),
       speech: spoken && { text: spoken.text, audioFile: spoken.audioFile, startFrame: speechFrame },
-      captions: spoken && layOutCaptions(spoken, speechFrame / scene.fps, this.style),
+      captions: spoken && layOutCaptions(spoken, speechFrame / scene.fps, style),
       allow: shot.allow ?? [],
       activity: [
-        ...this.controls.moves,
-        ...this.camera.all.slice(1),
+        ...this.controls.moments,
+        ...this.stage.moments,
         ...this.labels.map(({ startFrame: frame }) => ({ frame, length: LABEL_ENTRANCE_FRAMES })),
       ],
     }
   }
 
   private plan(): ScenePlan {
-    const { shot, style, camera } = this
+    const { shot } = this
+    const { style, isBackwards } = this.context
     const { fps, width, height } = style.format
-    const attention = this.attentionFromTheStart()
-    const targets = [...camera.all, ...attention].map(({ on }) => on)
     const durationInFrames = this.duration()
-    const frames = new KeyedFrames(durationInFrames)
-    const travelling = <M extends Moment>(moment: M, index: number): Travelling<M> => ({
-      ...moment,
-      progress: index === 0 ? frames.track(() => 1) : frames.progress(moment, settle),
-    })
+    const frames = new KeyedFrames(durationInFrames, { lateFrames: this.places.lateFrames, isBackwards })
+    const { camera, attention } = this.stage.play(frames)
+    const targets = [...camera, ...attention].map(({ on }) => on)
+    const { [CAMERA]: around = {}, ...controls } = this.playControls(frames, durationInFrames)
     return {
       id: shot.id,
       fps,
@@ -107,34 +110,44 @@ export class ShotCompiler {
       cast: this.cast.resolveMembers(),
       stageFor: this.cast.lead,
       firstKey: frames.first,
-      controls: this.controls.play(frames),
-      camera: camera.all.map(travelling),
-      attention: attention.map(travelling),
+      controls,
+      around,
+      camera,
+      attention,
       elapsed: frames.elapsed(),
       watch: [...new Set([...targets, ...this.labels.map(({ target }) => target)])],
     }
   }
 
-  /** Long enough to hear every word, see every movement arrive, and read every label. */
-  private duration(): number {
-    const { tailSeconds, readingSeconds } = this.style.pacing
-    const voiceEnd = this.spoken ? this.speechFrame + this.clock.at(new SceneSpeech(this.spoken).durationSeconds) : 0
-    const asked = this.clock.at(this.shot.seconds ?? 0)
-    const settled = Math.max(voiceEnd, this.controls.end, this.camera.end, this.attention.end)
-    const read = this.labels.map(({ startFrame }) => startFrame + this.clock.at(readingSeconds))
-    return Math.max(settled + this.clock.at(tailSeconds), asked, ...read)
+  /** By cast member, then control. The camera is listed only where something moves it. */
+  private playControls(frames: KeyedFrames, durationInFrames: number): Record<string, Record<string, Track>> {
+    const played: Record<string, Record<string, Track>> = {}
+    for (const [target, values] of this.controls.play(frames, durationInFrames)) {
+      const [alias, name] = splitTarget(target)
+      if (alias === CAMERA && !this.controls.isMoved(target)) continue
+      played[alias] = { ...played[alias], [name]: values }
+    }
+    return played
   }
 
-  /** Until told otherwise, the viewer looks where the camera does. */
-  private attentionFromTheStart(): readonly AttentionMoment[] {
-    const moments = this.attention.all
-    if (moments[0]?.frame === 0) return moments
-    return [{ frame: 0, length: 1, on: this.shot.camera.on }, ...moments]
+  /** Long enough to hear every word, see every movement arrive, and read every label. */
+  private duration(): number {
+    const { tailSeconds, readingSeconds } = this.context.style.pacing
+    const voiceEnd = this.spoken ? this.speechFrame + this.clock.at(new SceneSpeech(this.spoken).durationSeconds) : 0
+    const asked = this.clock.at(this.shot.seconds ?? 0)
+    const settled = Math.max(voiceEnd, this.controls.end, this.stage.end)
+    const read = this.labels.map(({ startFrame }) => startFrame + this.clock.at(readingSeconds))
+    const frames = Math.max(settled + this.clock.at(tailSeconds), asked, ...read)
+    const { maximumSeconds } = this.context
+    const most = this.clock.at(maximumSeconds)
+    if (frames <= most) return frames
+    this.report(`lasts ${(frames / this.clock.fps).toFixed(1)} s by itself; the limit is ${maximumSeconds} s`)
+    return most
   }
 
   /** The picture area, less room for labels that sit above or below the subject. */
   private clearedArea(): Rectangle {
-    const area = pictureArea(this.style)
+    const area = pictureArea(this.context.style)
     const above = this.roomOn('above')
     const below = this.roomOn('below')
     return { ...area, top: area.top + above, height: area.height - above - below }
@@ -142,14 +155,14 @@ export class ShotCompiler {
 
   private roomOn(side: PlacedLabel['side']): number {
     const labels = this.labels.filter((label) => label.side === side)
-    return Math.max(0, ...labels.map(({ text }) => labelRoom(text, this.style.type.labels)))
+    return Math.max(0, ...labels.map(({ text }) => labelRoom(text, this.context.style.type.labels)))
   }
 
   private placeCues(): Map<string, number> {
     const cues = new Map([['start', 0]])
     const { say } = this.shot
     if (say === undefined || !this.spoken) return cues
-    const script = new NarrationScript(this.words[say] ?? '')
+    const script = new NarrationScript(lookUp(this.context.words, say) ?? '')
     const speech = new SceneSpeech(this.spoken)
     if (script.spokenText !== this.spoken.text) this.report(`the words for "${say}" changed after they were timed`)
     for (const { name, characterIndex } of script.cues) {
@@ -159,75 +172,90 @@ export class ShotCompiler {
   }
 
   private play({ cue, plusSeconds = 0, actions }: Beat): void {
-    const cueFrame = this.cues.get(cue)
-    if (cueFrame === undefined) {
-      this.report(`no word is marked {${cue}} in "${this.shot.say ?? 'a shot that says nothing'}"`)
+    this.stage.direct((stage) => {
+      for (const action of actions) this.perform(action, { cue, plusSeconds }, stage)
+    })
+  }
+
+  private perform(action: Action, beat: Pick<Required<Beat>, 'cue' | 'plusSeconds'>, stage: StagePen): void {
+    const { actions } = this.context
+    const data = this.dataIn(action)
+    if (!data) return
+    const phrase = actions.phrases.get(action.verb)
+    if (phrase) {
+      for (const { afterSeconds, action: next } of fillIn(phrase, data)) {
+        this.perform(next, { ...beat, plusSeconds: beat.plusSeconds + afterSeconds }, stage)
+      }
       return
     }
-    const onWord = Math.max(0, cueFrame + this.clock.at(plusSeconds))
-    const early = Math.max(0, onWord - this.clock.at(this.style.pacing.anticipationSeconds))
-    const isEyeDirected = actions.some(({ verb }) => verb === 'attend')
-    for (const action of actions) this.perform(action, { onWord, early }, isEyeDirected)
+    const heard = this.frameOf(beat.cue, beat.plusSeconds)
+    if (heard === undefined) return
+    const [followed, moved] = [new Set<string>(), new Set<string>()]
+    actions.verbs.get(action.verb)?.play(data, this.scoreFrom(heard, stage, { followed, moved }))
+    this.places.note(followed, moved)
   }
 
-  private perform(action: Action, timing: BeatTiming, isEyeDirected: boolean): void {
-    switch (action.verb) {
-      case 'attend':
-        this.attend(action, timing)
-        break
-      case 'camera':
-        this.moveCamera(action, timing, isEyeDirected)
-        break
-      case 'run':
-        this.controls.move({ ...action, frame: timing.early, seconds: action.seconds })
-        break
-      case 'reveal':
-        this.reveal(action, timing)
-        break
-      case 'annotate':
-        this.annotate(action, timing)
-        break
-      default:
-        action satisfies never
+  /** What an action says besides its verb, checked against what that verb needs. */
+  private dataIn({ verb, ...given }: Action): Record<string, unknown> | undefined {
+    const checked = dataOf(verb, this.context.actions)?.safeParse(given)
+    if (checked?.success) return checked.data
+    if (checked) this.report(`"${verb}" was not told properly:\n${z.prettifyError(checked.error)}`)
+    else this.report(`nothing here offers the action "${verb}"`)
+    return undefined
+  }
+
+  /** What one action sees and writes to. It notes what the action followed, and what it moved. */
+  private scoreFrom(
+    heard: number,
+    stage: StagePen,
+    { followed, moved }: { readonly followed: Set<string>; readonly moved: Set<string> },
+  ): Score {
+    const { pacing } = this.context.style
+    return {
+      fps: this.clock.fps,
+      pacing,
+      heard,
+      early: Math.max(0, heard - this.clock.at(pacing.anticipationSeconds)),
+      frameOf: (cue, plusSeconds = 0) => this.frameOf(cue, plusSeconds) ?? 0,
+      framesFor: (seconds) => this.clock.lasting(seconds),
+      curve: (name) => this.curve(name),
+      words: (key) => this.words(key),
+      control: (target) => {
+        moved.add(target)
+        return this.controls.pen(target)
+      },
+      place: (target, lateFrames = 0) => {
+        followed.add(target)
+        this.cast.requireAnchor(target)
+        return this.places.of(target, lateFrames)
+      },
+      label: (label) => {
+        this.cast.requireAnchor(label.target)
+        this.labels.push(label)
+      },
+      stage,
+      report: this.report,
     }
   }
 
-  private attend({ target }: ActionOf<'attend'>, { early }: BeatTiming): void {
-    this.cast.requireAnchor(target)
-    const length = this.clock.lasting(this.style.pacing.attentionSeconds)
-    this.attention.add({ frame: early, length, on: target })
+  private frameOf(cue: string, plusSeconds: number): number | undefined {
+    const frame = this.cues.get(cue)
+    if (frame !== undefined) return Math.max(0, frame + this.clock.at(plusSeconds))
+    this.report(`no word is marked {${cue}} in "${this.shot.say ?? 'a shot that says nothing'}"`)
+    return undefined
   }
 
-  /** The eye travels with the camera, unless the same beat sends it somewhere else. */
-  private moveCamera(
-    { on, framing, seconds }: ActionOf<'camera'>,
-    { early }: BeatTiming,
-    isEyeDirected: boolean,
-  ): void {
-    const length = this.clock.lasting(seconds ?? this.style.pacing.cameraSeconds)
-    this.travel({ frame: early, length, on, framing })
-    if (!isEyeDirected) this.attention.add({ frame: early, length, on })
+  private curve(name: string): Curve {
+    const curve = this.context.actions.curves.get(name)
+    if (curve) return curve
+    this.report(`there is no curve called "${name}"`)
+    return (share) => Math.max(0, Math.min(1, share))
   }
 
-  private reveal({ target, as, seconds }: ActionOf<'reveal'>, { early }: BeatTiming): void {
-    const way = this.cast.wayToReveal(target, as)
-    if (way) this.controls.move({ ...way, frame: early, seconds })
-  }
-
-  private annotate({ target, words, side, seconds }: ActionOf<'annotate'>, { onWord }: BeatTiming): void {
-    this.cast.requireAnchor(target)
-    const text = this.words[words]
-    if (!text) {
-      this.report(`no words called "${words}"`)
-      return
-    }
-    const endFrame = onWord + this.clock.lasting(seconds ?? this.style.pacing.labelSeconds)
-    this.labels.push({ target, text, side, startFrame: onWord, endFrame })
-  }
-
-  private travel(move: CameraMove): void {
-    this.cast.requireAnchor(move.on)
-    if (!this.style.framings.includes(move.framing)) this.report(`the profile has no framing "${move.framing}"`)
-    this.camera.add(move)
+  private words(key: string): string {
+    const text = lookUp(this.context.words, key)
+    if (text) return text
+    this.report(`no words called "${key}"`)
+    return ''
   }
 }

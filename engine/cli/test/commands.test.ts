@@ -21,7 +21,7 @@ const wf = (words: string, options: Partial<CommandOptions> = {}) =>
 
 test('a film cannot be exported in a look its project did not choose', async () => {
   await expect(wf('final tea', { profile: 'another' })).rejects.toThrow('--profile is for looking')
-  await expect(wf('survey tea', { profile: 'another' })).rejects.toThrow('no project.ts')
+  await expect(wf('survey tea', { profile: 'another' })).rejects.toThrow('no project.json')
 })
 
 test('nothing is made from a finished project, and losing its work is an error', async () => {

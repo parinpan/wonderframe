@@ -1,23 +1,22 @@
-import { access, readFile, writeFile } from 'node:fs/promises'
+import { access, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import {
   type Cut,
   estimateSpeech,
-  FormatSchema,
-  missingChoices,
+  lookUp,
   NarrationScript,
   type NarrationTrack,
   NarrationTrackSchema,
   type Production,
   ProductionSchema,
   type Profile,
-  ProfileSchema,
-  type Project,
+  type ProjectChoices,
+  ProjectSchema,
   type SceneSpeechData,
   type Words,
   WordsSchema,
 } from '@wonderframe/core'
+import { readData } from './data-file'
 import { workspace } from './workspace'
 
 /** A project's folder: its choices, its shots, its words and, once recorded, its voice. */
@@ -32,30 +31,24 @@ export class ProjectFolder {
     this.path = join(root, id)
   }
 
-  /** What the project chose. Anything it left out is an error, never a default. */
-  async project(): Promise<Project> {
-    const file = join(this.path, 'project.ts')
-    if (!(await exists(file))) throw new Error(`projects/${this.id} has no project.ts, so nothing says how to make it`)
-    const project = (await defaultExportOf(file)) as Partial<Project>
-    const problems = missingChoices(project)
-    if (problems.length > 0) throw new Error(`projects/${this.id}/project.ts is unfinished: ${problems.join('; ')}`)
-    const complete = project as Project
-    if (complete.id !== this.id) throw new Error(`projects/${this.id} calls itself "${complete.id}"`)
-    return {
-      ...complete,
-      profile: ProfileSchema.parse(complete.profile),
-      format: FormatSchema.parse(complete.format),
-    }
+  /** What the project chose, by name. Anything it left out is an error, never a default. */
+  async choices(): Promise<ProjectChoices> {
+    const file = join(this.path, 'project.json')
+    if (!(await exists(file)))
+      throw new Error(`projects/${this.id} has no project.json, so nothing says how to make it`)
+    const choices = await readData(file, ProjectSchema)
+    if (choices.id !== this.id) throw new Error(`projects/${this.id} calls itself "${choices.id}"`)
+    return choices
   }
 
   async production(): Promise<Production> {
-    const production = ProductionSchema.parse(await defaultExportOf(join(this.path, 'production.ts')))
+    const production = await readData(join(this.path, 'production.json'), ProductionSchema)
     if (production.id !== this.id) throw new Error(`projects/${this.id} declares a film called "${production.id}"`)
     return production
   }
 
-  async words(language: string): Promise<Words> {
-    return WordsSchema.parse(await this.readJson(join('words', `${language}.json`)))
+  words(language: string): Promise<Words> {
+    return readData(join(this.path, 'words', `${language}.json`), WordsSchema)
   }
 
   /** The recorded voice where there is one; otherwise honest silence with estimated timing. */
@@ -84,15 +77,11 @@ export class ProjectFolder {
 
   async narration(): Promise<NarrationTrack | undefined> {
     if (!(await exists(join(this.path, 'narration.json')))) return undefined
-    return NarrationTrackSchema.parse(await this.readJson('narration.json'))
+    return readData(join(this.path, 'narration.json'), NarrationTrackSchema)
   }
 
   saveNarration(track: NarrationTrack): Promise<void> {
     return writeFile(join(this.path, 'narration.json'), `${JSON.stringify(track)}\n`)
-  }
-
-  private async readJson(name: string): Promise<unknown> {
-    return JSON.parse(await readFile(join(this.path, name), 'utf8'))
   }
 }
 
@@ -105,13 +94,8 @@ export interface SpokenLine {
 export function spokenLines({ shots }: Production, words: Words): SpokenLine[] {
   const keys = new Set(shots.flatMap(({ say }) => say ?? []))
   return [...keys]
-    .map((key) => ({ key, text: new NarrationScript(words[key] ?? '').spokenText }))
+    .map((key) => ({ key, text: new NarrationScript(lookUp(words, key) ?? '').spokenText }))
     .filter(({ text }) => text !== '')
-}
-
-async function defaultExportOf(file: string): Promise<unknown> {
-  const module: { default: unknown } = await import(pathToFileURL(file).href)
-  return module.default
 }
 
 function exists(file: string): Promise<boolean> {

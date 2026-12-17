@@ -1,13 +1,16 @@
+import { Catalogue, layOutLabels, ProductionCompiler, type Survey } from '@wonderframe/core'
 import { describe, expect, test } from 'vitest'
-import { at, Catalogue, layOutLabels, moveCamera, ProductionCompiler, run, type Survey } from '../src'
-import { CURVES } from '../src/curves'
+import { cruise, settle, snap } from '../src'
 import { compile, gate, gateFilm, only, room, style, words } from './support/gate-film'
+import { standard } from './support/standard'
+import { at, moveCamera, run } from './support/verbs'
 
 /*
  * Values that Blender's Python worked out before the engine did, so that no movement in a film changes by accident.
  * If one of these must change, every film made so far looks different.
  */
 
+const CURVES = { cruise, settle, snap }
 const SHARES = [0.1, 0.2, 0.3, 0.5, 0.8, 1, 1.2, 1.5]
 const ON_CURVES = {
   settle: [0.00856, 0.05792, 0.16308, 0.5, 0.94208, 1, 1, 1],
@@ -41,7 +44,7 @@ describe('movement is what it always was', () => {
   })
 
   test('for a control that starts part-way, moves and comes back', () => {
-    const slide = { summary: '', declare: '', seconds: 1, ease: 'snap', start: 'shut' } as const
+    const slide = { summary: '', declare: '', seconds: 1, ease: 'snap', mix: 'exclusive', start: 'shut' } as const
     const ajar = { ...gate, drivers: { slide: { ...slide, positions: { shut: 0.25, ajar: 0.4, open: 1 } } } }
     const film = gateFilm({
       say: undefined,
@@ -52,7 +55,9 @@ describe('movement is what it always was', () => {
         at({ cue: 'start', plusSeconds: 2.6 }, run('gate.slide', { to: 'shut' })),
       ],
     })
-    const { scene } = only(new ProductionCompiler(new Catalogue([ajar, room]), style).compile(film, words, {}))
+    const { scene } = only(
+      new ProductionCompiler(new Catalogue([ajar, room]), style, standard).compile(film, words, { speech: {} }),
+    )
     const values = scene.controls.gate?.slide ?? []
     expectClose(
       THERE_AND_BACK.map(([frame]) => values[frame - scene.firstKey]),

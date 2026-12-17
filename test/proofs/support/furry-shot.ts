@@ -36,6 +36,7 @@ export const FURRY_SHOT: ScenePlan = {
   stageFor: 'ball.whole',
   firstKey: FIRST_KEY,
   controls: { ball: { spin: moving(2, 14), hop: moving(6, 9) } },
+  around: {},
   camera: [
     { frame: 0, length: 1, on: 'ball.whole', framing: 'near', progress: moving(0, 1) },
     { frame: 8, length: 12, on: 'ball.whole', framing: 'far', progress: moving(8, 12) },

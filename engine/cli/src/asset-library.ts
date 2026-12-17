@@ -3,6 +3,7 @@ import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { join, sep } from 'node:path'
 import { type AssetPack, Catalogue, type RenderSession, type Resource, ResourceSchema } from '@wonderframe/core'
 import { z } from 'zod'
+import { readData } from './data-file'
 
 const PublishedSchema = z.strictObject({
   /** Fingerprint of the sources this was read from, so a stale catalogue is noticed. */
@@ -20,23 +21,21 @@ export class AssetLibrary {
     return new Catalogue((await Promise.all(this.packs.map(readPack))).flat())
   }
 
-  /** Asks the renderer what each pack promises, and writes it down with matching types. */
+  /** Asks the renderer what each pack promises, and writes it down. */
   async refresh(renderer: Pick<RenderSession, 'describe'>): Promise<void> {
     for (const pack of this.packs) {
       const resources = await renderer.describe(pack)
       const published = { sourceHash: await fingerprint(pack), resources }
       await writeFile(catalogueOf(pack), `${JSON.stringify(published, null, 2)}\n`)
-      await writeFile(join(pack.path, 'names.generated.ts'), new Catalogue(resources).toTypeScript())
     }
   }
 }
 
 async function readPack(pack: AssetPack): Promise<Resource[]> {
-  const text = await readFile(catalogueOf(pack), 'utf8').catch(() => undefined)
-  const published = text === undefined ? undefined : PublishedSchema.safeParse(JSON.parse(text)).data
+  const published = await readData(catalogueOf(pack), PublishedSchema).catch(() => undefined)
   if (published?.sourceHash !== (await fingerprint(pack))) {
     throw new Error(
-      `"${pack.id}" changed since it was last described; run \`npm run wf resources <project> -- --refresh\``,
+      `"${pack.id}" is not described, or changed since it was; run \`npm run wf resources <project> -- --refresh\``,
     )
   }
   return published.resources

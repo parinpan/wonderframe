@@ -1,6 +1,7 @@
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { RenderCache } from '@wonderframe/cache'
 import { Catalogue, type Quality, type Resource, type ScenePlan } from '@wonderframe/core'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { BlenderRenderer } from '../src'
@@ -80,4 +81,27 @@ test('undoing a change finds the old plates again', async () => {
 
 test('drafts and finals never share plates', async () => {
   expect(await key(scene, 'draft')).not.toBe(await key(scene, 'final'))
+})
+
+test('what was measured before is found again without measuring, and only for exactly the same thing', async () => {
+  const cut = { ...scene, firstKey: -1 }
+  const { kept } = renderer()
+  const places = { 'ball.whole': [[0, 1, 2]] }
+  const survey = { shot: 'one', seconds: 1, anchors: {}, hidden: {} }
+  const ways = [
+    ['survey', 'plain', 'survey.json', survey, (shot: ScenePlan) => kept.survey(shot, catalogue)],
+    ['places', 'ball.whole', 'places.json', places, (shot: ScenePlan) => kept.places(shot, catalogue, ['ball.whole'])],
+  ] as const
+  for (const [command, variant, file, contents, find] of ways) {
+    expect(await find(cut)).toBeUndefined()
+    const { key } = await renderer().identify(command, cut, catalogue, variant)
+    const cache = await RenderCache.open(join(copy, 'cache'))
+    await cache.fill({ name: `one-${command}`, key }, [file], (_, folder) =>
+      cache.publish(folder, file, JSON.stringify(contents)),
+    )
+    expect(await find({ ...cut, fps: 12 })).toBeUndefined()
+  }
+  expect(await kept.survey(cut, catalogue)).toEqual(survey)
+  expect(await kept.places(cut, catalogue, ['ball.whole'])).toEqual({ firstKey: -1, tracks: places })
+  expect(await kept.places(cut, catalogue, ['ball.other'])).toBeUndefined()
 })

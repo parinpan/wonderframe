@@ -1,0 +1,336 @@
+import {
+  type Action,
+  type ActionLibrary,
+  type ActionSet,
+  Catalogue,
+  ControlSchema,
+  type Curve,
+  type CutShot,
+  defineVerb,
+  gatherActions,
+  type MeasuredPlaces,
+  type Phrase,
+  PhraseSchema,
+  ProductionCompiler,
+  type Resource,
+  type Score,
+  type Verb,
+} from '@wonderframe/core'
+import { describe, expect, test } from 'vitest'
+import { z } from 'zod'
+import { gate, only, room, style, words } from './support/gate-film'
+import { standard } from './support/standard'
+
+/* Movements that the engine never heard of, added the way a pack, a profile or one film would. */
+
+const FPS = style.format.fps
+/** A shot's first value is for one frame before it opens. */
+const at = (frame: number) => frame + 1
+
+const { slide } = gate.drivers
+const swinging: Resource = {
+  ...gate,
+  drivers: {
+    ...gate.drivers,
+    ...(slide && { sway: { ...slide, mix: 'add' }, stretch: { ...slide, mix: 'multiply', start: 'open' } }),
+  },
+}
+const catalogue = new Catalogue([swinging, room])
+
+const on = z.strictObject({ target: ControlSchema })
+
+/** Writes one layer, with or without saying when something happens. */
+const layering = (valueAt: Parameters<ReturnType<Score['control']>['layer']>[0], isSeen = false): Verb =>
+  defineVerb({
+    data: on,
+    play: ({ target }, score) =>
+      score.control(target).layer(valueAt, isSeen ? { frame: score.heard, length: FPS } : undefined),
+  }) as unknown as Verb
+
+const knock: Phrase = PhraseSchema.parse({
+  summary: 'Tries, and springs back',
+  blanks: { control: 'text', against: 'text', back: 'text', hitSeconds: 'number', backSeconds: 'number' },
+  steps: [
+    { actions: [{ verb: 'run', target: '{control}', to: '{against}', seconds: '{hitSeconds}' }] },
+    {
+      afterSeconds: ['{hitSeconds}'],
+      actions: [{ verb: 'run', target: '{control}', to: '{back}', seconds: '{backSeconds}' }],
+    },
+  ],
+})
+
+interface Extra {
+  readonly verbs?: Record<string, Verb>
+  readonly phrases?: Record<string, Phrase>
+  readonly curves?: Record<string, Curve>
+}
+
+function withStandard({ verbs = {}, phrases = {}, curves = {} }: Extra): ActionSet {
+  return {
+    verbs: new Map([...standard.verbs, ...Object.entries(verbs)]),
+    phrases: new Map(Object.entries(phrases)),
+    curves: new Map([...standard.curves, ...Object.entries(curves)]),
+  }
+}
+
+/** One silent shot, two seconds long at least, in which these actions happen after a second. */
+function play(actions: readonly Action[], extra: Extra = {}, places?: MeasuredPlaces): CutShot {
+  const film = {
+    id: 'film',
+    shots: [
+      {
+        id: 'one',
+        set: { id: 'set.room' },
+        cast: { gate: { id: 'instrument.gate', options: { size: 'small' } } },
+        camera: { on: 'gate.whole', framing: 'wide' },
+        seconds: 2,
+        beats: actions.length > 0 ? [{ cue: 'start', plusSeconds: 1, actions: [...actions] }] : [],
+      },
+    ],
+  }
+  const compiler = new ProductionCompiler(catalogue, style, withStandard(extra))
+  return only(compiler.compile(film, words, { speech: {}, ...(places && { places: { one: places } }) }))
+}
+
+const sway = (shot: CutShot) => shot.scene.controls.gate?.sway ?? []
+
+describe('phrases', () => {
+  const action = {
+    verb: 'yard/knock',
+    control: 'gate.slide',
+    against: 'open',
+    back: 'shut',
+    hitSeconds: 0.2,
+    backSeconds: 0.5,
+  }
+
+  test('a phrase is the same as writing its actions out', () => {
+    const spelledOut = [
+      { verb: 'run', target: 'gate.slide', to: 'open', seconds: 0.2 },
+      { verb: 'yard/later', target: 'gate.slide' },
+    ]
+    const later = defineVerb({
+      data: on,
+      play: ({ target }, { control, curve, early }) =>
+        control(target).move({ frame: early + 6, length: 15, to: 0, curve: curve('settle') }),
+    }) as unknown as Verb
+    const expected = play(spelledOut, { verbs: { 'yard/later': later } })
+    expect(play([action], { phrases: { 'yard/knock': knock } })).toEqual(expected)
+  })
+
+  test('every blank must be filled, and only those', () => {
+    const { hitSeconds: _, ...forgotten } = action
+    const phrases = { 'yard/knock': knock }
+    expect(() => play([{ ...forgotten, loudly: true }], { phrases })).toThrow(
+      /loudly(.|\n)*hitSeconds|hitSeconds(.|\n)*loudly/,
+    )
+  })
+
+  test('a phrase may not have a number of its own, because it would be one film talking to all', () => {
+    const tuned = structuredClone(knock) as { steps: { actions: Record<string, unknown>[] }[] }
+    Object.assign(tuned.steps[0]?.actions[0] ?? {}, { seconds: 0.2 })
+    expect(() => PhraseSchema.parse(tuned)).toThrow('may not state a number')
+  })
+
+  test('a phrase may use others, but never itself', async () => {
+    const using = (verb: string) => PhraseSchema.parse({ summary: 'x', blanks: {}, steps: [{ actions: [{ verb }] }] })
+    const library = shelf({
+      phrases: { one: using('two'), two: using('run'), loop: using('back'), back: using('loop') },
+    })
+    const gathered = await gatherActions([{ verb: 'one' }], [], library)
+    expect([...gathered.phrases.keys()]).toEqual(['one', 'two'])
+    expect([...gathered.verbs.keys()]).toEqual(['run'])
+    await expect(gatherActions([{ verb: 'loop' }], [], library)).rejects.toThrow('"loop" ends up using itself')
+  })
+})
+
+describe('curves', () => {
+  test('an action may choose a curve that nobody here has heard of', () => {
+    const late: Curve = (share) => (share < 1 ? 0 : 1)
+    const run = { verb: 'run', target: 'gate.slide', to: 'open', seconds: 0.5, curve: 'yard/late' }
+    const track = play([run], { curves: { 'yard/late': late } }).scene.controls.gate?.slide ?? []
+    expect([track[at(41)], track[at(42)]]).toEqual([0, 1])
+    expect(() => play([run])).toThrow('there is no curve called "yard/late"')
+  })
+})
+
+describe('layers', () => {
+  const verbs = {
+    breathe: layering((frame) => Math.sin(frame / 10)),
+    lean: layering(() => 2),
+    nod: layering((frame) => (frame > 30 ? 1 : 0), true),
+    finish: layering((frame, { durationInFrames }) => (frame === durationInFrames - 1 ? 5 : 0)),
+  }
+
+  test('several writers add up, and others multiply', () => {
+    const shot = play(
+      [
+        { verb: 'breathe', target: 'gate.sway' },
+        { verb: 'lean', target: 'gate.sway' },
+        { verb: 'lean', target: 'gate.stretch' },
+        { verb: 'lean', target: 'gate.stretch' },
+      ],
+      { verbs },
+    )
+    expect(sway(shot)[at(20)]).toBeCloseTo(2 + Math.sin(2), 12)
+    expect(shot.scene.controls.gate?.stretch?.[at(20)]).toBe(4)
+  })
+
+  test('a layer rides on a move', () => {
+    const moves = [
+      { verb: 'run', target: 'gate.sway', to: 'open', seconds: 0.5 },
+      { verb: 'lean', target: 'gate.sway' },
+    ]
+    expect(sway(play(moves, { verbs })).at(-1)).toBe(3)
+  })
+
+  test('something that does one thing at a time refuses them', () => {
+    expect(() => play([{ verb: 'lean', target: 'gate.slide' }], { verbs })).toThrow('does one thing at a time')
+  })
+
+  test('background movement neither lengthens a shot nor counts as something happening', () => {
+    const still = play([])
+    const idle = play([{ verb: 'breathe', target: 'gate.sway' }], { verbs })
+    expect(idle.scene.durationInFrames).toBe(still.scene.durationInFrames)
+    expect(idle.activity).toEqual(still.activity)
+    expect(play([{ verb: 'nod', target: 'gate.sway' }], { verbs }).activity).toContainEqual({ frame: 30, length: FPS })
+  })
+
+  test('it may wait for the end of the shot, which nobody knows until everything is told', () => {
+    const shot = play(
+      [
+        { verb: 'finish', target: 'gate.sway' },
+        { verb: 'run', target: 'gate.slide', to: 'open', seconds: 3 },
+      ],
+      { verbs },
+    )
+    expect(sway(shot)[at(shot.scene.durationInFrames - 1)]).toBe(5)
+  })
+
+  test('the camera is moved in the same way, around whatever view it has', () => {
+    const shot = play(
+      [
+        { verb: 'lean', target: 'camera.turn' },
+        { verb: 'lean', target: 'camera.distance' },
+      ],
+      { verbs },
+    )
+    expect(Object.keys(shot.scene.around)).toEqual(['turn', 'distance'])
+    expect(shot.scene.around.turn?.every((value) => value === 2)).toBe(true)
+    expect(play([]).scene.around).toEqual({})
+  })
+})
+
+describe('a frame is the same however it came to be drawn', () => {
+  test('a verb that counts its frames is caught', () => {
+    let frames = 0
+    const counts = layering(() => {
+      frames += 1
+      return frames
+    })
+    expect(() => play([{ verb: 'counts', target: 'gate.sway' }], { verbs: { counts } })).toThrow(
+      'one: gate.sway came out differently the second time',
+    )
+  })
+
+  test('so is one that rolls dice, and a curve that does', () => {
+    const dice = layering(() => Math.random())
+    expect(() => play([{ verb: 'dice', target: 'gate.sway' }], { verbs: { dice } })).toThrow('gate.sway')
+    const run = { verb: 'run', target: 'gate.slide', to: 'open', curve: 'shaky' }
+    expect(() => play([run], { curves: { shaky: () => Math.random() } })).toThrow('gate.slide')
+  })
+
+  test('and one that gives no number at all', () => {
+    const broken = layering(() => Number.NaN)
+    expect(() => play([{ verb: 'broken', target: 'gate.sway' }], { verbs: { broken } })).toThrow(
+      '"gate.sway" has no value on frame -1',
+    )
+  })
+})
+
+describe('following', () => {
+  const Late = 4
+  const watch = defineVerb({
+    data: z.strictObject({ target: ControlSchema, on: z.string(), late: z.number().optional() }),
+    play({ target, on, late = Late }, score) {
+      const place = score.place(on, late)
+      score.control(target).layer((frame) => place(frame - Late)[0])
+    },
+  }) as unknown as Verb
+  const follow = { verb: 'watch', target: 'gate.sway', on: 'gate.bolt' }
+  const First = -1 - Late
+  const measured: MeasuredPlaces = {
+    firstKey: First,
+    tracks: { 'gate.bolt': Array.from({ length: 100 }, (_, index) => [First + index, 0, 0] as const) },
+  }
+  // It watches another gate: nothing may follow a part of itself.
+  const two = (actions: readonly Action[], places?: MeasuredPlaces) => {
+    const gates = { gate: { id: 'instrument.gate' }, other: { id: 'instrument.gate' } }
+    const cast = Object.fromEntries(
+      Object.entries(gates).map(([name, part]) => [name, { ...part, options: { size: 'small' } }]),
+    )
+    const film = {
+      id: 'film',
+      shots: [
+        {
+          id: 'one',
+          set: { id: 'set.room' },
+          cast,
+          camera: { on: 'gate.whole', framing: 'wide' },
+          seconds: 2,
+          beats: [{ cue: 'start', actions: [...actions] }],
+        },
+      ],
+    }
+    const compiler = new ProductionCompiler(catalogue, style, withStandard({ verbs: { watch } }))
+    return only(compiler.compile(film, words, { speech: {}, ...(places && { places: { one: places } }) }))
+  }
+  const other = { ...follow, on: 'other.bolt' }
+  const otherMeasured = { ...measured, tracks: { 'other.bolt': measured.tracks['gate.bolt'] ?? [] } }
+
+  test('the first pass says what must be measured, and starts early enough for whoever is late', () => {
+    const { wanted, scene } = two([other])
+    expect(wanted).toEqual({ targets: ['other.bolt'], firstKey: First })
+    expect(scene.firstKey).toBe(First)
+  })
+
+  test('the second pass uses the places it was given, late', () => {
+    const { wanted, scene } = two([other], otherMeasured)
+    expect(wanted).toBeNull()
+    expect(scene.firstKey).toBe(-1)
+    expect(scene.controls.gate?.sway?.slice(0, 3)).toEqual([-5, -4, -3])
+  })
+
+  test('asking for a frame that was never measured is an error, not a guess', () => {
+    expect(() => two([{ ...other, late: 1 }], { ...otherMeasured, firstKey: -1 })).toThrow(
+      'was not measured on frame -5',
+    )
+  })
+
+  test('two things cannot follow each other, and nothing can follow itself', () => {
+    const back = { verb: 'watch', target: 'other.sway', on: 'gate.bolt' }
+    expect(() => two([other, back])).toThrow('which follows something itself')
+    expect(() => two([follow])).toThrow('which follows something itself')
+  })
+})
+
+describe('what an action says', () => {
+  test('an action that nobody offers, or that is told the wrong thing, is named', () => {
+    expect(() => play([{ verb: 'yard/fly', target: 'gate.slide' }])).toThrow(
+      'one: nothing here offers the action "yard/fly"',
+    )
+    expect(() => play([{ verb: 'run', target: 'gate.slide', to: 'open', secnds: 1 }])).toThrow(
+      /"run" was not told properly(.|\n)*secnds/,
+    )
+  })
+})
+
+function shelf({ phrases = {} }: Extra): ActionLibrary {
+  return {
+    names: [...standard.verbs.keys(), ...Object.keys(phrases)],
+    curveNames: [...standard.curves.keys()],
+    verb: async (name) => standard.verbs.get(name),
+    phrase: async (name) => phrases[name],
+    curve: async (name) => standard.curves.get(name),
+  }
+}

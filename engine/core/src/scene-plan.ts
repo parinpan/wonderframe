@@ -1,5 +1,4 @@
 import type { Captions } from './captions'
-import type { Driver } from './catalogue'
 import type { Shot } from './production'
 import type { Rectangle } from './rectangle'
 
@@ -11,12 +10,6 @@ export interface Moment {
 
 /** One number for every keyed frame. */
 export type Track = readonly number[]
-
-export interface DriverMove extends Moment {
-  readonly from: number
-  readonly to: number
-  readonly ease: Driver['ease']
-}
 
 export interface AttentionMoment extends Moment {
   readonly on: string
@@ -52,6 +45,8 @@ export interface ScenePlan {
   readonly firstKey: number
   /** By cast member, then control. */
   readonly controls: Readonly<Record<string, Readonly<Record<string, Track>>>>
+  /** How the camera moves around whatever view it has: only those that something moves. See `camera-controls.ts`. */
+  readonly around: Readonly<Record<string, Track>>
   /** The shot opens on the first. Each later one starts from wherever the ones before it have got to. */
   readonly camera: readonly Travelling<CameraMove>[]
   /** The same, for the viewer's eye. */
@@ -78,9 +73,16 @@ export interface Speech {
   readonly startFrame: number
 }
 
+/** Parts a verb asked for the place of, from how early a frame. Until they are measured, the shot is a guess. */
+export interface WantedPlaces {
+  readonly targets: readonly string[]
+  readonly firstKey: number
+}
+
 export interface CutShot {
   readonly startFrame: number
   readonly scene: ScenePlan
+  readonly wanted: WantedPlaces | null
   readonly labels: readonly PlacedLabel[]
   /** Null when nobody speaks. */
   readonly speech: Speech | null

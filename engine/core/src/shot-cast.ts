@@ -1,14 +1,12 @@
-import type { Catalogue, Driver, Resource } from './catalogue'
+import { CAMERA } from './camera-controls'
+import type { Catalogue, Resource } from './catalogue'
+import type { Control } from './control-tracks'
 import type { Report } from './moment-track'
+import { lookUp } from './names'
 import type { Shot } from './production'
 import type { ResolvedPart } from './scene-plan'
 
 const SET = 'set'
-
-interface Control {
-  readonly target: string
-  readonly driver: Driver
-}
 
 /** The set and cast of one shot, looked up in the project's assets. Anything missing is reported. */
 export class ShotCast {
@@ -16,7 +14,11 @@ export class ShotCast {
     private readonly shot: Shot,
     private readonly catalogue: Catalogue,
     private readonly report: Report,
-  ) {}
+  ) {
+    for (const taken of [SET, CAMERA]) {
+      if (taken in shot.cast) report(`nobody in the cast may be called "${taken}"`)
+    }
+  }
 
   /** The anchor the room is lit for: the whole of the first cast member. */
   get lead(): string {
@@ -43,20 +45,20 @@ export class ShotCast {
 
   requireAnchor(target: string): void {
     const [alias, anchor] = splitTarget(target)
-    if (!this.resource(alias)?.anchors[anchor]) this.report(`"${target}" is not an anchor`)
+    if (!lookUp(this.resource(alias)?.anchors ?? {}, anchor)) this.report(`"${target}" is not an anchor`)
   }
 
   /** The control that reveals an anchor, and the position to run it to. */
   wayToReveal(target: string, style: string): { readonly target: string; readonly to: string } | undefined {
     const [alias, anchor] = splitTarget(target)
-    const way = this.resource(alias)?.reveals[anchor]?.[style]
+    const way = lookUp(lookUp(this.resource(alias)?.reveals ?? {}, anchor) ?? {}, style)
     if (way) return { target: `${alias}.${way[0]}`, to: way[1] }
     this.report(`"${target}" cannot be revealed as "${style}"`)
     return undefined
   }
 
   private resource(alias: string): Resource | undefined {
-    const part = alias === SET ? this.shot.set : this.shot.cast[alias]
+    const part = alias === SET ? this.shot.set : lookUp(this.shot.cast, alias)
     return part && this.catalogue.find(part.id)
   }
 
@@ -67,7 +69,7 @@ export class ShotCast {
       return { id, version: '0.0.0', module: '', options }
     }
     for (const [name, value] of Object.entries(options)) {
-      if (!resource.options[name]?.includes(value)) this.report(`"${alias}" has no option ${name}=${value}`)
+      if (!lookUp(resource.options, name)?.includes(value)) this.report(`"${alias}" has no option ${name}=${value}`)
     }
     const defaults = Object.fromEntries(
       Object.entries(resource.options).map(([name, values]) => [name, values[0] ?? '']),

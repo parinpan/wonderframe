@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { CURVES } from '../src/curves'
+import { cruise, settle, snap } from '../src'
+
+const CURVES = { cruise, settle, snap }
 
 const names = Object.keys(CURVES) as (keyof typeof CURVES)[]
 

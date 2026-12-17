@@ -11,7 +11,7 @@ Arrows show what may depend on what. Nothing points at a project.
 
 ## What happens when you run a command
 
-1. `wf` loads `projects/<id>/project.ts`, which imports every choice as an object. A missing choice stops it.
+1. `wf` reads `projects/<id>/project.json` and looks up each choice by name. A missing choice, or a name that does not exist, stops it.
 2. `fitProfile` fits the chosen profile to the chosen format. Sizes scale with the picture.
 3. The project starts its renderer and compositor. Each reads its own entry in the profile's `looks`, which the engine passes on unread.
 4. The compiler turns shots, words and timing into a plan of plain data, with a value for everything that moves on every frame. Nothing after it decides when anything happens in a scene; a skin only times how words enter and leave.
@@ -20,23 +20,24 @@ Arrows show what may depend on what. Nothing points at a project.
 
 ## The contracts
 
-They are in `engine/core/src/extensions.ts`.
+They are in `engine/core/src/extensions.ts`, and those for movement in `action.ts`.
 
-| Contract     | Job                                    | Optional parts         |
-| ------------ | -------------------------------------- | ---------------------- |
-| `Renderer`   | Plans to plates, and surveys           | Time frames, save shot |
-| `Compositor` | Plates, words and sound to a film      | Interactive preview    |
-| `Narrator`   | Text to audio, with a time per letter  |                        |
-| `Review`     | A standard that can stop a film        |                        |
-| `AssetPack`  | A folder of resources with contracts   |                        |
-| `Profile`    | Every creative value, and the `looks`  |                        |
-| `Format`     | Picture size, frame rate and safe area |                        |
+| Contract     | Job                                    | Optional parts                                       |
+| ------------ | -------------------------------------- | ---------------------------------------------------- |
+| `Renderer`   | Plans to plates, and surveys           | Measure places for followers, time frames, save shot |
+| `Compositor` | Plates, words and sound to a film      | Interactive preview                                  |
+| `Narrator`   | Text to audio, with a time per letter  |                                                      |
+| `Review`     | A standard that can stop a film        |                                                      |
+| `AssetPack`  | A folder of resources with contracts   |                                                      |
+| `Profile`    | Every creative value, and the `looks`  |                                                      |
+| `Format`     | Picture size, frame rate and safe area |                                                      |
+| `Verb`       | What an action writes to the score     |                                                      |
 
 A workflow is an extension made of skills. A project names it in its `CLAUDE.md`.
 
 ## Isolation
 
-- **Choice:** objects are imported, not looked up by name, so a typing mistake fails to compile.
+- **Choice:** a name is a folder, such as `extensions/renderer-<name>`. Only what a film names is looked up, so a large library costs nothing.
 - **Files:** each project has its own `.wonderframe/<id>/` and `out/<id>/`. Another look goes to `out/<id>/as-<profile>/`.
 - **Cache:** a plate's key covers the code, look and data that can change it, and nothing else.
 - **Benchmarks:** kept per project and per profile, because neither can be compared with another.
@@ -54,6 +55,9 @@ A workflow is an extension made of skills. A project names it in its `CLAUDE.md`
 | Every profile is complete and independent                       | `test/architecture.test.ts`                                                                                                 |
 | Nothing new appears outside the four layers                     | `test/architecture.test.ts`                                                                                                 |
 | Finished films never change                                     | `npm run check:productions`, `engine/cli/test/protected-files.test.ts`, read-only folders                                   |
+| The core names no verb or curve, not even the engine's own      | `test/architecture.test.ts`                                                                                                 |
+| A movement depends only on its frame                            | Every shot is worked out twice, in opposite orders; a test reads the source for clocks, files and dice                      |
+| A film is data                                                  | `test/architecture.test.ts`, which finds code anywhere but in its own assets, verbs and curves                              |
 | A film is exported only in its own look                         | `engine/cli/test/commands.test.ts`                                                                                          |
 | None of this is skipped                                         | The pre-commit hook runs both checks, and says so when it skips finished films. Proofs that render run only in `check:full` |
 
@@ -66,10 +70,10 @@ Permanent, in `test/proofs/`. Each also catches a mistake planted for it. Files 
 | 1   | The engine alone                      | passed                                                          |
 | 2   | Remove any profile, pack or extension | deferred to step 4                                              |
 | 3   | Replace the renderer                  | deferred to step 4                                              |
-| 4   | Add behaviours from outside           | deferred to step 3                                              |
+| 4   | Add behaviours from outside           | partly verified: in Blender. In a second renderer: step 4       |
 | 5   | Add a medium from outside             | deferred to step 3                                              |
 | 6   | Profiles side by side                 | deferred to step 4                                              |
-| 7   | Switch between projects               | deferred to step 3                                              |
+| 7   | Switch between projects               | passed                                                          |
 | 8   | Any order of drawing                  | partly verified: Blender frames, not yet finished frames        |
 | 9   | A cache that breaks                   | passed; a final checked against its lock: step 6                |
 | 10  | Only what changed                     | deferred to step 4                                              |

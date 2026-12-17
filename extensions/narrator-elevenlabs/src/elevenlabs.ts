@@ -1,4 +1,4 @@
-import type { Narrator, SpeechRequest, SpokenAudio } from '@wonderframe/core'
+import type { NarratorSession, SpeechRequest, SpokenAudio } from '@wonderframe/core'
 import { z } from 'zod'
 
 const ENDPOINT = 'https://api.elevenlabs.io/v1/text-to-speech'
@@ -13,18 +13,19 @@ const ResponseSchema = z.object({
   }),
 })
 
-/** How the voice should sound. There is no default: a project decides. */
-export interface VoiceDirection {
-  readonly modelId: string
-  readonly seed: number
-  readonly settings: {
-    readonly stability: number
-    readonly similarityBoost: number
-    readonly style: number
-    readonly speakerBoost: boolean
-    readonly speed: number
-  }
-}
+/** What a profile puts under `looks['narrator-elevenlabs']`: how the voice should sound. There is no default. */
+export const VoiceDirectionSchema = z.strictObject({
+  modelId: z.string(),
+  seed: z.int(),
+  settings: z.strictObject({
+    stability: z.number(),
+    similarityBoost: z.number(),
+    style: z.number(),
+    speakerBoost: z.boolean(),
+    speed: z.number(),
+  }),
+})
+export type VoiceDirection = z.infer<typeof VoiceDirectionSchema>
 
 export interface Credentials {
   readonly apiKey: string | undefined
@@ -32,7 +33,7 @@ export interface Credentials {
 }
 
 /** Speaks through ElevenLabs. Sends narration text only, and never logs the key. */
-export class ElevenLabs implements Narrator {
+export class ElevenLabs implements NarratorSession {
   readonly id = 'elevenlabs'
   readonly fingerprint: string
 

@@ -1,0 +1,26 @@
+{
+  "name": "@wonderframe/standard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The verbs and curves that come with the engine. They have no privileges: anyone can add others the same way.",
+  "exports": "./src/index.ts",
+  "wonderframe": {
+    "verbs": {
+      "annotate": "./src/verbs/annotate.ts",
+      "attend": "./src/verbs/attend.ts",
+      "camera": "./src/verbs/camera.ts",
+      "reveal": "./src/verbs/reveal.ts",
+      "run": "./src/verbs/run.ts"
+    },
+    "curves": {
+      "cruise": "./src/curves/cruise.ts",
+      "settle": "./src/curves/settle.ts",
+      "snap": "./src/curves/snap.ts"
+    }
+  },
+  "dependencies": {
+    "@wonderframe/core": "*",
+    "zod": "^4.6.7"
+  }
+}

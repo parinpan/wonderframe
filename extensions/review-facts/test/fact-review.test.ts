@@ -8,6 +8,7 @@ const slide: Resource['drivers'][string] = {
   start: 'shut',
   seconds: 1,
   ease: 'settle',
+  mix: 'exclusive',
   declare: '',
 }
 const gate: Resource = {

@@ -13,53 +13,94 @@ words + shots ──compile──▶ plan ──survey──▶ plates ──com
 ```
 projects/<id>/
   CLAUDE.md          purpose, workflow, rules, approvals
-  package.json       @wonderframe/project-<id>: what it uses, and keywords only it may use
-  project.ts         every choice
-  production.ts      shots
+  project.json       every choice, by name, and the keywords only it may use
+  production.json    shots
   words/en.json      everything said or written
   assets/            models and sets, if it has its own
 ```
 
-```ts
-export default defineProject({
-  id: 'tea',
-  profile: somebodysLook,
-  format: landscapeHd,
-  language: 'en',
-  renderer: blender(),
-  compositor: remotion(),
-  narrator: null,
-  assets: [teaAssets],
-  reviews: [],
-})
+```json
+{
+  "id": "tea",
+  "summary": "Why tea goes cold.",
+  "keywords": ["teapot"],
+  "profile": "somebodys-look",
+  "format": "social/landscape",
+  "language": "en",
+  "renderer": "blender",
+  "compositor": "remotion",
+  "narrator": null,
+  "reviews": []
+}
 ```
+
+Names are folders: `"renderer": "blender"` is `extensions/renderer-blender`, and `"social/landscape"` is `landscape.json` in `extensions/formats-social`.
 
 ## Declare shots
 
-A shot names a set, a cast, an opening camera and beats. `say` names its words; a shot without them needs `seconds`. A beat happens on a `{cue}` marked in the words, or at `start`.
+```json
+{
+  "id": "cooling",
+  "say": "cooling",
+  "set": { "id": "set.kitchen" },
+  "cast": { "kettle": { "id": "thing.kettle", "options": { "size": "small" } } },
+  "camera": { "on": "kettle.whole", "framing": "wide" },
+  "beats": [
+    {
+      "cue": "lid",
+      "actions": [{ "verb": "run", "target": "kettle.lid", "to": "off" }],
+      "note": "It must clear the steam."
+    }
+  ]
+}
+```
 
-| Verb                                | Does                                                             |
-| ----------------------------------- | ---------------------------------------------------------------- |
-| `attend(anchor)`                    | Moves the viewer's eye, in the profile's own way                 |
-| `run(control, { to })`              | Works a control to a named position                              |
-| `reveal(anchor, { as })`            | Opens something the way its contract says                        |
-| `annotate(anchor, words, { side })` | Labels it. Labels above or below get their own room in the frame |
-| `moveCamera(anchor, framing)`       | Travels to a new view                                            |
+`say` names the shot's words; a shot without them needs `seconds`. A beat happens on a `{cue}` marked in the words, or at `start`, `plusSeconds` later or earlier. A `note` is for people.
+
+| Verb       | Takes                     | Does                                                             |
+| ---------- | ------------------------- | ---------------------------------------------------------------- |
+| `attend`   | `target`                  | Moves the viewer's eye, in the profile's own way                 |
+| `run`      | `target`, `to`            | Works a control to a named position                              |
+| `reveal`   | `target`, `as`            | Opens something the way its contract says                        |
+| `annotate` | `target`, `words`, `side` | Labels it. Labels above or below get their own room in the frame |
+| `camera`   | `on`, `framing`           | Travels to a new view                                            |
+
+All but `attend` may say how many `seconds` they take, and `run` which `curve` it follows: `settle`, `cruise`, `snap`, or one that somebody added.
+
+The camera has controls too, such as `camera.turn` and `camera.distance`. They move it around the view it has, and only a verb that layers movement can use them.
+
+`npm run wf check <project>` refuses a name that does not exist. It also writes a schema with every name that does. Put `"$schema": "../../.wonderframe/<project>/production.schema.json"` first in `production.json`, and an editor completes them as you type.
 
 Every shot needs a set from the project's assets. An empty one is allowed.
 
+## Add a movement
+
+| You want                                | Write                                                                    |
+| --------------------------------------- | ------------------------------------------------------------------------ |
+| The same few actions again and again    | A **phrase**: JSON, with `{blanks}` for names and numbers. No code       |
+| Something no action does                | A **verb**: `defineVerb({ data, play })`, whose `play` writes to a score |
+| Another way to speed up or to slow down | A **curve**: a function from 0 to 1                                      |
+
+For one film, put the files in its `code/` and list them under `adds` in `project.json`. For many, make a pack: a folder `extensions/pack-<name>` that lists them under `wonderframe` in its `package.json`. The film names it in `packs`. A profile's own are there for every film that chose the profile.
+
+```json
+{ "adds": { "verbs": { "wobble": "./code/wobble.ts" }, "phrases": "./phrases.json" } }
+```
+
+The film then uses `"verb": "<film, pack or profile>/wobble"`. `engine/standard/src/verbs` has five to copy from, and `engine/core/src/action.ts` says all that a score offers. A movement may look only at its frame: `wf check` works every shot out twice, and refuses one that differs.
+
 ## Add an asset
 
-An asset pack is a folder with an `AssetPack`, such as `{ id: 'tea_assets', path: import.meta.dirname }`. What goes inside depends on the renderer; see its README. Every resource publishes a contract:
+A film's assets are in its `assets/` folder. What goes inside depends on the renderer; see its README. Every resource publishes a contract:
 
 - **anchors**: named parts. They follow the parts, so they cannot drift.
-- **controls**: 0 to 1, with named positions.
+- **controls**: usually 0 to 1, with named positions. One that several movements may share says `mix`: `add` or `multiply`.
 - **slots**: what each surface is _for_, in the asset's own words. The profile decides how it looks.
 - **data** and **sources**.
 
 Make impossible states impossible: an asset should raise an error rather than show something that could not happen.
 
-Then run `npm run wf resources <project> -- --refresh`, which also writes the types that catch misspelled names.
+Then run `npm run wf resources <project> -- --refresh`.
 
 ## Commands
 

@@ -1,0 +1,6 @@
+{
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "safeArea": { "left": 120, "top": 288, "width": 768, "height": 960 }
+}

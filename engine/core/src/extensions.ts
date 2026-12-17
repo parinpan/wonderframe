@@ -1,5 +1,6 @@
 import type { Catalogue, Resource } from './catalogue'
 import type { LabelBox } from './labels'
+import type { MeasuredPlaces } from './places'
 import type { Profile } from './profile'
 import type { Cut, ScenePlan } from './scene-plan'
 import type { Style } from './style'
@@ -57,11 +58,20 @@ export interface Renderer {
   start(context: RenderContext): RenderSession
 }
 
+export interface KeptMeasurements {
+  survey(scene: ScenePlan, catalogue: Catalogue): Promise<Survey | undefined>
+  places(scene: ScenePlan, catalogue: Catalogue, targets: readonly string[]): Promise<MeasuredPlaces | undefined>
+}
+
 export interface RenderSession {
   /** Reads what a pack's resources promise. */
   describe(pack: AssetPack): Promise<Resource[]>
   /** Measures what the camera would see, without rendering. */
   survey(scene: ScenePlan, catalogue: Catalogue, options: { readonly isCalibrated: boolean }): Promise<Survey>
+  /** Optional: where the middle of each of these parts is, for every key of the scene. Needed only to follow something. */
+  places?(scene: ScenePlan, catalogue: Catalogue, targets: readonly string[]): Promise<MeasuredPlaces>
+  /** Optional: what it measured before for exactly this scene, without starting anything. */
+  readonly kept?: KeptMeasurements
   /** Renders whichever of these frames are missing, and returns the folder of `plateName` files. */
   plates(scene: ScenePlan, catalogue: Catalogue, quality: Quality, frames: readonly number[]): Promise<string>
   /** Optional: what a frame costs. */
@@ -121,8 +131,14 @@ export interface SpokenAudio {
   readonly characterEndSeconds: readonly number[]
 }
 
-/** Speaks a script. */
+/** Speaks a script. The profile says how the voice should sound. */
 export interface Narrator {
+  readonly id: string
+  start(context: ExtensionContext): NarratorSession
+}
+
+export interface NarratorSession {
+  /** Written beside each take, to say who spoke it. */
   readonly id: string
   /** Everything besides the request that changes the result, so an unchanged take is never bought twice. */
   readonly fingerprint: string

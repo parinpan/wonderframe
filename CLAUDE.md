@@ -29,7 +29,7 @@ Promote something from a project only when a second project needs it, and leave 
 1. Read the `CLAUDE.md` of the project. It names the profile, the extensions and its own rules.
 2. Read the `CLAUDE.md` of that profile. **Never bring a rule, look or habit from another project or profile.**
 3. Skills sit with their owner, in `.claude/skills/` beside it. If they are not listed, read the file.
-4. A new project chooses everything in `project.ts`. If the owner has not named a profile, ask. There is no default.
+4. A new project chooses everything in `project.json`. If the owner has not named a profile, ask. There is no default.
 
 ## Rules for every layer
 

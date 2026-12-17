@@ -8,14 +8,11 @@ import { livingProjects, type Package, packages, ROOT, textFiles } from './repos
  */
 
 const CODE = /\.(ts|tsx|py)$/
-const NOT_WRITTEN_BY_HAND = /\.generated\.ts$/
 /** Tests, and the skills that Remotion wrote. */
 const NOT_FRAMEWORK = /\/(test|\.claude)\//
 
 async function lines(places: readonly string[]): Promise<number> {
-  const files = (await textFiles(places, CODE)).filter(
-    ({ path }) => !NOT_WRITTEN_BY_HAND.test(path) && !NOT_FRAMEWORK.test(path),
-  )
+  const files = (await textFiles(places, CODE)).filter(({ path }) => !NOT_FRAMEWORK.test(path))
   return files.reduce((sum, { text }) => sum + text.trimEnd().split('\n').length, 0)
 }
 

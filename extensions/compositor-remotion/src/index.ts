@@ -9,13 +9,13 @@ const ID = 'compositor-remotion'
 /** What a profile puts under `looks['compositor-remotion']`: the module whose default export is its `Skin`. */
 const LookSchema = z.strictObject({ skin: z.string() })
 
-export function remotion(): Compositor {
-  return {
-    id: ID,
-    start({ cacheFolder, profile }) {
-      const look = LookSchema.safeParse(profile.looks[ID])
-      if (!look.success) throw new Error(`the profile "${profile.id}" does not say how it looks in ${ID}`)
-      return new RemotionSession(join(cacheFolder, 'stages'), look.data.skin)
-    },
-  }
+const remotion: Compositor = {
+  id: ID,
+  start({ cacheFolder, profile }) {
+    const look = LookSchema.safeParse(profile.looks[ID])
+    if (!look.success) throw new Error(`the profile "${profile.id}" does not say how it looks in ${ID}`)
+    return new RemotionSession(join(cacheFolder, 'stages'), look.data.skin)
+  },
 }
+
+export default remotion

@@ -33,6 +33,7 @@
     "@wonderframe/cache": "*",
     "@wonderframe/cli": "*",
     "@wonderframe/core": "*",
+    "@wonderframe/renderer-blender": "*",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2",

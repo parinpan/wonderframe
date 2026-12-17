@@ -1,7 +1,7 @@
 import { access, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { ExtensionContext, FilmIngredients, Narrator, Project } from '@wonderframe/core'
+import type { ExtensionContext, FilmIngredients, NarratorSession, Project, Renderer } from '@wonderframe/core'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { Benchmark, type Measurement } from '../src/benchmark'
 import { concurrently } from '../src/concurrently'
@@ -90,19 +90,106 @@ describe('the engine makes a film from nothing but a project and its choices', (
 })
 
 describe('a project folder', () => {
-  const declare = async (text: string) => {
+  const choices = {
+    id: 'tea',
+    summary: 'Tea',
+    keywords: [],
+    format: 'any/square',
+    language: 'en',
+    renderer: 'any',
+    compositor: 'any',
+    narrator: null,
+    reviews: [],
+    packs: [],
+  }
+  const declare = async (file: string, data: unknown) => {
     await makeProject(scratch)
-    await writeFile(join(scratch, 'tea/project.ts'), text)
-    return new ProjectFolder('tea', scratch).project()
+    await writeFile(join(scratch, 'tea', file), typeof data === 'string' ? data : JSON.stringify(data))
+    return new ProjectFolder('tea', scratch)
   }
 
   test('must say how it is made', async () => {
     await makeProject(scratch)
-    await expect(new ProjectFolder('tea', scratch).project()).rejects.toThrow(/no project.ts/)
+    await expect(new ProjectFolder('tea', scratch).choices()).rejects.toThrow('no project.json')
   })
 
   test('never falls back on a look of ours', async () => {
-    await expect(declare(`export default { id: 'tea', language: 'en' }`)).rejects.toThrow(/does not choose a profile/)
+    await expect((await declare('project.json', choices)).choices()).rejects.toThrow('does not choose a profile')
+  })
+
+  test('is told which file is wrong, and where', async () => {
+    const misspelled = { ...choices, profile: 'any', rendrer: 'any' }
+    await expect((await declare('project.json', misspelled)).choices()).rejects.toThrow(/project\.json:(.|\n)*rendrer/)
+    await expect((await declare('project.json', '{ "id": ')).choices()).rejects.toThrow(/project\.json is not JSON/)
+    const unfinished = { id: 'tea', shots: [{ id: 'boil' }] }
+    await expect((await declare('production.json', unfinished)).production()).rejects.toThrow(/at shots\[0\]\.camera/)
+  })
+})
+
+describe('checking after an edit', () => {
+  const measuring = (kept: boolean, started: string[]): Renderer => {
+    const standIn = renderer()
+    return {
+      ...standIn,
+      start: (context) => {
+        const session = standIn.start(context)
+        return {
+          ...session,
+          survey: async (...request) => {
+            started.push('survey')
+            return session.survey(...request)
+          },
+          kept: {
+            survey: async (scene, catalogue) =>
+              kept ? session.survey(scene, catalogue, { isCalibrated: false }) : undefined,
+            places: async () => undefined,
+          },
+        }
+      },
+    }
+  }
+
+  test('measures nothing, and says which shots nobody has measured', async () => {
+    const started: string[] = []
+    expect((await (await studioFor({ renderer: measuring(false, started) })).check()).unmeasured).toEqual([
+      'boil',
+      'wait',
+    ])
+    expect((await (await studioFor({ renderer: measuring(true, started) })).check()).unmeasured).toEqual([])
+    expect((await (await studioFor()).check()).unmeasured).toEqual(['boil', 'wait'])
+    expect(started).toEqual([])
+  })
+
+  test('still objects to what was measured, and to what the project itself forbids', async () => {
+    const { standards } = PROFILE
+    const strict = { ...PROFILE, standards: { ...standards, smallestSubjectPx: 900 } }
+    const studio = await studioFor({ renderer: measuring(true, []), profile: strict })
+    await expect(studio.check()).rejects.toThrow(/boil/)
+    const review = { id: 'strict', examine: async () => ['no kettle is this quiet'] }
+    await expect((await studioFor({ reviews: [review] })).check()).rejects.toThrow('no kettle is this quiet')
+  })
+
+  test('finds out now that the narrator was not told how to sound, instead of on the day of recording', async () => {
+    const narrator = {
+      id: 'any',
+      start: () => {
+        throw new Error('nobody said how it sounds')
+      },
+    }
+    await expect((await studioFor({ narrator })).check()).rejects.toThrow('nobody said how it sounds')
+  })
+
+  test('tells an editor which names exist in this project', async () => {
+    await (await studioFor()).writeSchema()
+    const { $defs } = JSON.parse(await readFile(join(scratch, 'cache/production.schema.json'), 'utf8'))
+    expect($defs).toMatchObject({
+      Anchor: { enum: ['kettle.lid', 'kettle.whole'] },
+      Control: { enum: expect.arrayContaining(['camera.turn', 'kettle.lid']) },
+      Position: { enum: ['off', 'on'] },
+      Framing: { enum: ['any'] },
+      WordsKey: { enum: ['boil', 'lid'] },
+      ResourceId: { enum: ['set.kitchen', 'thing.kettle'] },
+    })
   })
 })
 
@@ -115,7 +202,7 @@ test('a catalogue is refused once the sources it describes have changed', async 
 
 describe('recording a voice', () => {
   const spoken: string[] = []
-  const narrator: Narrator = {
+  const narrator: NarratorSession = {
     id: 'stand-in',
     fingerprint: 'v1',
     async speak({ text }) {
@@ -190,7 +277,7 @@ test('jobs are timed in a cache of their own, and one changed word reaches the p
   const places = { root: scratch, cacheFolder, outputFolder: join(scratch, 'out') }
   const times = await timeJobs(new ProjectFolder('tea', scratch), project, places)
   expect(times.map(({ job }) => job)).toContain('storyboard, one more word')
-  expect(received.at(-1)?.cut.shots[0]?.speech?.text).toBe('Lift the lid. Again.')
+  expect(received.map(({ cut }) => cut.shots[0]?.speech?.text)).toContain('Lift the lid. Again.')
   expect(await readFile(join(scratch, 'tea/words/en.json'), 'utf8')).not.toContain('Again')
   // A second empty folder, or a "cold" storyboard would find its survey already made.
   expect(folders.size).toBe(2)

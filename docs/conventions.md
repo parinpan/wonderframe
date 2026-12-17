@@ -33,8 +33,8 @@
 | An asset or a set         | A file in that project's `assets/`                                         |
 | A look                    | A folder in `profiles/`                                                    |
 | A tool, voice or workflow | A folder in `extensions/`                                                  |
-| A picture size            | A `Format`, in an extension or the project                                 |
+| A picture size            | A JSON file in a `formats-<name>` extension                                |
 | A check on clarity        | A file in `engine/core/src/checks/`, with its threshold in `ProfileSchema` |
-| A check on content        | A `Review`, in an extension or the project                                 |
+| A check on content        | A `Review`, in an extension                                                |
 | A `wf` command            | An entry in `COMMANDS`                                                     |
-| A verb                    | `vocabulary.ts`, the action schema and a case in `shot-compiler.ts`        |
+| A movement                | A verb, phrase or curve in a pack, a profile or one film. See `engine.md`  |

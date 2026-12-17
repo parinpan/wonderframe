@@ -1,14 +1,19 @@
-import { rename } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { mkdir, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { WorkFolder } from '@wonderframe/cache'
 import {
+  type ActionSet,
   type Catalogue,
   type CompositorSession,
   type Cut,
   type CutShot,
   fitProfile,
+  gatherActions,
   layOutLabels,
+  type MeasuredPlaces,
   type PreparedFilm,
+  type Production,
   ProductionCompiler,
   type Project,
   plateName,
@@ -17,10 +22,13 @@ import {
   type Style,
   type Survey,
   SurveyReview,
+  type WantedPlaces,
+  type Words,
 } from '@wonderframe/core'
 import { AssetLibrary } from './asset-library'
 import type { LongRun, Measurement } from './benchmark'
 import { concurrently } from './concurrently'
+import { productionSchemaFor } from './production-schema'
 import type { ProjectFolder } from './project-folder'
 
 export type FilmQuality = Exclude<Quality, 'board'>
@@ -36,6 +44,15 @@ interface SurveyedCut {
   readonly surveys: readonly Survey[]
   readonly problems: readonly string[]
 }
+
+/** What can be said without starting a renderer. */
+export interface CheckedCut {
+  readonly cut: Cut
+  /** Shots that changed since they were last measured, so what the camera sees of them is unknown. */
+  readonly unmeasured: readonly string[]
+}
+
+type MeasurePlaces = (shot: CutShot, wanted: WantedPlaces, catalogue: Catalogue) => Promise<MeasuredPlaces | undefined>
 
 /** Each survey may hold a whole scene in memory, so a few at a time. */
 const SURVEYS_AT_ONCE = 3
@@ -74,13 +91,33 @@ export class Studio {
   }
 
   async compile(): Promise<Cut> {
-    const [production, words, catalogue] = await Promise.all([
-      this.folder.production(),
-      this.folder.words(this.project.language),
-      this.catalogue(),
-    ])
-    const speech = await this.folder.speech(production, words, this.style.speech)
-    return new ProductionCompiler(catalogue, this.style).compile(production, words, speech)
+    return this.compileWith(async ({ scene }, { targets }, catalogue) => {
+      if (this.renderer.places) return this.renderer.places(scene, catalogue, targets)
+      throw new Error(
+        `${scene.id} follows ${targets.join(', ')}, and ${this.project.renderer.id} cannot measure places`,
+      )
+    })
+  }
+
+  /**
+   * Everything that can be checked at once: names, timing, the project's reviews, the narrator's directions, and what
+   * the camera sees where that was measured before.
+   */
+  async check(): Promise<CheckedCut> {
+    this.project.narrator?.start({ ...this.places, profile: this.project.profile })
+    const { kept: known } = this.renderer
+    const cut = await this.compileWith(async ({ scene }, { targets }, assets) => known?.places(scene, assets, targets))
+    const catalogue = await this.catalogue()
+    const kept = await Promise.all(
+      cut.shots.map(async (shot) => ({
+        shot,
+        survey: shot.wanted ? undefined : await known?.survey(shot.scene, catalogue),
+      })),
+    )
+    const problems = await this.projectReviews(cut, catalogue)
+    for (const { shot, survey } of kept) if (survey) problems.push(...this.reviewShot(shot, survey))
+    refuse(`${this.folder.id} is not ready`, problems)
+    return { cut, unmeasured: kept.filter(({ survey }) => !survey).map(({ shot }) => shot.scene.id) }
   }
 
   /** Compiles, holds the cut to the project's own standards, then looks through the camera without rendering. */
@@ -167,17 +204,59 @@ export class Studio {
 
   private async examine(isCalibrated = false): Promise<SurveyedCut> {
     const [cut, catalogue] = await Promise.all([this.compile(), this.catalogue()])
-    const subject = { cut, catalogue, projectPath: this.folder.path }
-    const reviewed = await Promise.all(this.project.reviews.map((review) => review.examine(subject)))
+    const problems = await this.projectReviews(cut, catalogue)
     const surveys = await concurrently(cut.shots, SURVEYS_AT_ONCE, ({ scene }) =>
       this.renderer.survey(scene, catalogue, { isCalibrated }),
     )
-    const problems = reviewed.flat()
     for (const [index, survey] of surveys.entries()) {
       const shot = cut.shots[index]
       if (shot) problems.push(...this.reviewShot(shot, survey))
     }
     return { cut, surveys, problems }
+  }
+
+  /** Compiles once, and again if anything follows something whose places had to be measured first. */
+  private async compileWith(measure: MeasurePlaces): Promise<Cut> {
+    const [production, words, catalogue] = await this.declaration()
+    const speech = await this.folder.speech(production, words, this.style.speech)
+    const compiler = new ProductionCompiler(catalogue, this.style, await this.actionsFor(production, catalogue))
+    const cut = compiler.compile(production, words, { speech })
+    const places: Record<string, MeasuredPlaces> = {}
+    for (const shot of cut.shots) {
+      const measured = shot.wanted && (await measure(shot, shot.wanted, catalogue))
+      if (measured) places[shot.scene.id] = measured
+    }
+    return Object.keys(places).length === 0 ? cut : compiler.compile(production, words, { speech, places })
+  }
+
+  private actionsFor({ shots }: Production, catalogue: Catalogue): Promise<ActionSet> {
+    const actions = shots.flatMap(({ beats }) => beats.flatMap((beat) => beat.actions))
+    const cast = shots.flatMap((shot) => Object.values(shot.cast).flatMap(({ id }) => catalogue.find(id) ?? []))
+    const curves = cast.flatMap(({ drivers }) => Object.values(drivers).map(({ ease }) => ease))
+    return gatherActions(actions, curves, this.project.actions)
+  }
+
+  private declaration(): Promise<[Production, Words, Catalogue]> {
+    return Promise.all([this.folder.production(), this.folder.words(this.project.language), this.catalogue()])
+  }
+
+  private async projectReviews(cut: Cut, catalogue: Catalogue): Promise<string[]> {
+    const subject = { cut, catalogue, projectPath: this.folder.path }
+    return (await Promise.all(this.project.reviews.map((review) => review.examine(subject)))).flat()
+  }
+
+  /** Tells an editor which names exist in this project. */
+  async writeSchema(): Promise<void> {
+    const [production, words, catalogue] = await this.declaration()
+    const { profile, actions: library } = this.project
+    const { framings } = profile
+    const actions = await this.actionsFor(production, catalogue)
+    const schema = productionSchemaFor({ production, words, catalogue, framings, library, actions })
+    const { cacheFolder } = this.places
+    await mkdir(cacheFolder, { recursive: true })
+    const draft = join(cacheFolder, `${randomUUID()}.json`)
+    await writeFile(draft, JSON.stringify(schema))
+    await rename(draft, join(cacheFolder, 'production.schema.json'))
   }
 
   private reviewShot(shot: CutShot, survey: Survey): string[] {

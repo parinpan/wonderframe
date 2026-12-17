@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import type { NarrationTrack, Narrator, SceneSpeechData, SpeechRequest } from '@wonderframe/core'
+import type { NarrationTrack, NarratorSession, SceneSpeechData, SpeechRequest } from '@wonderframe/core'
 import type { ProjectFolder, SpokenLine } from './project-folder'
 
 interface PlannedTake {
@@ -16,7 +16,7 @@ interface PlannedTake {
 export class RecordingSession {
   constructor(
     private readonly folder: ProjectFolder,
-    private readonly narrator: Narrator,
+    private readonly narrator: NarratorSession,
     private readonly lines: readonly SpokenLine[],
   ) {}
 

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 
 /** A module in the Python `engine` package with a `main(job, started)`. */
-export type EngineCommand = 'plates' | 'survey' | 'catalogue' | 'measure' | 'endurance'
+export type EngineCommand = 'plates' | 'survey' | 'places' | 'catalogue' | 'measure' | 'endurance'
 
 /** How our Python marks a line meant for people. */
 const PROGRESS_MARK = 'WF '
@@ -63,7 +63,9 @@ export class BlenderProcess {
           onLine(line)
         })
       }
-      child.once('error', reject)
+      child.once('error', ({ message }) =>
+        reject(new Error(`Blender did not start (${message}); if it is somewhere else, set BLENDER_PATH`)),
+      )
       child.once('close', (code) => {
         if (code === 0) resolve(said)
         else reject(new Error(`Blender stopped with code ${code}:\n${said.slice(-LINES_KEPT_FOR_ERRORS).join('\n')}`))

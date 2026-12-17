@@ -8,6 +8,8 @@ import {
   type Catalogue,
   type Endurance,
   type FrameCost,
+  type KeptMeasurements,
+  type MeasuredPlaces,
   plateName,
   type Quality,
   type RenderSession,
@@ -50,6 +52,8 @@ interface Workshop {
 
 const KEY_LENGTH = 16
 const SURVEY = 'survey.json'
+const PLACES = 'places.json'
+const PlacesSchema = z.record(z.string(), z.array(z.tuple([z.number(), z.number(), z.number()])))
 
 /** Plays resolved shots in headless Blender. The only part of Wonderframe that knows Blender exists. */
 export class BlenderRenderer implements RenderSession {
@@ -92,7 +96,29 @@ export class BlenderRenderer implements RenderSession {
       const work = await cache.work.folder('survey')
       await this.runOnCopies('survey', dependencies, { shot, folder, work, name: SURVEY, calibrate: isCalibrated })
     })
-    return SurveySchema.parse(JSON.parse(await readFile(join(found, SURVEY), 'utf8')))
+    return readSurvey(found)
+  }
+
+  async places(shot: ScenePlan, catalogue: Catalogue, targets: readonly string[]): Promise<MeasuredPlaces> {
+    const { cache } = await this.workshop()
+    const { key, dependencies } = await this.identify('places', shot, catalogue, targets.join(' '))
+    const found = await cache.fill({ name: `${shot.id}-places`, key }, [PLACES], async (_, folder) => {
+      const work = await cache.work.folder('places')
+      await this.runOnCopies('places', dependencies, { shot, folder, work, name: PLACES, targets })
+    })
+    return readPlaces(found, shot)
+  }
+
+  /** The same measurements, if they were made before. */
+  readonly kept: KeptMeasurements = {
+    survey: async (shot, catalogue) => {
+      const found = await this.keptFile('survey', shot, catalogue, 'plain', SURVEY)
+      return found === undefined ? undefined : readSurvey(found)
+    },
+    places: async (shot, catalogue, targets) => {
+      const found = await this.keptFile('places', shot, catalogue, targets.join(' '), PLACES)
+      return found === undefined ? undefined : readPlaces(found, shot)
+    },
   }
 
   /** Saves the shot as a .blend, to open and look around in. */
@@ -118,13 +144,25 @@ export class BlenderRenderer implements RenderSession {
     command: EngineCommand,
     shot: ScenePlan,
     catalogue: Catalogue,
-    variant: Quality | 'plain' | 'calibrated',
+    variant: string,
   ): Promise<ShotIdentity> {
     const dependencies = await this.dependenciesOf(command, shot, catalogue)
     const settings = variant in QUALITY ? QUALITY[variant as Quality] : null
     const hash = createHash('sha256').update(JSON.stringify([variant, settings, shot, await this.process.version()]))
     for (const { name, sha256 } of dependencies) hash.update(`${name} ${sha256}\n`)
     return { key: hash.digest('hex').slice(0, KEY_LENGTH), dependencies }
+  }
+
+  private async keptFile(
+    command: 'survey' | 'places',
+    shot: ScenePlan,
+    catalogue: Catalogue,
+    variant: string,
+    file: string,
+  ): Promise<string | undefined> {
+    const { cache } = await this.workshop()
+    const { key } = await this.identify(command, shot, catalogue, variant)
+    return cache.find({ name: `${shot.id}-${command}`, key }, [file])
   }
 
   private async dependenciesOf(
@@ -191,6 +229,14 @@ export class BlenderRenderer implements RenderSession {
       await rm(folder, { recursive: true })
     }
   }
+}
+
+async function readSurvey(folder: string): Promise<Survey> {
+  return SurveySchema.parse(JSON.parse(await readFile(join(folder, SURVEY), 'utf8')))
+}
+
+async function readPlaces(folder: string, { firstKey }: ScenePlan): Promise<MeasuredPlaces> {
+  return { firstKey, tracks: PlacesSchema.parse(JSON.parse(await readFile(join(folder, PLACES), 'utf8'))) }
 }
 
 /** Python in an asset pack lives in `blender/<pack id>/`. */

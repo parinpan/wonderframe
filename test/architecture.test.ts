@@ -1,24 +1,25 @@
-import { readdir, readFile } from 'node:fs/promises'
+import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { AssetLibrary, finishedProjects, ProjectFolder } from '@wonderframe/cli'
+import { AssetLibrary, finishedProjects, Installed, ProjectFolder, workspace } from '@wonderframe/cli'
 import { type Profile, ProfileSchema } from '@wonderframe/core'
 import { describe, expect, test } from 'vitest'
-import { exists, LAYERS, livingProjects, packages, ROOT, textFiles } from './repository'
+import { exists, LAYERS, livingProjects, movementFiles, packages, ROOT, textFiles } from './repository'
 import {
+  codeInFilm,
   colours,
   escapingImports,
   forbiddenDependencies,
   foreignPython,
-  logic,
   mentions,
   ownedNames,
+  reachingMovements,
   styledAssets,
   thinkingWhileDrawing,
 } from './rules'
 
 const all = await packages()
 const projects = all.filter(({ layer }) => layer === 'projects')
-const CODE = /\.(ts|tsx|py)$/
+const CODE = /\.([cm]?[jt]sx?|py|sh)$/
 /** A profile could hold its skin anywhere. */
 const DRAWING = /^(extensions\/(compositor|renderer)-|profiles\/).*\.tsx?$/
 const SHARED_CODE = ['engine', 'extensions']
@@ -45,6 +46,7 @@ const WRITTEN_BY_OTHERS = /^extensions\/compositor-remotion\/\.claude\//
 const READABLE = /\.(ts|tsx|py|md|json|toml|example)$|pre-commit$/
 
 const living = await livingProjects(all)
+const open = (id: string) => new Installed(workspace).open(new ProjectFolder(id))
 
 describe('dependencies point one way', () => {
   test('between packages', () => expect(forbiddenDependencies(all)).toEqual([]))
@@ -54,9 +56,7 @@ describe('dependencies point one way', () => {
   })
 
   test('in Python too', async () => {
-    const packs = await Promise.all(
-      living.map(async (id) => (await new ProjectFolder(id).project()).assets.map((pack) => pack.id)),
-    )
+    const packs = await Promise.all(living.map(async (id) => (await open(id)).assets.map((pack) => pack.id)))
     const looks = (await textFiles(['profiles'], /\/blender\/\w+\/__init__\.py$/)).map(
       ({ path }) => path.split('/').at(-2) ?? '',
     )
@@ -70,6 +70,17 @@ test('the engine works out every value, and what draws only plays them', async (
   const drawing = (await textFiles(['extensions', 'profiles'], DRAWING)).filter(({ path }) => !path.includes('/test/'))
   expect(drawing.length).toBeGreaterThan(8)
   expect(thinkingWhileDrawing(drawing)).toEqual([])
+})
+
+test('a verb or a curve sees its frame, and nothing of the world', async () => {
+  const files = await movementFiles(all)
+  expect(files.length).toBeGreaterThan(7)
+  expect(reachingMovements(files)).toEqual([])
+})
+
+test('the core knows no verb, curve or renderer by name', async () => {
+  const core = (await textFiles(['engine/core'], /\.(tsx?|json)$/)).filter(({ text }) => text.includes('@wonderframe/'))
+  expect(core.map(({ path }) => path)).toEqual(['engine/core/package.json'])
 })
 
 describe('shared code and documents belong to no film and no look', () => {
@@ -119,24 +130,14 @@ describe('every project', () => {
   })
 
   test.each(living.map((id) => [id]))('%s makes every choice, and its assets are described as they are', async (id) => {
-    const project = await new ProjectFolder(id).project()
-    const catalogue = await new AssetLibrary(project.assets).read()
-    expect(catalogue.search([]).length).toBeGreaterThan(0)
-    for (const pack of project.assets) {
-      const names = await readFile(join(pack.path, 'names.generated.ts'), 'utf8')
-      expect(names).toBe((await new AssetLibrary([pack]).read()).toTypeScript())
-    }
+    const { assets } = await open(id)
+    expect((await new AssetLibrary(assets).read()).all.length).toBeGreaterThan(0)
   })
 
-  test.each(living.map((id) => [id]))(
-    '%s declares its shots, and lets its profile choose how they look',
-    async (id) => {
-      const production = await new ProjectFolder(id).production()
-      expect(JSON.parse(JSON.stringify(production))).toEqual(production)
-      expect(logic(await textFiles([`projects/${id}/production.ts`], /./))).toEqual([])
-      expect(styledAssets(await textFiles([`projects/${id}/assets`], CODE))).toEqual([])
-    },
-  )
+  test.each(living.map((id) => [id]))('%s is data, and lets its profile choose how it looks', async (id) => {
+    expect(codeInFilm(await textFiles([`projects/${id}`], CODE))).toEqual([])
+    expect(styledAssets(await textFiles([`projects/${id}/assets`], CODE))).toEqual([])
+  })
 })
 
 describe('these rules notice what they are for', () => {
@@ -199,6 +200,21 @@ describe('these rules notice what they are for', () => {
     expect(thinkingWhileDrawing(file("import type { Captions } from '@wonderframe/core'"))).toEqual([])
   })
 
+  test('a movement that looks at a clock, rolls dice, opens a file or loads something later', () => {
+    const file = (text: string) => [{ path: 'extensions/pack-tea/stir.ts', text }]
+    for (const guilty of [
+      "import { readFileSync } from 'node:fs'",
+      "import { random } from 'some-package'",
+      'export default () => Math.random()',
+      'const now = Date.now()',
+      "const { x } = await import('./x')",
+    ]) {
+      expect(reachingMovements(file(guilty)), guilty).not.toEqual([])
+    }
+    const innocent = "import { defineVerb } from '@wonderframe/core'\nimport { half } from './half'\n// Not the Date"
+    expect(reachingMovements(file(innocent))).toEqual([])
+  })
+
   test('an asset that reaches for a look', () => {
     const file = {
       path: 'projects/tea/assets/blender/tea_assets/cup.py',
@@ -208,8 +224,9 @@ describe('these rules notice what they are for', () => {
     expect(styledAssets([file])).toHaveLength(1)
   })
 
-  test('a colour or a condition where none belongs', () => {
+  test('a colour, or code in a film, where none belongs', () => {
     expect(colours([{ path: 'a.ts', text: "fill: '#ff8800'" }])).toHaveLength(1)
-    expect(logic([{ path: 'production.ts', text: 'shots.map((shot) => shot)' }])).toHaveLength(1)
+    expect(codeInFilm([{ path: 'projects/tea/production.ts', text: '' }])).toHaveLength(1)
+    expect(codeInFilm([{ path: 'projects/tea/assets/blender/tea_assets/cup.py', text: '' }])).toEqual([])
   })
 })

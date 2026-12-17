@@ -40,6 +40,7 @@
           "start": "shut",
           "seconds": 1.3,
           "ease": "settle",
+          "mix": "exclusive",
           "declare": ""
         },
         "key": {
@@ -52,6 +53,7 @@
           "start": "waiting",
           "seconds": 1.3,
           "ease": "cruise",
+          "mix": "exclusive",
           "declare": ""
         },
         "turn": {
@@ -64,6 +66,7 @@
           "start": "home",
           "seconds": 0.9,
           "ease": "settle",
+          "mix": "exclusive",
           "declare": "The blocked barrel rocks about 7 degrees, more than a real lock would, so the jam can be seen."
         },
         "shackle": {
@@ -75,6 +78,7 @@
           "start": "shut",
           "seconds": 0.35,
           "ease": "settle",
+          "mix": "exclusive",
           "declare": ""
         },
         "swing": {
@@ -86,6 +90,7 @@
           "start": "home",
           "seconds": 0.8,
           "ease": "settle",
+          "mix": "exclusive",
           "declare": ""
         }
       },

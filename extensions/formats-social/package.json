@@ -1,11 +1,7 @@
 {
   "name": "@wonderframe/formats-social",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Picture sizes and safe areas for video platforms.",
-  "exports": "./src/index.ts",
-  "dependencies": {
-    "@wonderframe/core": "*"
-  }
+  "description": "Picture sizes and safe areas for video platforms."
 }

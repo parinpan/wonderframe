@@ -1,77 +1,108 @@
+import type { ControlPen, Curve, ValueAt } from './action'
 import type { Driver } from './catalogue'
-import { CURVES } from './curves'
-import type { FrameClock } from './frame-clock'
 import type { KeyedFrames } from './keyed-frames'
 import { MomentTrack, type Report } from './moment-track'
-import type { DriverMove, Track as Values } from './scene-plan'
-import { type ShotCast, splitTarget } from './shot-cast'
+import { lookUp } from './names'
+import type { Moment, Track as Values } from './scene-plan'
+
+/** A control, and what it is called in this shot: `gate.slide`. */
+export interface Control {
+  readonly target: string
+  readonly driver: Driver
+}
+
+interface Move extends Moment {
+  readonly from: number
+  readonly to: number
+  readonly curve: Curve
+}
 
 interface Track {
   readonly driver: Driver
   readonly start: number
-  readonly moves: MomentTrack<DriverMove>
+  readonly moves: MomentTrack<Move>
+  readonly layers: ValueAt[]
 }
 
-interface MoveOrder {
-  readonly target: string
-  readonly to: string
-  readonly frame: number
-  readonly seconds: number | undefined
-}
+/** For a control that does not exist, which has been reported already. */
+const NOWHERE: ControlPen = { seconds: 1, ease: 'settle', at: () => 0, move: () => undefined, layer: () => undefined }
 
-/** Every control of every cast member, from where it rests through every move. */
+/** Every control in a shot: where it rests, every move it makes, and everything layered on top. */
 export class ControlTracks {
   private readonly tracks: ReadonlyMap<string, Track>
+  private readonly happenings: Moment[] = []
 
   constructor(
-    cast: ShotCast,
+    controls: readonly Control[],
     begin: Readonly<Record<string, string>>,
-    private readonly clock: FrameClock,
     private readonly report: Report,
   ) {
     this.tracks = new Map(
-      cast.controls.map(({ target, driver }) => [
+      controls.map(({ target, driver }) => [
         target,
         {
           driver,
-          start: this.valueOf(target, driver, begin[target] ?? driver.start),
-          moves: new MomentTrack<DriverMove>(`"${target}"`, report),
+          start: this.positionOf(target, driver, begin[target] ?? driver.start),
+          moves: new MomentTrack<Move>(`"${target}"`, report),
+          layers: [],
         },
       ]),
     )
     for (const target of Object.keys(begin)) this.find(target)
   }
 
-  get moves(): DriverMove[] {
-    return [...this.tracks.values()].flatMap(({ moves }) => moves.all)
+  /** When a viewer sees something change. */
+  get moments(): Moment[] {
+    const moves = [...this.tracks.values()].flatMap(({ moves }) => moves.all)
+    return [...moves, ...this.happenings].map(({ frame, length }) => ({ frame, length }))
   }
 
   get end(): number {
-    return Math.max(0, ...[...this.tracks.values()].map(({ moves }) => moves.end))
+    return Math.max(0, ...this.moments.map(({ frame, length }) => frame + length))
   }
 
-  move({ target, to, frame, seconds }: MoveOrder): void {
+  /** What an action writes with. A control that does not exist is reported, and writing to it does nothing. */
+  pen(target: string): ControlPen {
     const track = this.find(target)
-    if (!track) return
-    const { driver, start, moves } = track
-    moves.add({
-      frame,
-      length: this.clock.lasting(seconds ?? driver.seconds),
-      from: moves.last?.to ?? start,
-      to: this.valueOf(target, driver, to),
+    if (!track) return NOWHERE
+    const { driver, start, moves, layers } = track
+    return {
+      seconds: driver.seconds,
       ease: driver.ease,
-    })
+      at: (position) => this.positionOf(target, driver, position),
+      move: (move) => moves.add({ ...move, from: moves.last?.to ?? start }),
+      layer: (valueAt, happens) => {
+        if (driver.mix === 'exclusive')
+          this.report(`"${target}" does one thing at a time, so nothing can be layered on it`)
+        layers.push(valueAt)
+        if (happens) this.happenings.push(happens)
+      },
+    }
   }
 
-  /** Where every control stands on every keyed frame, grouped by cast member. */
-  play(frames: KeyedFrames): Record<string, Record<string, Values>> {
-    const played: Record<string, Record<string, Values>> = {}
-    for (const [target, { start, moves }] of this.tracks) {
-      const [alias, name] = splitTarget(target)
-      const travelled = (frame: number) => moves.all.reduce((sum, move) => sum + distanceAt(move, frame), 0)
-      played[alias] = { ...played[alias], [name]: frames.track((frame) => start + travelled(frame)) }
+  /** Where each control stands on every keyed frame. */
+  play(frames: KeyedFrames, durationInFrames: number): Map<string, Values> {
+    const shot = { durationInFrames }
+    const played = new Map<string, Values>()
+    for (const [target, { driver, start, moves, layers }] of this.tracks) {
+      const values = frames.track((frame) => {
+        const moved = moves.all.reduce((sum, move) => sum + distanceAt(move, frame), 0)
+        return layers.reduce(
+          (value, layer) => (driver.mix === 'multiply' ? value * layer(frame, shot) : value + layer(frame, shot)),
+          start + moved,
+        )
+      })
+      const missing = values.findIndex((value) => !Number.isFinite(value))
+      if (missing >= 0) this.report(`"${target}" has no value on frame ${frames.first + missing}`)
+      played.set(target, values)
     }
     return played
+  }
+
+  /** True when something has written to it. */
+  isMoved(target: string): boolean {
+    const track = this.tracks.get(target)
+    return track !== undefined && track.moves.all.length + track.layers.length > 0
   }
 
   private find(target: string): Track | undefined {
@@ -80,8 +111,8 @@ export class ControlTracks {
     return track
   }
 
-  private valueOf(target: string, { positions }: Driver, position: string): number {
-    const value = positions[position]
+  private positionOf(target: string, { positions }: Driver, position: string): number {
+    const value = lookUp(positions, position)
     if (value !== undefined) return value
     this.report(`"${target}" has no position "${position}"; it has ${Object.keys(positions).join(', ')}`)
     return 0
@@ -89,6 +120,6 @@ export class ControlTracks {
 }
 
 /** How much one move has added by a frame. */
-function distanceAt({ frame: start, length, from, to, ease }: DriverMove, frame: number): number {
-  return (to - from) * CURVES[ease]((frame - start) / length)
+function distanceAt({ frame: start, length, from, to, curve }: Move, frame: number): number {
+  return (to - from) * curve((frame - start) / length)
 }
