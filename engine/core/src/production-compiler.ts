@@ -3,9 +3,9 @@ import type { Catalogue } from './catalogue'
 import { lookUp } from './names'
 import type { SceneSpeechData } from './narration-track'
 import type { MeasuredPlaces } from './places'
-import { type Production, ProductionSchema, type Words, WordsSchema } from './production'
+import { type Production, ProductionSchema, type Shot, type Words, WordsSchema } from './production'
 import type { Cut, CutShot } from './scene-plan'
-import { ShotCompiler } from './shot-compiler'
+import { type CompilingContext, ShotCompiler } from './shot-compiler'
 import type { Style } from './style'
 
 /** Everything wrong with a production, at once. */
@@ -29,9 +29,14 @@ export class ProductionCompiler {
     private readonly catalogue: Catalogue,
     private readonly style: Style,
     private readonly actions: ActionSet,
+    /** The same, loaded anew. Without it, what a verb remembers from one shot to the next goes unnoticed. */
+    private readonly actionsAfresh: ActionSet = actions,
   ) {}
 
-  /** Works everything out twice, in opposite orders, because a frame must be the same however it came to be drawn. */
+  /**
+   * Works everything out twice, the second time with the last shot first and the last frame first, because a frame
+   * must be the same however it came to be drawn.
+   */
   compile(given: Production, givenWords: Words, measurements: Measurements): Cut {
     const production = ProductionSchema.parse(given)
     const words = WordsSchema.parse(givenWords)
@@ -42,34 +47,51 @@ export class ProductionCompiler {
     return cut
   }
 
-  private cut(production: Production, words: Words, { speech, places = {} }: Measurements, isBackwards: boolean): Cut {
-    const { catalogue, style, actions } = this
-    const problems: string[] = []
-    const report = (problem: string) => problems.push(problem)
+  private cut(production: Production, words: Words, measurements: Measurements, isBackwards: boolean): Cut {
+    const problems = new Set<string>()
+    const maximumSeconds = production.maximumSeconds ?? this.style.pacing.maximumSeconds
+    const actions = isBackwards ? this.actionsAfresh : this.actions
+    const { catalogue, style } = this
+    const report = (problem: string) => problems.add(problem)
+    const shared = { catalogue, style, words, actions, isBackwards, maximumSeconds, report }
 
     for (const id of repeated(production.shots.map((shot) => shot.id))) report(`two shots are called "${id}"`)
+    const inOrder = isBackwards ? production.shots.toReversed() : production.shots
+    const compiled = inOrder.flatMap((shot) => compileShot(shot, measurements, shared) ?? [])
+    const shots = oneAfterAnother(isBackwards ? compiled.toReversed() : compiled)
 
-    const maximumSeconds = production.maximumSeconds ?? style.pacing.maximumSeconds
-    const shots: CutShot[] = []
-    let durationInFrames = 0
-    for (const shot of production.shots) {
-      const spoken = shot.say === undefined ? null : (lookUp(speech, shot.say) ?? null)
-      if (shot.say !== undefined && !(lookUp(words, shot.say) && spoken)) {
-        report(`${shot.id}: no words or timing for "${shot.say}"`)
-        continue
-      }
-      const context = { catalogue, style, words, actions, places: places[shot.id], isBackwards, maximumSeconds, report }
-      const compiled = new ShotCompiler(shot, spoken, context).compile(durationInFrames)
-      shots.push(compiled)
-      durationInFrames += compiled.scene.durationInFrames
-    }
-
-    const { fps } = this.style.format
+    const { fps } = style.format
+    const durationInFrames = shots.reduce((sum, { scene }) => sum + scene.durationInFrames, 0)
     const seconds = durationInFrames / fps
     if (seconds > maximumSeconds) report(`runs ${seconds.toFixed(1)} s; the limit is ${maximumSeconds} s`)
-    if (problems.length > 0) throw new ProductionProblems(problems)
+    if (problems.size > 0) throw new ProductionProblems([...problems])
     return { id: production.id, fps, durationInFrames, shots }
   }
+}
+
+type LooseShot = Omit<CutShot, 'startFrame'>
+
+function compileShot(
+  shot: Shot,
+  { speech, places = {} }: Measurements,
+  shared: Omit<CompilingContext, 'places'>,
+): LooseShot | undefined {
+  const { id, say } = shot
+  const spoken = say === undefined ? null : (lookUp(speech, say) ?? null)
+  if (say !== undefined && !(lookUp(shared.words, say) && spoken)) {
+    shared.report(`${id}: no words or timing for "${say}"`)
+    return undefined
+  }
+  return new ShotCompiler(shot, spoken, { ...shared, places: lookUp(places, id) }).compile()
+}
+
+function oneAfterAnother(shots: readonly LooseShot[]): CutShot[] {
+  let startFrame = 0
+  return shots.map((shot) => {
+    const placed = { ...shot, startFrame }
+    startFrame += shot.scene.durationInFrames
+    return placed
+  })
 }
 
 /** What came out differently the second time, by name. */

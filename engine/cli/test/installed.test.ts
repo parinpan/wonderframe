@@ -43,7 +43,9 @@ const FILES: Readonly<Record<string, string>> = {
   'extensions/formats-round/package.json': '{}',
   'extensions/formats-round/small.json': JSON.stringify(SMALL),
   ...part('profiles/plain-tea', `export default ${JSON.stringify({ ...PROFILE, id: 'plain-tea' })}`),
-  ...part('profiles/rich-tea', `export default ${JSON.stringify({ ...PROFILE, id: 'rich-tea' })}`),
+  ...part('profiles/rich-tea', `export default ${JSON.stringify({ ...PROFILE, id: 'rich-tea' })}`, {
+    wonderframe: { verbs: { dunk: './dunk.ts' } },
+  }),
   'profiles/README.md': 'Looks',
   'projects/black-tea/project.json': JSON.stringify(CHOICES),
   'projects/black-tea/assets/pot.txt': 'a pot',
@@ -82,7 +84,10 @@ describe('a name is found', () => {
   })
 
   test('another profile may be tried without touching the project', async () => {
-    expect((await open('rich-tea')).profile.id).toBe('rich-tea')
+    const { profile, actions } = await open('rich-tea')
+    expect(profile.id).toBe('rich-tea')
+    expect(actions.names).toContain('rich-tea/dunk')
+    expect((await open()).actions.names).not.toContain('rich-tea/dunk')
   })
 })
 
@@ -125,6 +130,22 @@ describe('what a film adds for itself', () => {
     const { actions } = await open()
     expect(actions.names).toContain('black-tea/stir')
     expect((await actions.curve('black-tea/swirl'))?.(0.5)).toBe(0.5)
+  })
+
+  test.each(['./../green-tea/code/stir.ts', './code/../../green-tea/stir.ts', '/elsewhere/stir.ts'])(
+    'is its own, and not %s',
+    async (file) => {
+      await choose({ adds: { verbs: { stir: file } } })
+      await expect(open()).rejects.toThrow('use a file of your own')
+    },
+  )
+
+  test('is loaded anew for whoever must not share what it remembers', async () => {
+    await choose({ adds })
+    await write('projects/black-tea/code/swirl.ts', 'let asked = 0\nexport default () => (asked += 1)')
+    const { actions } = await open()
+    const asked = async (from = actions) => (await from.curve('black-tea/swirl'))?.(0)
+    expect([await asked(), await asked(), await asked(actions.afresh())]).toEqual([1, 2, 1])
   })
 
   test('must be what it says it is', async () => {

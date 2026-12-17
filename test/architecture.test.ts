@@ -81,6 +81,8 @@ test('a verb or a curve sees its frame, and nothing of the world', async () => {
 test('the core knows no verb, curve or renderer by name', async () => {
   const core = (await textFiles(['engine/core'], /\.(tsx?|json)$/)).filter(({ text }) => text.includes('@wonderframe/'))
   expect(core.map(({ path }) => path)).toEqual(['engine/core/package.json'])
+  const source = await textFiles(['engine/core/src'], /\.ts$/)
+  expect(source.filter(({ text }) => /'(settle|cruise|snap|run|reveal|annotate|attend)'/.test(text))).toEqual([])
 })
 
 describe('shared code and documents belong to no film and no look', () => {
@@ -211,6 +213,10 @@ describe('these rules notice what they are for', () => {
     ]) {
       expect(reachingMovements(file(guilty)), guilty).not.toEqual([])
     }
+    expect(reachingMovements(file('import fs from "node:fs"'))).toEqual([
+      'extensions/pack-tea/stir.ts reaches for node:fs',
+    ])
+    expect(reachingMovements(file('const { random } = Math'))).not.toEqual([])
     const innocent = "import { defineVerb } from '@wonderframe/core'\nimport { half } from './half'\n// Not the Date"
     expect(reachingMovements(file(innocent))).toEqual([])
   })

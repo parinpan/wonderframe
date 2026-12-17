@@ -1,12 +1,12 @@
-import type { Curve, StagePen } from './action'
+import type { StagePen } from './action'
 import type { KeyedFrames } from './keyed-frames'
-import { MomentTrack, type Report } from './moment-track'
+import { MomentTrack, type Movement, type Report } from './moment-track'
 import type { AttentionMoment, CameraMove, Moment, Travelling } from './scene-plan'
 import type { ShotCast } from './shot-cast'
 
-type Curved<M extends Moment> = M & { readonly curve: Curve }
+type Curved<M extends Moment> = M & Movement
 
-const AT_ONCE: Moment & { readonly curve: Curve } = { frame: 0, length: 1, curve: () => 1 }
+const AT_ONCE: Movement = { frame: 0, length: 1, curve: () => 1 }
 
 /** Where the camera goes in one shot, and where the viewer looks. */
 export class StageTracks {
@@ -53,13 +53,15 @@ export class StageTracks {
 
   /** Every view and glance, with how far each has got on every keyed frame. */
   play(frames: KeyedFrames): { camera: Travelling<CameraMove>[]; attention: Travelling<AttentionMoment>[] } {
-    const travelling = <M extends Moment>({ curve, ...moment }: Curved<M>, index: number) => ({
-      ...moment,
-      progress: index === 0 ? frames.track(() => 1) : frames.progress(moment, curve),
-    })
+    const travelling =
+      <M extends Moment>(name: string) =>
+      ({ curve, ...moment }: Curved<M>, index: number) => ({
+        ...moment,
+        progress: index === 0 ? frames.track(name, () => 1) : frames.progress(name, moment, curve),
+      })
     return {
-      camera: this.camera.all.map(travelling<CameraMove>),
-      attention: this.attentionFromTheStart().map(travelling<AttentionMoment>),
+      camera: this.camera.all.map(travelling<CameraMove>('the camera')),
+      attention: this.attentionFromTheStart().map(travelling<AttentionMoment>('attention')),
     }
   }
 

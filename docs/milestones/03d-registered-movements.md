@@ -24,4 +24,16 @@ I looked at frames of proof 4: the camera circles the ball, steps a quarter of t
 - What is followed may not follow something itself.
 - The trial performances are in the profile's tests, not in its library. Moving them in is part of the asset migration, which waits for your go-ahead.
 
+**The fresh reviewer said it was not ready.** 11 of the 14 mistakes they planted survived. Seven findings, all fixed, each with a test:
+
+- **Ordinary phrases failed at some times,** such as at the start of a shot, or when two lengths rounded differently. A phrase is now counted in whole frames from one point.
+- **A curve that never arrives was accepted,** and so was one with no value on the camera. Both are refused.
+- **A follower that divides by a distance could never compile,** because the first pass knows no distances. That pass no longer judges it.
+- **A verb that carries something from one shot to the next went unnoticed.** The second pass now loads every verb anew and starts from the last shot.
+- **A film could list another film's code.** A file must now be the owner's own.
+- A verb that fails, waits, writes late or splits a frame is named. A misspelled field is never ignored.
+- The scan for clocks and dice missed some spellings, and skipped a verb that shared a curve's name.
+
+They also pointed out that the core still named one curve. It now names none: a camera control has no usual speed, so an action must say how long it takes.
+
 **Departures:** none.

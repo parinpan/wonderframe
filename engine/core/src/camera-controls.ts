@@ -4,7 +4,7 @@ import type { Driver } from './catalogue'
 export const CAMERA = 'camera'
 
 const HOME = 'home'
-const STEADY = { start: HOME, seconds: 1, ease: 'settle', declare: '' }
+const STEADY = { start: HOME, declare: '' }
 
 /**
  * How the camera may move around the view its framing gave it. Each is measured from that view and keeps its subject,

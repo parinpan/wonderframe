@@ -43,15 +43,20 @@ export function productionSchemaFor(names: KnownNames): object {
     CurveName: library.curveNames,
   }
 
-  const schema = z.toJSONSchema(ProductionSchema)
+  const schema = jsonOf(ProductionSchema)
   const used = library.names.flatMap((name) => dataOf(name, actions)?.extend({ verb: z.literal(name) }) ?? [])
   const unused = library.names.filter((name) => !dataOf(name, actions)).map((name) => ({ const: name }))
-  for (const shape of used) Object.assign(schema.$defs ?? {}, z.toJSONSchema(shape).$defs)
-  const shapes = used.map((shape) => ({ ...z.toJSONSchema(shape), $schema: undefined, $defs: undefined }))
+  for (const shape of used) Object.assign(schema.$defs ?? {}, jsonOf(shape).$defs)
+  const shapes = used.map((shape) => ({ ...jsonOf(shape), $schema: undefined, $defs: undefined }))
   const open = { type: 'object' as const, properties: { verb: { anyOf: unused } }, required: ['verb'] }
   schema.$defs = { ...schema.$defs, Action: { anyOf: unused.length > 0 ? [...shapes, open] : shapes } }
   for (const [id, names] of Object.entries(known)) {
     if (names.length > 0 && schema.$defs?.[id]) schema.$defs[id] = { enum: [...new Set(names)].sort() }
   }
   return schema
+}
+
+/** As a person writes it, before a verb turns it into anything else. */
+function jsonOf(shape: z.ZodType) {
+  return z.toJSONSchema(shape, { io: 'input' })
 }

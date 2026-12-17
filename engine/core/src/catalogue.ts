@@ -5,9 +5,9 @@ const DriverSchema = z.strictObject({
   summary: z.string(),
   positions: z.record(z.string(), z.number()),
   start: z.string(),
-  seconds: z.number().positive(),
-  /** How it speeds up and slows down, by the name of a curve. */
-  ease: OwnedNameSchema,
+  /** How long it usually takes, and the curve it usually moves along. Without them, every action must say. */
+  seconds: z.number().positive().optional(),
+  ease: OwnedNameSchema.optional(),
   /** Whether it can be told one thing at a time, or layers `add` to it or `multiply` it. */
   mix: z.enum(['exclusive', 'add', 'multiply']),
   declare: z.string(),

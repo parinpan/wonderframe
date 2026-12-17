@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { Action, ActionLibrary, Curve, Phrase, Verb } from './action'
+import { lookUp } from './names'
 
 /** Everything one film's actions need, loaded and ready. */
 export interface ActionSet {
@@ -8,9 +9,9 @@ export interface ActionSet {
   readonly curves: ReadonlyMap<string, Curve>
 }
 
-/** An action ready to play, some seconds after its beat. */
+/** An action ready to play, once these have passed, one after another. */
 export interface TimedAction {
-  readonly afterSeconds: number
+  readonly afterSeconds: readonly number[]
   readonly action: Action
 }
 
@@ -42,7 +43,7 @@ class Gathering implements ActionSet {
     if (verb) this.verbs.set(name, verb)
     if (!phrase) return
     this.phrases.set(name, phrase)
-    for (const inner of phrase.steps.flatMap((step) => step.actions)) await this.add(inner, [...within, name])
+    for (const { action: inner } of fillIn(phrase, action)) await this.add(inner, [...within, name])
   }
 
   async addCurve(name: string): Promise<void> {
@@ -54,7 +55,8 @@ class Gathering implements ActionSet {
 /** What an action must say besides its verb, if anyone offers that verb. */
 export function dataOf(name: string, { verbs, phrases }: ActionSet): z.ZodObject | undefined {
   const phrase = phrases.get(name)
-  if (!phrase) return verbs.get(name)?.data
+  // Strict, so that a misspelled field is never ignored.
+  if (!phrase) return verbs.get(name)?.data.strict()
   const blanks = Object.entries(phrase.blanks).map(([blank, kind]) => [
     blank,
     kind === 'number' ? z.number() : z.string(),
@@ -62,12 +64,9 @@ export function dataOf(name: string, { verbs, phrases }: ActionSet): z.ZodObject
   return z.strictObject(Object.fromEntries(blanks))
 }
 
-/** A phrase with its blanks filled. The data must already be what `dataOf` asks for. */
+/** A phrase with its blanks filled. One that the data leaves out stays as it is written. */
 export function fillIn({ steps }: Phrase, data: Readonly<Record<string, unknown>>): TimedAction[] {
-  const blank = (name: string) => {
-    if (!(name in data)) throw new Error(`a phrase uses {${name}}, which is not one of its blanks`)
-    return data[name]
-  }
+  const blank = (name: string) => lookUp(data, name) ?? `{${name}}`
   const fill = (value: unknown): unknown => {
     if (typeof value === 'string') {
       const [, whole] = /^\{(\w+)\}$/.exec(value) ?? []
@@ -78,7 +77,7 @@ export function fillIn({ steps }: Phrase, data: Readonly<Record<string, unknown>
     return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, fill(inner)]))
   }
   return steps.flatMap(({ afterSeconds = [], actions }) => {
-    const after = afterSeconds.reduce((sum, name) => sum + Number(fill(name)), 0)
+    const after = afterSeconds.map((name) => Number(fill(name)))
     return actions.map((action) => ({ afterSeconds: after, action: fill(action) as Action }))
   })
 }

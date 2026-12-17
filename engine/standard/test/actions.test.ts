@@ -73,8 +73,8 @@ function withStandard({ verbs = {}, phrases = {}, curves = {} }: Extra): ActionS
   }
 }
 
-/** One silent shot, two seconds long at least, in which these actions happen after a second. */
-function play(actions: readonly Action[], extra: Extra = {}, places?: MeasuredPlaces): CutShot {
+/** One silent shot, two seconds long at least, in which these actions happen after a second, or another time. */
+function play(actions: readonly Action[], extra: Extra = {}, plusSeconds = 1): CutShot {
   const film = {
     id: 'film',
     shots: [
@@ -84,12 +84,12 @@ function play(actions: readonly Action[], extra: Extra = {}, places?: MeasuredPl
         cast: { gate: { id: 'instrument.gate', options: { size: 'small' } } },
         camera: { on: 'gate.whole', framing: 'wide' },
         seconds: 2,
-        beats: actions.length > 0 ? [{ cue: 'start', plusSeconds: 1, actions: [...actions] }] : [],
+        beats: actions.length > 0 ? [{ cue: 'start', plusSeconds, actions: [...actions] }] : [],
       },
     ],
   }
   const compiler = new ProductionCompiler(catalogue, style, withStandard(extra))
-  return only(compiler.compile(film, words, { speech: {}, ...(places && { places: { one: places } }) }))
+  return only(compiler.compile(film, words, { speech: {} }))
 }
 
 const sway = (shot: CutShot) => shot.scene.controls.gate?.sway ?? []
@@ -116,6 +116,41 @@ describe('phrases', () => {
     }) as unknown as Verb
     const expected = play(spelledOut, { verbs: { 'yard/later': later } })
     expect(play([action], { phrases: { 'yard/knock': knock } })).toEqual(expected)
+  })
+
+  test.each([0, 0.05, 0.25, 1.25, 1.1])('it can begin at any time, such as %s s into a shot', (plusSeconds) => {
+    const knocking = { ...action, hitSeconds: 0.25 }
+    const track = play([knocking], { phrases: { 'yard/knock': knock } }, plusSeconds).scene.controls.gate?.slide ?? []
+    const hit = track.indexOf(1) - 1
+    const early = Math.max(0, Math.round(plusSeconds * FPS) - Math.round(style.pacing.anticipationSeconds * FPS))
+    expect(hit).toBe(early + Math.round(0.25 * FPS))
+    expect(track.at(-1)).toBe(0)
+  })
+
+  test('blanks are filled inside lists too', () => {
+    const told: unknown[] = []
+    const listing = defineVerb({
+      data: z.strictObject({ targets: z.array(ControlSchema) }),
+      play: ({ targets }) => void told.push(targets),
+    }) as unknown as Verb
+    const both = PhraseSchema.parse({
+      summary: 'x',
+      blanks: { one: 'text' },
+      steps: [{ actions: [{ verb: 'list', targets: ['{one}', 'gate.sway'] }] }],
+    })
+    play([{ verb: 'both', one: 'gate.slide' }], { verbs: { list: listing }, phrases: { both } })
+    expect(told[0]).toEqual(['gate.slide', 'gate.sway'])
+  })
+
+  test.each(['undeclared', 'constructor'])('it may not use a blank called %s that it never declares', (name) => {
+    const steps = [{ actions: [{ verb: 'run', target: `{${name}}` }] }]
+    expect(() => PhraseSchema.parse({ summary: 'x', blanks: {}, steps })).toThrow(`it uses {${name}}`)
+  })
+
+  test('it may name a curve by halves, and the curve is found', async () => {
+    const steps = [{ actions: [{ verb: 'run', curve: '{how}' }] }]
+    const library = shelf({ phrases: { go: PhraseSchema.parse({ summary: 'x', blanks: { how: 'text' }, steps }) } })
+    expect([...(await gatherActions([{ verb: 'go', how: 'snap' }], [], library)).curves.keys()]).toEqual(['snap'])
   })
 
   test('every blank must be filled, and only those', () => {
@@ -151,6 +186,34 @@ describe('curves', () => {
     const track = play([run], { curves: { 'yard/late': late } }).scene.controls.gate?.slide ?? []
     expect([track[at(41)], track[at(42)]]).toEqual([0, 1])
     expect(() => play([run])).toThrow('there is no curve called "yard/late"')
+  })
+})
+
+describe('a curve', () => {
+  const run = { verb: 'run', target: 'gate.slide', to: 'open', seconds: 0.5, curve: 'mine' }
+  const look = (curve: Curve) =>
+    defineVerb({
+      data: z.strictObject({}),
+      play: (_, { stage }) => stage.attend('gate.bolt', { frame: 5, length: 5 }, curve),
+    }) as unknown as Verb
+
+  test('is never asked about the time before it starts', () => {
+    const early = play([run], { curves: { mine: (share) => (share < 1 ? share - 1 : 1) } })
+    expect(early.scene.controls.gate?.slide?.[at(0)]).toBe(0)
+  })
+
+  test.each<[string, Curve, string]>([
+    ['runs on for ever', (share) => share * share, '100'],
+    ['stops half-way', (share) => Math.min(share, 0.5), '0.5'],
+    ['gives no number', () => Number.NaN, 'NaN'],
+  ])('that %s is refused, for a control and for the eye', (_, mine, reached) => {
+    expect(() => play([run], { curves: { mine } })).toThrow(`never arrives: long after 1 it gives ${reached}`)
+    expect(() => play([{ verb: 'look' }], { verbs: { look: look(mine) } })).toThrow('attention moves along a curve')
+  })
+
+  test('that has no value half-way is refused for the eye, as it is for a control', () => {
+    const holed: Curve = (share) => (share < 1 ? Number.NaN : 1)
+    expect(() => play([{ verb: 'look' }], { verbs: { look: look(holed) } })).toThrow('"attention" has no value')
   })
 })
 
@@ -193,7 +256,9 @@ describe('layers', () => {
     const idle = play([{ verb: 'breathe', target: 'gate.sway' }], { verbs })
     expect(idle.scene.durationInFrames).toBe(still.scene.durationInFrames)
     expect(idle.activity).toEqual(still.activity)
-    expect(play([{ verb: 'nod', target: 'gate.sway' }], { verbs }).activity).toContainEqual({ frame: 30, length: FPS })
+    const seen = play([{ verb: 'nod', target: 'gate.sway' }], { verbs }, 3)
+    expect(seen.activity).toContainEqual({ frame: 90, length: FPS })
+    expect(seen.scene.durationInFrames).toBeGreaterThan(90 + FPS)
   })
 
   test('it may wait for the end of the shot, which nobody knows until everything is told', () => {
@@ -218,6 +283,14 @@ describe('layers', () => {
     expect(Object.keys(shot.scene.around)).toEqual(['turn', 'distance'])
     expect(shot.scene.around.turn?.every((value) => value === 2)).toBe(true)
     expect(play([]).scene.around).toEqual({})
+    const pushed = play([{ verb: 'run', target: 'camera.lens', to: 'home', seconds: 1, curve: 'settle' }])
+    expect(pushed.scene.around.lens?.every((value) => value === 1)).toBe(true)
+  })
+
+  test('a control with no usual way to move must be told how', () => {
+    expect(() => play([{ verb: 'run', target: 'camera.turn', to: 'home', seconds: 1 }])).toThrow(
+      'say how many "seconds" and which "curve"',
+    )
   })
 })
 
@@ -240,11 +313,95 @@ describe('a frame is the same however it came to be drawn', () => {
     expect(() => play([run], { curves: { shaky: () => Math.random() } })).toThrow('gate.slide')
   })
 
+  test('so is one that only looks at its frames in order', () => {
+    let highest = 0
+    const climbs = layering((frame) => {
+      highest = Math.max(highest, frame)
+      return highest
+    })
+    const run = () => play([{ verb: 'climbs', target: 'gate.sway' }], { verbs: { climbs } })
+    expect(run).toThrow('gate.sway came out differently')
+  })
+
+  test('so is one that carries something from one shot to the next', () => {
+    const carrying = () => {
+      let began: number | undefined
+      return defineVerb({
+        data: on,
+        play({ target }, score) {
+          began ??= score.heard
+          const since = began
+          score.control(target).layer((frame) => frame - since)
+        },
+      }) as unknown as Verb
+    }
+    const shot = (id: string, plusSeconds: number) => ({
+      id,
+      set: { id: 'set.room' },
+      cast: { gate: { id: 'instrument.gate', options: { size: 'small' } } },
+      camera: { on: 'gate.whole', framing: 'wide' },
+      seconds: 2,
+      beats: [{ cue: 'start', plusSeconds, actions: [{ verb: 'carry', target: 'gate.sway' }] }],
+    })
+    const film = { id: 'film', shots: [shot('one', 0.5), shot('constructor', 1.5)] }
+    const [first, afresh] = [
+      withStandard({ verbs: { carry: carrying() } }),
+      withStandard({ verbs: { carry: carrying() } }),
+    ]
+    const compile = () => new ProductionCompiler(catalogue, style, first, afresh).compile(film, words, { speech: {} })
+    expect(compile).toThrow('one: gate.sway came out differently')
+  })
+
   test('and one that gives no number at all', () => {
     const broken = layering(() => Number.NaN)
     expect(() => play([{ verb: 'broken', target: 'gate.sway' }], { verbs: { broken } })).toThrow(
       '"gate.sway" has no value on frame -1',
     )
+  })
+})
+
+describe('a verb that misbehaves', () => {
+  const misbehaving = (playing: Verb['play'], data: z.ZodObject = z.object({})) =>
+    play([{ verb: 'odd' }], { verbs: { odd: { data, play: playing } as Verb } })
+
+  test.each<[string, Verb['play'], string]>([
+    [
+      'fails',
+      () => {
+        throw new Error('no such luck')
+      },
+      'one: "odd" fails: no such luck',
+    ],
+    ['waits', async () => undefined, 'one: "odd" waits for something'],
+    [
+      'writes later',
+      (_, score) => score.control('gate.sway').layer(() => score.place('gate.bolt')(0)[0]),
+      '"odd" writes to the score after it was played',
+    ],
+    [
+      'splits frames',
+      (_, { control }) => control('gate.sway').move({ frame: 1.5, length: 2, to: 1, curve: () => 1 }),
+      'use whole frames, from 0',
+    ],
+    [
+      'starts before the shot',
+      (_, { control }) => control('gate.sway').move({ frame: -3, length: 2, to: 1, curve: () => 1 }),
+      'told to move on frame -3',
+    ],
+    ['follows what is not there', (_, score) => void score.place('gate.hinge'), '"gate.hinge" is not an anchor'],
+  ])('that %s is named', (_, playing, complaint) => {
+    expect(() => misbehaving(playing)).toThrow(complaint)
+  })
+
+  test('cannot hide that a field was misspelled', () => {
+    const odd = { data: z.object({ much: z.number().optional() }), play: () => undefined } as Verb
+    expect(() => play([{ verb: 'odd', mcuh: 2 }], { verbs: { odd } })).toThrow('mcuh')
+  })
+
+  test('a word it waits for may come with seconds to add, and never falls before the shot', () => {
+    const heard: number[] = []
+    misbehaving((_, { frameOf }) => void heard.push(frameOf('start', 0.5), frameOf('start', -9)))
+    expect(heard.slice(0, 2)).toEqual([FPS / 2, 0])
   })
 })
 
@@ -264,7 +421,7 @@ describe('following', () => {
     tracks: { 'gate.bolt': Array.from({ length: 100 }, (_, index) => [First + index, 0, 0] as const) },
   }
   // It watches another gate: nothing may follow a part of itself.
-  const two = (actions: readonly Action[], places?: MeasuredPlaces) => {
+  const two = (actions: readonly Action[], places?: MeasuredPlaces, verbs: Record<string, Verb> = {}) => {
     const gates = { gate: { id: 'instrument.gate' }, other: { id: 'instrument.gate' } }
     const cast = Object.fromEntries(
       Object.entries(gates).map(([name, part]) => [name, { ...part, options: { size: 'small' } }]),
@@ -282,7 +439,7 @@ describe('following', () => {
         },
       ],
     }
-    const compiler = new ProductionCompiler(catalogue, style, withStandard({ verbs: { watch } }))
+    const compiler = new ProductionCompiler(catalogue, style, withStandard({ verbs: { watch, ...verbs } }))
     return only(compiler.compile(film, words, { speech: {}, ...(places && { places: { one: places } }) }))
   }
   const other = { ...follow, on: 'other.bolt' }
@@ -292,6 +449,24 @@ describe('following', () => {
     const { wanted, scene } = two([other])
     expect(wanted).toEqual({ targets: ['other.bolt'], firstKey: First })
     expect(scene.firstKey).toBe(First)
+  })
+
+  test('the longest delay decides how early to start', () => {
+    expect(two([{ ...other, late: 9 }, other]).wanted?.firstKey).toBe(-10)
+  })
+
+  test('a follower that makes no sense until it knows the place is not blamed for the first pass', () => {
+    const near = defineVerb({
+      data: on,
+      play({ target }, score) {
+        const place = score.place('other.bolt')
+        score.control(target).layer((frame) => 1 / place(frame)[0])
+      },
+    }) as unknown as Verb
+    const verbs = { near }
+    const shot = two([{ verb: 'near', target: 'gate.sway' }], undefined, verbs)
+    expect(shot.wanted?.targets).toEqual(['other.bolt'])
+    expect(() => two([{ verb: 'near', target: 'gate.sway' }], otherMeasured, verbs)).toThrow('has no value on frame 0')
   })
 
   test('the second pass uses the places it was given, late', () => {
@@ -332,5 +507,6 @@ function shelf({ phrases = {} }: Extra): ActionLibrary {
     verb: async (name) => standard.verbs.get(name),
     phrase: async (name) => phrases[name],
     curve: async (name) => standard.curves.get(name),
+    afresh: () => shelf({ phrases }),
   }
 }

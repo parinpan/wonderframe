@@ -3,6 +3,7 @@ import { mkdir, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { WorkFolder } from '@wonderframe/cache'
 import {
+  type ActionLibrary,
   type ActionSet,
   type Catalogue,
   type CompositorSession,
@@ -219,7 +220,12 @@ export class Studio {
   private async compileWith(measure: MeasurePlaces): Promise<Cut> {
     const [production, words, catalogue] = await this.declaration()
     const speech = await this.folder.speech(production, words, this.style.speech)
-    const compiler = new ProductionCompiler(catalogue, this.style, await this.actionsFor(production, catalogue))
+    const { actions } = this.project
+    const [loaded, loadedAfresh] = await Promise.all([
+      this.actionsFor(production, catalogue),
+      this.actionsFor(production, catalogue, actions.afresh()),
+    ])
+    const compiler = new ProductionCompiler(catalogue, this.style, loaded, loadedAfresh)
     const cut = compiler.compile(production, words, { speech })
     const places: Record<string, MeasuredPlaces> = {}
     for (const shot of cut.shots) {
@@ -229,11 +235,15 @@ export class Studio {
     return Object.keys(places).length === 0 ? cut : compiler.compile(production, words, { speech, places })
   }
 
-  private actionsFor({ shots }: Production, catalogue: Catalogue): Promise<ActionSet> {
+  private actionsFor(
+    { shots }: Production,
+    catalogue: Catalogue,
+    library: ActionLibrary = this.project.actions,
+  ): Promise<ActionSet> {
     const actions = shots.flatMap(({ beats }) => beats.flatMap((beat) => beat.actions))
     const cast = shots.flatMap((shot) => Object.values(shot.cast).flatMap(({ id }) => catalogue.find(id) ?? []))
-    const curves = cast.flatMap(({ drivers }) => Object.values(drivers).map(({ ease }) => ease))
-    return gatherActions(actions, curves, this.project.actions)
+    const curves = cast.flatMap(({ drivers }) => Object.values(drivers).flatMap(({ ease }) => ease ?? []))
+    return gatherActions(actions, curves, library)
   }
 
   private declaration(): Promise<[Production, Words, Catalogue]> {

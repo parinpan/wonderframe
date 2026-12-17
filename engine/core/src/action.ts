@@ -30,7 +30,10 @@ export const FramingSchema = NameSchema.meta({ id: 'Framing' })
 export const WordsKeySchema = NameSchema.meta({ id: 'WordsKey' })
 export const CurveNameSchema = OwnedNameSchema.meta({ id: 'CurveName' })
 
-/** How far a movement has got, given the share of its time that has passed. It is 0 until it begins. */
+/**
+ * How far a movement has got, given the share of its time that has passed. It is never asked about a share below 0.
+ * Past 1 it must come to rest at 1, though it may still swing a little on the way.
+ */
 export type Curve = (share: number) => number
 
 /** Something worked out for a frame. Asked for frames in any order, it must always give the same answer. */
@@ -40,9 +43,9 @@ export type Place = readonly [x: number, y: number, z: number]
 
 /** One control of a cast member, or of the camera. */
 export interface ControlPen {
-  /** How long a move takes when nobody says, and along which curve. */
-  readonly seconds: number
-  readonly ease: string
+  /** How long a move takes when nobody says, and along which curve. Not every control has a usual way. */
+  readonly seconds: number | undefined
+  readonly ease: string | undefined
   /** Where one of its named positions is. */
   at(position: string): number
   /** Goes there from wherever it was left. One at a time: the next may not begin before this has finished. */
@@ -64,7 +67,10 @@ export interface StagePen {
   wayToReveal(target: string, style: string): { readonly target: string; readonly to: string } | undefined
 }
 
-/** All a verb can see, and all it can write to. There is no renderer, file or clock here. */
+/**
+ * All a verb can see, and all it can write to. There is no renderer, file or clock here. It is closed when `play`
+ * returns, so ask for pens and places there, not while a frame is worked out.
+ */
 export interface Score {
   readonly fps: number
   readonly pacing: Style['pacing']
@@ -105,20 +111,27 @@ export function defineVerb<Shape extends z.ZodRawShape>(verb: Verb<Shape>): Verb
 const NO_NUMBERS = 'a phrase may not state a number of its own; make it a blank'
 
 /** Other actions, one after another, with blanks for a film to fill. `"{turns}"` is filled in wherever it stands. */
-export const PhraseSchema = z.strictObject({
-  summary: z.string().min(1),
-  blanks: z.record(BlankSchema, z.enum(['text', 'number'])),
-  steps: z
-    .array(
-      z.strictObject({
-        /** How long after the beat: the sum of these blanks. */
-        afterSeconds: z.array(z.string().regex(/^\{\w+\}$/)).optional(),
-        actions: z.array(ActionSchema).min(1),
-      }),
-    )
-    .min(1)
-    .refine((steps) => !holdsNumber(steps), NO_NUMBERS),
-})
+export const PhraseSchema = z
+  .strictObject({
+    summary: z.string().min(1),
+    blanks: z.record(BlankSchema, z.enum(['text', 'number'])),
+    steps: z
+      .array(
+        z.strictObject({
+          /** How long after the beat: the sum of these blanks. */
+          afterSeconds: z.array(z.string().regex(/^\{\w+\}$/)).optional(),
+          actions: z.array(ActionSchema).min(1),
+        }),
+      )
+      .min(1)
+      .refine((steps) => !holdsNumber(steps), NO_NUMBERS),
+  })
+  .superRefine(({ blanks, steps }, context) => {
+    const used = new Set([...JSON.stringify(steps).matchAll(/\{(\w+)\}/g)].map(([, name = '']) => name))
+    for (const name of used) {
+      if (!Object.hasOwn(blanks, name)) context.addIssue(`it uses {${name}}, which is not one of its blanks`)
+    }
+  })
 export type Phrase = z.infer<typeof PhraseSchema>
 
 function holdsNumber(value: unknown): boolean {
@@ -134,4 +147,6 @@ export interface ActionLibrary {
   verb(name: string): Promise<Verb | undefined>
   phrase(name: string): Promise<Phrase | undefined>
   curve(name: string): Promise<Curve | undefined>
+  /** The same verbs and curves, loaded anew, so that nothing one remembers from a shot can reach the next. */
+  afresh(): ActionLibrary
 }

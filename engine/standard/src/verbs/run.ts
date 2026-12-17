@@ -11,11 +11,16 @@ export default defineVerb({
   }),
   play({ target, to, seconds, curve }, score) {
     const control = score.control(target)
+    const { seconds: usual = seconds, ease = curve } = control
+    if (usual === undefined || ease === undefined) {
+      score.report(`"${target}" has no usual way to move, so say how many "seconds" and which "curve"`)
+      return
+    }
     control.move({
       frame: score.early,
-      length: score.framesFor(seconds ?? control.seconds),
+      length: score.framesFor(seconds ?? usual),
       to: control.at(to),
-      curve: score.curve(curve ?? control.ease),
+      curve: score.curve(curve ?? ease),
     })
   },
 })

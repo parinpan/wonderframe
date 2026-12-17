@@ -12,6 +12,7 @@ import type { Report } from './moment-track'
 import { lookUp } from './names'
 import { NarrationScript } from './narration-script'
 import { SceneSpeech, type SceneSpeechData } from './narration-track'
+import { OpenScore } from './open-score'
 import { FollowedPlaces, type MeasuredPlaces } from './places'
 import type { Beat, Shot, Words } from './production'
 import type { Rectangle } from './rectangle'
@@ -19,6 +20,13 @@ import type { CutShot, PlacedLabel, ScenePlan, Track } from './scene-plan'
 import { ShotCast, splitTarget } from './shot-cast'
 import { StageTracks } from './stage-tracks'
 import { pictureArea, type Style } from './style'
+
+/** When one action happens. Both are worked out once for a beat, and a phrase's later steps shift both alike. */
+interface Cued {
+  /** The frame on which the word is heard. */
+  readonly heard: number
+  readonly early: number
+}
 
 /** How long a label appearing counts as something happening. */
 const LABEL_ENTRANCE_FRAMES = 2
@@ -67,7 +75,7 @@ export class ShotCompiler {
     this.cues = this.placeCues()
   }
 
-  compile(startFrame: number): CutShot {
+  compile(): Omit<CutShot, 'startFrame'> {
     const { shot, spoken, speechFrame } = this
     const { style } = this.context
     this.cast.requireAnchor(this.cast.lead)
@@ -76,7 +84,6 @@ export class ShotCompiler {
 
     const scene = this.plan()
     return {
-      startFrame,
       scene,
       wanted: this.places.wanted(FIRST_KEY),
       labels: this.labels.map((label) => ({ ...label, endFrame: Math.min(label.endFrame, scene.durationInFrames) })),
@@ -96,7 +103,9 @@ export class ShotCompiler {
     const { style, isBackwards } = this.context
     const { fps, width, height } = style.format
     const durationInFrames = this.duration()
-    const frames = new KeyedFrames(durationInFrames, { lateFrames: this.places.lateFrames, isBackwards })
+    const { lateFrames } = this.places
+    const isGuess = this.places.wanted(FIRST_KEY) !== null
+    const frames = new KeyedFrames(durationInFrames, { lateFrames, isBackwards, isGuess }, this.report)
     const { camera, attention } = this.stage.play(frames)
     const targets = [...camera, ...attention].map(({ on }) => on)
     const { [CAMERA]: around = {}, ...controls } = this.playControls(frames, durationInFrames)
@@ -172,26 +181,31 @@ export class ShotCompiler {
   }
 
   private play({ cue, plusSeconds = 0, actions }: Beat): void {
+    const heard = this.frameOf(cue, plusSeconds)
+    if (heard === undefined) return
+    const early = Math.max(0, heard - this.clock.at(this.context.style.pacing.anticipationSeconds))
     this.stage.direct((stage) => {
-      for (const action of actions) this.perform(action, { cue, plusSeconds }, stage)
+      for (const action of actions) this.perform(action, { heard, early }, stage)
     })
   }
 
-  private perform(action: Action, beat: Pick<Required<Beat>, 'cue' | 'plusSeconds'>, stage: StagePen): void {
+  private perform(action: Action, { heard, early }: Cued, stage: StagePen): void {
     const { actions } = this.context
     const data = this.dataIn(action)
     if (!data) return
     const phrase = actions.phrases.get(action.verb)
     if (phrase) {
       for (const { afterSeconds, action: next } of fillIn(phrase, data)) {
-        this.perform(next, { ...beat, plusSeconds: beat.plusSeconds + afterSeconds }, stage)
+        // Counted in whole frames, as the movements are, so that one ends exactly where the next begins.
+        const later = afterSeconds.reduce((frames, seconds) => frames + this.clock.pausing(seconds), 0)
+        this.perform(next, { heard: heard + later, early: early + later }, stage)
       }
       return
     }
-    const heard = this.frameOf(beat.cue, beat.plusSeconds)
-    if (heard === undefined) return
-    const [followed, moved] = [new Set<string>(), new Set<string>()]
-    actions.verbs.get(action.verb)?.play(data, this.scoreFrom(heard, stage, { followed, moved }))
+    const score = new OpenScore(action.verb, this.report)
+    const { followed, moved } = score
+    const play = actions.verbs.get(action.verb)?.play
+    if (play) score.close(() => play(data, score.guard(this.scoreFrom({ heard, early }, stage, { followed, moved }))))
     this.places.note(followed, moved)
   }
 
@@ -206,7 +220,7 @@ export class ShotCompiler {
 
   /** What one action sees and writes to. It notes what the action followed, and what it moved. */
   private scoreFrom(
-    heard: number,
+    { heard, early }: Cued,
     stage: StagePen,
     { followed, moved }: { readonly followed: Set<string>; readonly moved: Set<string> },
   ): Score {
@@ -215,7 +229,7 @@ export class ShotCompiler {
       fps: this.clock.fps,
       pacing,
       heard,
-      early: Math.max(0, heard - this.clock.at(pacing.anticipationSeconds)),
+      early,
       frameOf: (cue, plusSeconds = 0) => this.frameOf(cue, plusSeconds) ?? 0,
       framesFor: (seconds) => this.clock.lasting(seconds),
       curve: (name) => this.curve(name),
@@ -248,7 +262,7 @@ export class ShotCompiler {
   private curve(name: string): Curve {
     const curve = this.context.actions.curves.get(name)
     if (curve) return curve
-    this.report(`there is no curve called "${name}"`)
+    this.report(`there is no curve called "${name}" among those this film names; a verb may import its own`)
     return (share) => Math.max(0, Math.min(1, share))
   }
 

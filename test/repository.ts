@@ -1,5 +1,5 @@
 import { access, readdir, readFile } from 'node:fs/promises'
-import { dirname, join, relative, resolve } from 'node:path'
+import { dirname, extname, join, relative, resolve } from 'node:path'
 import { AdditionsSchema, type ProjectChoices, ProjectSchema } from '@wonderframe/core'
 import { z } from 'zod'
 
@@ -124,8 +124,9 @@ export async function movementFiles(all: readonly Package[]): Promise<TextFile[]
     if (found.has(path)) return
     const text = await readFile(path, 'utf8')
     found.set(path, text)
-    for (const [, near = ''] of text.matchAll(/from '(\.[^']*)'/g)) {
-      await follow(join(dirname(path), near.endsWith('.ts') ? near : `${near}.ts`))
+    for (const [, near = ''] of text.matchAll(/from ['"](\.[^'"]*)['"]/g)) {
+      const file = join(dirname(path), near)
+      for (const each of [file, `${file}.ts`]) if (extname(each) !== '' && (await exists(each))) await follow(each)
     }
   }
   for (const { layer, folder } of all) {
@@ -134,7 +135,7 @@ export async function movementFiles(all: readonly Package[]): Promise<TextFile[]
       if (!(await exists(join(home, manifest)))) continue
       const { wonderframe, adds } = AddingSchema.parse(await readJson(join(home, manifest)))
       const { verbs = {}, curves = {} } = wonderframe ?? adds ?? {}
-      for (const file of Object.values({ ...verbs, ...curves })) await follow(join(home, file))
+      for (const file of [...Object.values(verbs), ...Object.values(curves)]) await follow(join(home, file))
     }
   }
   return [...found].map(([path, text]) => ({ path: relative(ROOT, path), text }))

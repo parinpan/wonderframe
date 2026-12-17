@@ -1,7 +1,7 @@
-import type { ControlPen, Curve, ValueAt } from './action'
+import type { ControlPen, ValueAt } from './action'
 import type { Driver } from './catalogue'
 import type { KeyedFrames } from './keyed-frames'
-import { MomentTrack, type Report } from './moment-track'
+import { MomentTrack, type Movement, progressOf, type Report } from './moment-track'
 import { lookUp } from './names'
 import type { Moment, Track as Values } from './scene-plan'
 
@@ -11,10 +11,9 @@ export interface Control {
   readonly driver: Driver
 }
 
-interface Move extends Moment {
+interface Move extends Movement {
   readonly from: number
   readonly to: number
-  readonly curve: Curve
 }
 
 interface Track {
@@ -24,8 +23,14 @@ interface Track {
   readonly layers: ValueAt[]
 }
 
-/** For a control that does not exist, which has been reported already. */
-const NOWHERE: ControlPen = { seconds: 1, ease: 'settle', at: () => 0, move: () => undefined, layer: () => undefined }
+/** For a control that cannot be written to, which has been reported already. */
+export const NOWHERE: ControlPen = {
+  seconds: undefined,
+  ease: undefined,
+  at: () => 0,
+  move: () => undefined,
+  layer: () => undefined,
+}
 
 /** Every control in a shot: where it rests, every move it makes, and everything layered on top. */
 export class ControlTracks {
@@ -85,15 +90,13 @@ export class ControlTracks {
     const shot = { durationInFrames }
     const played = new Map<string, Values>()
     for (const [target, { driver, start, moves, layers }] of this.tracks) {
-      const values = frames.track((frame) => {
+      const values = frames.track(target, (frame) => {
         const moved = moves.all.reduce((sum, move) => sum + distanceAt(move, frame), 0)
         return layers.reduce(
           (value, layer) => (driver.mix === 'multiply' ? value * layer(frame, shot) : value + layer(frame, shot)),
           start + moved,
         )
       })
-      const missing = values.findIndex((value) => !Number.isFinite(value))
-      if (missing >= 0) this.report(`"${target}" has no value on frame ${frames.first + missing}`)
       played.set(target, values)
     }
     return played
@@ -120,6 +123,6 @@ export class ControlTracks {
 }
 
 /** How much one move has added by a frame. */
-function distanceAt({ frame: start, length, from, to, curve }: Move, frame: number): number {
-  return (to - from) * curve((frame - start) / length)
+function distanceAt(move: Move, frame: number): number {
+  return (move.to - move.from) * progressOf(move, move.curve, frame)
 }

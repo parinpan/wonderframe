@@ -1,8 +1,18 @@
 import { access, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { ExtensionContext, FilmIngredients, NarratorSession, Project, Renderer } from '@wonderframe/core'
+import {
+  type ActionLibrary,
+  defineVerb,
+  type ExtensionContext,
+  type FilmIngredients,
+  type NarratorSession,
+  type Project,
+  type Renderer,
+  type Verb,
+} from '@wonderframe/core'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { z } from 'zod'
 import { Benchmark, type Measurement } from '../src/benchmark'
 import { concurrently } from '../src/concurrently'
 import { timeJobs } from '../src/job-times'
@@ -190,7 +200,51 @@ describe('checking after an edit', () => {
       WordsKey: { enum: ['boil', 'lid'] },
       ResourceId: { enum: ['set.kitchen', 'thing.kettle'] },
     })
+    const offered = JSON.stringify($defs.Action)
+    for (const verb of ['run', 'annotate', 'attend', 'reveal']) expect(offered).toContain(`"const":"${verb}"`)
   })
+})
+
+test('what is followed is measured, and then everything is worked out again with its place', async () => {
+  const asked: (readonly string[])[] = []
+  const tracking: Renderer = {
+    id: 'stand-in',
+    start: (context) => ({
+      ...renderer().start(context),
+      places: async ({ firstKey, durationInFrames }, _, targets) => {
+        asked.push(targets)
+        const track = Array.from({ length: durationInFrames + 10 }, () => [7, 0, 0] as const)
+        return { firstKey, tracks: Object.fromEntries(targets.map((target) => [target, track])) }
+      },
+    }),
+  }
+  const follow = defineVerb({
+    data: z.strictObject({}),
+    play(_, score) {
+      const place = score.place('kettle.lid')
+      score.control('camera.turn').layer((frame) => place(frame)[0])
+    },
+  }) as unknown as Verb
+  const project = await makeProject(scratch, { renderer: tracking })
+  const { actions } = project
+  const following: ActionLibrary = {
+    names: [...actions.names, 'follow'],
+    curveNames: actions.curveNames,
+    verb: async (name) => (name === 'follow' ? follow : actions.verb(name)),
+    phrase: (name) => actions.phrase(name),
+    curve: (name) => actions.curve(name),
+    afresh: () => following,
+  }
+  const file = join(scratch, 'tea/production.json')
+  const production = JSON.parse(await readFile(file, 'utf8'))
+  production.shots[1].beats = [{ cue: 'start', actions: [{ verb: 'follow' }] }]
+  await writeFile(file, JSON.stringify(production))
+  const places = { root: scratch, cacheFolder: join(scratch, 'cache'), outputFolder: join(scratch, 'out') }
+  const studio = new Studio(new ProjectFolder('tea', scratch), { ...project, actions: following }, places)
+  await studio.refreshCatalogue()
+  const { shots } = await studio.compile()
+  expect(asked).toEqual([['kettle.lid']])
+  expect(new Set(shots[1]?.scene.around.turn)).toEqual(new Set([7]))
 })
 
 test('a catalogue is refused once the sources it describes have changed', async () => {

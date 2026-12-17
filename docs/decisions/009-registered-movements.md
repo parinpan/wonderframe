@@ -2,7 +2,7 @@
 
 **Before:** five verbs were a list in the core, and three curves another. One film's odd movement meant changing the engine.
 
-**Now:** a verb is a function that writes to a score, a phrase is data made of other actions, and a curve is a function from 0 to 1. A package lists its own under `wonderframe` in its `package.json`, and a film under `adds` in its `project.json`. Others use them as `owner/name`. The engine's own are in `engine/standard` and come in by the same door. The core may not name them.
+**Now:** a verb is a function that writes to a score, a phrase is data made of other actions, and a curve says how far a movement has got. A package lists its own under `wonderframe` in its `package.json`, and a film under `adds` in its `project.json`. Others use them as `owner/name`. The engine's own are in `engine/standard` and come in by the same door. The core may not name them.
 
 - **Reading the lists runs no code.** Only what a film uses is loaded.
 - **A verb sees** its beat, every other word in the shot, the profile's pacing and where things are. It cannot reach a renderer, a file or a clock.
