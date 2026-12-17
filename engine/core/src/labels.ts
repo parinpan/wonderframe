@@ -38,7 +38,6 @@ export function layOutLabels(shot: CutShot, sight: Sight, style: Style): LabelBo
 /** Where each title sits, clear of the captions. */
 export function layOutTitles({ titles }: CutShot, style: Style): TitleBox[] {
   const type = style.type.titles
-  if (!type) return []
   const area = pictureArea(style)
   return titles.map((title) => {
     const lines = wrapLabel(title.text, type)

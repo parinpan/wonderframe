@@ -31,7 +31,7 @@
 | ------------------------- | -------------------------------------------------------------------------- |
 | A film                    | A folder in `projects/`                                                    |
 | An asset or a set         | A file in that project's `assets/`                                         |
-| A look                    | A folder in `profiles/`                                                    |
+| A look                    | A `profile.json` in a folder in `profiles/`, and its recipes               |
 | A tool, voice or workflow | A folder in `extensions/`                                                  |
 | A picture size            | A JSON file in a `formats-<name>` extension                                |
 | A check on clarity        | A file in `engine/core/src/checks/`, with its threshold in `ProfileSchema` |

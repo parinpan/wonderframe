@@ -16,8 +16,6 @@ const DriverSchema = z.strictObject({
 export const ResourceSchema = z.strictObject({
   id: z.string(),
   kind: z.string(),
-  /** For sets: the kind of light it asks the profile for. */
-  mood: z.string(),
   version: z.string().regex(/^\d+\.\d+\.\d+$/),
   status: z.enum(['provisional', 'approved']),
   summary: z.string().min(1),

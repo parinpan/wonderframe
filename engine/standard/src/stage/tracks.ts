@@ -1,9 +1,20 @@
-import { type Focus, type KeyedFrames, type Moment, MomentTrack, type Movement, type Report } from '@wonderframe/core'
+import {
+  type Focus,
+  type KeyedFrames,
+  lookUp,
+  type Moment,
+  MomentTrack,
+  type Movement,
+  type Report,
+} from '@wonderframe/core'
 import type { StageCast } from './cast'
 import type { StagePen } from './pen'
-import type { CameraMove, Travelling } from './plan'
+import type { CameraMove, Framing, Travelling } from './plan'
 
 type Curved<M extends Focus> = M & Movement
+
+/** A place to stand until a person asks for one that the profile has. */
+const NOWHERE: Framing = { around: 0, above: 0, focal: 1, fstop: 1, fill: 1 }
 
 const AT_ONCE: Movement = { frame: 0, length: 1, curve: () => 1 }
 
@@ -21,7 +32,7 @@ export class StageTracks {
   constructor(
     private readonly opening: { readonly on: string; readonly framing: string },
     private readonly cast: StageCast,
-    private readonly framings: readonly string[],
+    private readonly framings: Readonly<Record<string, Framing>>,
     private readonly report: Report,
   ) {
     this.camera = new MomentTrack('the camera', report)
@@ -56,10 +67,11 @@ export class StageTracks {
     return new SettledTracks(this.camera.all, [...opening, ...attention.all])
   }
 
-  private travel(move: Curved<CameraMove>): void {
+  private travel({ framing: name, ...move }: Curved<Focus> & { readonly framing: string }): void {
     this.cast.requireAnchor(move.on)
-    if (!this.framings.includes(move.framing)) this.report(`the profile has no framing "${move.framing}"`)
-    this.camera.add(move)
+    const framing = lookUp(this.framings, name)
+    if (!framing) this.report(`the profile has no framing "${name}"`)
+    this.camera.add({ ...move, framing: framing ?? NOWHERE })
   }
 }
 

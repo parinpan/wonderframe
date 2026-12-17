@@ -6,13 +6,14 @@ import {
   type Loaded,
   type MeasuredPlaces,
   ProductionCompiler,
+  ProfileSchema,
   type Resource,
   type SceneSpeechData,
   type Verb,
 } from '@wonderframe/core'
 import { STAGE, stageLayer, stagesIn, wander } from '@wonderframe/standard'
 import { expect, test } from 'vitest'
-import profile from '../../src'
+import told from '../../profile.json'
 import original from './original.json'
 import { blinks, delight, type Noise, noticeWith, watchWith } from './performances'
 
@@ -21,6 +22,7 @@ import { blinks, delight, type Noise, noticeWith, watchWith } from './performanc
  * frame, the noise it drew from Blender, and where the orrery's Moon was.
  */
 
+const profile = ProfileSchema.parse(told)
 const FPS = 30
 const DEGREES = 0.00001
 
@@ -42,7 +44,6 @@ const controlOf = (joint: string) => joint.toLowerCase().replace(/[._]/g, '-')
 const puppet = (joints: Tracks): Resource => ({
   id: 'test.puppet',
   kind: 'puppet',
-  mood: '',
   version: '1.0.0',
   status: 'provisional',
   summary: 'Only its joints',
@@ -96,7 +97,11 @@ function play({ joints, frames, words, beats, verbs, places }: Scene): Tracks {
     kind: 'stage',
     set: { id: 'test.puppet' },
     cast: { pip: { id: 'test.puppet' }, orrery: { id: 'test.puppet' } },
-    camera: { on: 'pip.whole', framing: profile.framings[0] ?? '' },
+    camera: { on: 'pip.whole', framing: 'wide' },
+    light: 'none',
+    lightFor: 'pip.whole',
+    guide: 'none',
+    creep: 'none',
   }
   const film = {
     id: 'trial',

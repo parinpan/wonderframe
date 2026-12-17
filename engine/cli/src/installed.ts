@@ -4,10 +4,12 @@ import { pathToFileURL } from 'node:url'
 import {
   AdditionsSchema,
   type AssetPack,
+  adjusted,
   type Compositor,
   type Format,
   FormatSchema,
   type Narrator,
+  type Override,
   type Profile,
   ProfileSchema,
   type Project,
@@ -40,11 +42,12 @@ export class Installed {
   /** Looks up every choice. Another profile may be tried without touching the project. */
   async open(folder: ProjectFolder, triedProfile?: string): Promise<Project> {
     const choices = await folder.choices()
-    const { id, language, narrator, reviews, packs, adds = {} } = choices
-    const profile = triedProfile ?? choices.profile
+    const { id, language, narrator, reviews, packs, adds = {}, overrides = [] } = choices
+    const profileName = triedProfile ?? choices.profile
+    const profileFolder = await found(this.where.profiles, '', profileName, 'profile')
     const shelves = [
       await shelfIn(join(this.where.engine, 'standard'), null),
-      await shelfIn(await found(this.where.profiles, '', profile, 'profile'), profile),
+      await shelfIn(profileFolder, profileName),
       ...(await Promise.all(packs.map((name) => this.pack(name)))),
       { owner: id, folder: folder.path, adds },
     ]
@@ -52,7 +55,8 @@ export class Installed {
     return {
       id,
       language,
-      profile: await this.profile(profile),
+      profile: await profileIn(profileFolder, profileName, overrides),
+      profileFolder,
       format: await this.format(choices.format),
       renderers: await Promise.all(
         choices.renderers.map(async (name) => ({ name, part: await this.part<Renderer>('renderer', name) })),
@@ -63,6 +67,11 @@ export class Installed {
       reviews: await Promise.all(reviews.map((name) => this.part<Review>('review', name))),
       library,
       players: library.players,
+      notes: overrides
+        .filter(({ profile }) => profile !== profileName)
+        .map(
+          ({ path, profile }) => `"${path}" is overridden only in ${profile}, so here it is as ${profileName} has it`,
+        ),
     }
   }
 
@@ -76,11 +85,6 @@ export class Installed {
 
   private async pack(name: string): Promise<Shelf> {
     return shelfIn(await found(this.where.extensions, 'pack-', name, 'pack'), name)
-  }
-
-  private async profile(name: string): Promise<Profile> {
-    const folder = await found(this.where.profiles, '', name, 'profile')
-    return ProfileSchema.parse(await defaultExportOf(folder))
   }
 
   /** `social/vertical` is `vertical.json` in `extensions/formats-social`. */
@@ -100,6 +104,17 @@ export class Installed {
 async function shelfIn(folder: string, owner: string | null): Promise<Shelf> {
   const { wonderframe: adds = {} } = await readData(join(folder, 'package.json'), AddingSchema)
   return { owner, folder, adds }
+}
+
+/** A profile, as a film adjusts it. It must be right by itself too. */
+async function profileIn(folder: string, name: string, overrides: readonly Override[]): Promise<Profile> {
+  const file = join(folder, 'profile.json')
+  const { id } = await readData(file, ProfileSchema)
+  if (id !== name) throw new Error(`profiles/${name} calls itself "${id}"`)
+  const its = overrides.filter(({ profile }) => profile === name)
+  const { data, error } = ProfileSchema.safeParse(adjusted(await readData(file, z.json()), its))
+  if (data) return data
+  throw new Error(`the overrides of ${name} make it wrong:\n${z.prettifyError(error)}`)
 }
 
 /** The film's own models and sets, where it has any. */

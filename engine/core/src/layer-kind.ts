@@ -33,6 +33,11 @@ export interface LayerSetting {
   readonly report: Report
 }
 
+/** With what the film's profile says about such layers. */
+export interface LayerSettingWith<Look> extends LayerSetting {
+  readonly look: Look
+}
+
 /** All that is known once every beat has been told. */
 export interface LayerEnding {
   readonly frames: KeyedFrames
@@ -52,6 +57,8 @@ export interface OpenLayer {
   readonly members: readonly string[]
   /** What labels may point at. Movements may follow those that a renderer can measure. */
   readonly parts: readonly string[]
+  /** What a film may name here besides parts and controls, by the `id` of its schema. Only editors read it. */
+  readonly names?: Readonly<Record<string, readonly string[]>>
   /** What verbs made for this kind write with, as an object of functions. Each beat, numbered, gets its own. */
   pen?(beat: number): object
   /** What else a viewer sees happen, besides controls that move. Asked for after the last beat. */
@@ -61,15 +68,19 @@ export interface OpenLayer {
   finish(ending: LayerEnding): LayerContent
 }
 
-export interface LayerKind<Shape extends z.ZodRawShape = z.ZodRawShape> {
+export interface LayerKind<Shape extends z.ZodRawShape = z.ZodRawShape, Look = unknown> {
   /** What a shot says of such a layer, besides its kind, name, area, mask and renderer. */
   readonly data: z.ZodObject<Shape>
+  /** What a profile may say about such layers, under `layers`. One that says nothing is read as `{}`. */
+  readonly look?: z.ZodType<Look>
   /** The film's own files it needs. */
   files?(data: z.infer<z.ZodObject<Shape>>): readonly string[]
-  open(data: z.infer<z.ZodObject<Shape>>, setting: LayerSetting): OpenLayer
+  open(data: z.infer<z.ZodObject<Shape>>, setting: LayerSettingWith<Look>): OpenLayer
 }
 
 /** Only gives a kind of layer its types. */
-export function defineLayer<Shape extends z.ZodRawShape>(kind: LayerKind<Shape>): LayerKind<Shape> {
+export function defineLayer<Shape extends z.ZodRawShape, Look = undefined>(
+  kind: LayerKind<Shape, Look>,
+): LayerKind<Shape, Look> {
   return kind
 }

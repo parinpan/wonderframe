@@ -1,11 +1,8 @@
 import type { SceneSpeechData } from './narration-track'
-import type { Profile } from './profile'
+import type { Style } from './style'
 
 /** Silent timing for words nobody has recorded yet, at the pace the profile expects of a voice. */
-export function estimateSpeech(
-  text: string,
-  { secondsPerCharacter, pauseSeconds }: Profile['speech'],
-): SceneSpeechData {
+export function estimateSpeech(text: string, { secondsPerCharacter, pauseSeconds }: Style['speech']): SceneSpeechData {
   const characterStartSeconds: number[] = []
   const characterEndSeconds: number[] = []
   let elapsed = 0

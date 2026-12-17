@@ -1,23 +1,15 @@
 import { cp, mkdir, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { AssetLibrary, Installed, ProjectFolder, Studio, Workspace } from '@wonderframe/cli'
-import type { Action, Additions, Profile, ProjectChoices } from '@wonderframe/core'
+import type { Action, Additions, ProjectChoices } from '@wonderframe/core'
 import type { BlenderRenderer } from '@wonderframe/renderer-blender'
 import { stagesIn } from '@wonderframe/standard'
 import { packages, ROOT } from '../../repository'
 import { IsolatedCopy } from './isolated-copy'
 
 const FUZZY = join(ROOT, 'test/proofs/parts/blender/fuzzy')
-const DAYLIGHT = join(ROOT, 'test/proofs/parts/blender/daylight')
-const BARE_SKIN = join(ROOT, 'test/proofs/parts/remotion/bare.tsx')
-const LENIENT: Profile['standards'] = {
-  longestStillSeconds: 60,
-  mostHidden: 1,
-  mostOutside: 1,
-  smallestSubjectPx: 1,
-  smallestGapPx: 0,
-  mostCovering: 1,
-}
+/** Soft light, grey things, nothing over the pictures, and standards that object to nothing. */
+export const DAYLIGHT = join(ROOT, 'test/proofs/parts/profiles/daylight')
 
 export interface InventedFilm extends Pick<ProjectChoices, 'id' | 'profile' | 'format' | 'reviews'> {
   readonly seconds: number
@@ -44,7 +36,8 @@ function productionOf(film: InventedFilm): object {
   const beats = [{ cue: 'up', actions }]
   const camera = { on: 'ball.whole', framing }
   const cast = { ball: { id: 'thing.ball' }, other: { id: 'thing.ball' } }
-  const stage = { kind: 'stage', set: { id: 'set.table' }, cast, camera }
+  const shown = { light: 'interior', lightFor: 'ball.whole', guide: 'lamp', creep: 'slow' }
+  const stage = { kind: 'stage', set: { id: 'set.table' }, cast, camera, ...shown }
   return { id, shots: [{ id: 'hop', layers: isFlat ? inFront : [stage, ...inFront], say: 'line', seconds, beats }] }
 }
 
@@ -84,20 +77,9 @@ export class InventedWorkspace {
     for (const [file, text] of Object.entries(files)) await writeFile(join(path, file), text)
   }
 
-  /** Adds the profile `daylight`: soft light, grey things, nothing over the pictures, and standards that object to nothing. */
-  async plantDaylight(): Promise<void> {
-    const [borrowed] = (await packages()).filter(({ layer }) => layer === 'profiles')
-    const { default: profile } = (await import(borrowed?.name ?? '')) as { default: Profile }
-    const path = join(this.where.profiles, 'daylight')
-    await cp(DAYLIGHT, join(path, 'blender/daylight'), { recursive: true })
-    await cp(BARE_SKIN, join(path, 'skin.tsx'))
-    const looks = {
-      'renderer-blender': { path: join(path, 'blender'), package: 'daylight' },
-      'compositor-remotion': { skin: join(path, 'skin.tsx') },
-    }
-    const daylight: Profile = { ...profile, id: 'daylight', looks, framings: ['near', 'far'], standards: LENIENT }
-    await writeFile(join(path, 'package.json'), JSON.stringify({ type: 'module', exports: './index.ts' }))
-    await writeFile(join(path, 'index.ts'), `export default ${JSON.stringify(daylight)}`)
+  /** Adds a whole profile from a folder, as someone would put one in `profiles/`. */
+  async plantProfile(folder: string): Promise<void> {
+    await cp(folder, join(this.where.profiles, basename(folder)), { recursive: true })
   }
 
   /** Opens a film as `wf` would. */
@@ -130,7 +112,7 @@ export async function openFilm(root: string, id: string): Promise<string> {
   const folder = new ProjectFolder(id, where.projects)
   const project = await new Installed(where).open(folder)
   const places = { root, cacheFolder: where.cacheOf(id), outputFolder: where.outputOf(id) }
-  const context = { ...places, profile: project.profile, assets: project.assets }
+  const context = { ...places, profile: project.profile, profileFolder: project.profileFolder, assets: project.assets }
   // The contract has no keys, but this renderer does, and they cover everything that can change a picture.
   const renderer = project.renderers[0]?.part.start(context) as BlenderRenderer
 

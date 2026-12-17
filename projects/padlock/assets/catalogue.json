@@ -1,10 +1,9 @@
 {
-  "sourceHash": "6a79ed5bfe7f28f06eb3ab8e3e5e8d04bbbb93242601dee24eec8921dca22f0a",
+  "sourceHash": "0a6ec03dbee8dfe81b2f73251d9dde9d7ed38ea0b486a05b7be502d8211aa469",
   "resources": [
     {
       "id": "instrument.padlock",
       "kind": "instrument",
-      "mood": "",
       "version": "1.0.0",
       "status": "provisional",
       "summary": "Pin-tumbler padlock cut in half: key, five pin pairs, shear line, ball latch and sprung shackle.",
@@ -130,7 +129,6 @@
     {
       "id": "set.workshop",
       "kind": "set",
-      "mood": "interior",
       "version": "2.0.0",
       "status": "provisional",
       "summary": "Workshop interior: timber bench, crowded shelf, small lamps far behind.",
@@ -158,6 +156,7 @@
         "wall": "wall",
         "jars": "ware-a",
         "bottles": "ware-b",
+        "brass-jars": "mechanism",
         "books": "ware-c",
         "lamps": "flame"
       },

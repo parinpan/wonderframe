@@ -10,6 +10,7 @@ export { type StagePen, stagePen } from './stage/pen'
 /* For renderers that draw stages, and for reviews that look at what happens on one. */
 export {
   type CameraMove,
+  type Framing,
   type ResolvedPart,
   STAGE,
   type StagePlan,

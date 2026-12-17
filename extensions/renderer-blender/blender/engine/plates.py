@@ -7,6 +7,7 @@ import bpy
 
 from . import rendering
 from .ledger import Ledger
+from .look import Told
 from .progress import say
 from .publishing import Publisher
 from .rendering import Quality
@@ -31,7 +32,7 @@ def main(job: dict[str, Any], started: float) -> None:
         _render(scene, shot, quality, Publisher(job["folder"], job["work"]), job["frames"])
 
 
-def _build(shot: Shot, quality: Quality, look: str) -> bpy.types.Scene:
+def _build(shot: Shot, quality: Quality, look: Told) -> bpy.types.Scene:
     scene = rendering.new_scene(shot, quality.percent)
     stage = Stage(scene, shot, look)
     if quality.engine == "workbench":

@@ -16,7 +16,7 @@ import { FollowedPlaces, type MeasuredPlaces } from './places'
 import type { Beat, Layer, Shot, Words } from './production'
 import { commonPart, type Rectangle } from './rectangle'
 import { type LayerContext, opacityOf, type PlacedLayer, ShotLayers } from './shot-layers'
-import { pictureArea } from './style'
+import { pictureArea, type StylePart } from './style'
 
 /** When one action happens. Both are worked out once for a beat, and a phrase's later steps shift both alike. */
 interface Cued {
@@ -73,6 +73,7 @@ export class ShotCompiler {
     const { style } = this.context
     const { fps } = style.format
     for (const [index, beat] of shot.beats.entries()) this.play(beat, index)
+    this.requireStyle()
     this.places.refuseChains()
 
     const happenings = this.layers.all.flatMap(({ open }) => open.happenings?.() ?? [])
@@ -99,6 +100,18 @@ export class ShotCompiler {
         ...happenings,
         ...this.written.map(({ startFrame }) => ({ frame: startFrame, length: WORDS_ENTRANCE_FRAMES })),
       ],
+    }
+  }
+
+  /** Names what this shot needs of its profile and does not get. The same gap in many shots is one problem. */
+  private requireStyle(): void {
+    const { style, report } = this.context
+    const needed: StylePart[] = ['colour', 'standards']
+    if (this.spoken) needed.push('speech', 'type.captions')
+    if (this.labels.length > 0) needed.push('type.labels')
+    if (this.titles.length > 0) needed.push('type.titles')
+    for (const part of needed.filter((each) => style.unstated.includes(each))) {
+      report(`the profile "${style.id}" says nothing about ${part}, which this film needs`)
     }
   }
 
@@ -270,7 +283,6 @@ export class ShotCompiler {
         this.labels.push(label)
       },
       write: (title) => {
-        if (!this.context.style.type.titles) this.report('the profile says nothing about how a title looks')
         this.titles.push(title)
       },
       penOf,

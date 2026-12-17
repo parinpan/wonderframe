@@ -2,9 +2,10 @@ import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { Catalogue, plateName, type Resource } from '@wonderframe/core'
-import { BlenderRenderer } from '@wonderframe/renderer-blender'
+import { BlenderLook, BlenderLookSchema, BlenderRenderer } from '@wonderframe/renderer-blender'
 import { STAGE, type StagePlan } from '@wonderframe/standard'
 import { ROOT } from '../../repository'
+import daylight from '../parts/profiles/daylight/profile.json'
 import { likeness, type Picture, readPicture } from './picture'
 
 export const BLENDER = process.env.BLENDER_PATH || '/Applications/Blender.app/Contents/MacOS/Blender'
@@ -12,7 +13,9 @@ export const BLENDER = process.env.BLENDER_PATH || '/Applications/Blender.app/Co
 const RENDERER = join(ROOT, 'extensions/renderer-blender/blender')
 const PARTS = join(ROOT, 'test/proofs/parts')
 const version = '1.0.0'
+const { near, far } = daylight.layers.stage.framings
 
+const DRAWN = BlenderLookSchema.parse(daylight.extensions['renderer-blender'])
 const FRAMES = 24
 const FIRST_KEY = -1
 
@@ -32,15 +35,18 @@ export const FURRY_SHOT: StagePlan = {
   durationInFrames: FRAMES,
   size: { width: 540, height: 960 },
   pictureArea: { left: 40, top: 200, width: 460, height: 560 },
-  set: { id: 'set.table', version, module: 'fuzzy.table', options: {} },
-  cast: { ball: { id: 'thing.ball', version, module: 'fuzzy.ball', options: {} } },
-  stageFor: 'ball.whole',
+  set: { id: 'set.table', version, module: 'fuzzy.table', options: {}, surfaces: ['table-top'] },
+  cast: { ball: { id: 'thing.ball', version, module: 'fuzzy.ball', options: {}, surfaces: ['soft-coat'] } },
+  light: 'interior',
+  lightFor: 'ball.whole',
+  guide: null,
+  creep: daylight.layers.stage.creeps.slow,
   firstKey: FIRST_KEY,
   controls: { ball: { spin: moving(2, 14), hop: moving(6, 9) } },
   around: {},
   camera: [
-    { frame: 0, length: 1, on: 'ball.whole', framing: 'near', progress: moving(0, 1) },
-    { frame: 8, length: 12, on: 'ball.whole', framing: 'far', progress: moving(8, 12) },
+    { frame: 0, length: 1, on: 'ball.whole', framing: near, progress: moving(0, 1) },
+    { frame: 8, length: 12, on: 'ball.whole', framing: far, progress: moving(8, 12) },
   ],
   attention: [{ frame: 0, length: 1, on: 'ball.whole', progress: moving(0, 1) }],
   elapsed: moving(FIRST_KEY, FRAMES + 2),
@@ -104,7 +110,7 @@ export class FurryStudio {
       root: this.folder,
       enginePath: join(this.folder, 'renderer'),
       assets: [{ id: 'fuzzy', path: parts }],
-      look: { path: join(parts, 'blender'), package: 'daylight' },
+      look: new BlenderLook('daylight', DRAWN, join(parts, 'profiles/daylight')),
       cacheFolder: resolve(this.folder, 'caches', cache),
     })
   }

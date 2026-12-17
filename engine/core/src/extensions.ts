@@ -26,6 +26,8 @@ export interface ExtensionContext {
   /** This project's own folder for things that can be made again. */
   readonly cacheFolder: string
   readonly profile: Profile
+  /** What the profile says of an extension may name files, such as `./skin.tsx`. They are in here. */
+  readonly profileFolder: string
 }
 
 /** `board` is for staging, `draft` for motion, `final` for delivery. What each costs is the renderer's business. */
@@ -93,6 +95,8 @@ export interface KeptWork {
 export interface RenderSession {
   /** Reads what a pack's resources promise. */
   describe(pack: AssetPack): Promise<Resource[]>
+  /** Optional: what a layer asks for that this film's look does not have, in plain words. Starts nothing. */
+  lacks?(drawing: Drawing): readonly string[]
   /** Measures what would be seen, without rendering. Names are the film's own, and pixels are the layer's. */
   survey(drawing: Drawing, catalogue: Catalogue, options: { readonly isCalibrated: boolean }): Promise<Survey>
   /** Optional: where the middle of each of these parts is, for every key of the layer. Needed only to follow something. */

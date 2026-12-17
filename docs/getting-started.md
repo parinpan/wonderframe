@@ -22,7 +22,8 @@ Keys and machine settings go in `.env`; copy `.env.example`. It is only needed b
 
 - **"it does not choose a …"**: `project.json` leaves something open. Nothing is assumed.
 - **"there is no … called …"**: `project.json` names a part that is not in `extensions/` or `profiles/`. The message lists what is.
-- **"does not say how it looks in …"**: the profile has no entry in `looks` for that renderer or compositor.
+- **"says nothing about …"**: the film needs a part that its profile leaves out, such as labels, or a renderer it was not written for.
+- **"has no surface …"**, or light, guide, framing or creep: the film asks this look for a name that it does not have. The message lists those it has.
 - **"changed since it was last described"**: run `npm run wf resources <project> -- --refresh`.
 - **"would lose its voice"**: words changed after they were recorded. `wf narrate <project>` lists them.
 - **"changed after they were timed"**: the saved narration belongs to other words.

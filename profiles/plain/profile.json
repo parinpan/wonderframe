@@ -1,0 +1,146 @@
+{
+  "id": "plain",
+  "version": "1.0.0",
+  "status": "provisional",
+  "note": "A reference for writing profiles, and a way to see a film without its style. Not a look to ship.",
+  "pacing": {
+    "leadSeconds": 0.3,
+    "tailSeconds": 0.5,
+    "anticipationSeconds": 0.1,
+    "labelSeconds": 2,
+    "cameraSeconds": 1,
+    "attentionSeconds": 0.4,
+    "readingSeconds": 1,
+    "maximumSeconds": 600
+  },
+  "speech": {
+    "secondsPerCharacter": 0.065,
+    "pauseSeconds": {
+      ".": 0.3,
+      "?": 0.3,
+      "!": 0.3,
+      ",": 0.15
+    },
+    "volume": 1
+  },
+  "type": {
+    "family": "Helvetica Neue",
+    "captions": {
+      "px": 52,
+      "weight": 600,
+      "lineHeight": 1.2,
+      "lines": 2,
+      "place": "bottom",
+      "clearance": 0.6,
+      "longestPhrase": 56,
+      "shortestPhrase": 12
+    },
+    "labels": {
+      "px": 40,
+      "weight": 500,
+      "lineHeight": 1.2,
+      "letterWidth": 0.55,
+      "gapPx": 48,
+      "widthPx": 400
+    },
+    "titles": {
+      "px": 88,
+      "weight": 600,
+      "lineHeight": 1.15,
+      "letterWidth": 0.55,
+      "widthPx": 860
+    }
+  },
+  "colour": {
+    "ink": "#1b1b1b",
+    "paper": "#f7f7f5",
+    "stress": "#9fd0ff"
+  },
+  "standards": {
+    "longestStillSeconds": 2.5,
+    "mostHidden": 0.4,
+    "mostOutside": 0.15,
+    "smallestSubjectPx": 80,
+    "smallestGapPx": 12,
+    "mostCovering": 0.1
+  },
+  "layers": {
+    "stage": {
+      "framings": {
+        "wide": {
+          "around": 0,
+          "above": 8,
+          "focal": 50,
+          "fstop": 16,
+          "fill": 0.9
+        },
+        "hero": {
+          "around": 0,
+          "above": 6,
+          "focal": 50,
+          "fstop": 16,
+          "fill": 1.2
+        },
+        "explain": {
+          "around": 0,
+          "above": 6,
+          "focal": 60,
+          "fstop": 16,
+          "fill": 0.9
+        },
+        "detail": {
+          "around": 10,
+          "above": 8,
+          "focal": 70,
+          "fstop": 16,
+          "fill": 0.95
+        }
+      },
+      "creeps": {
+        "slow": 0
+      }
+    }
+  },
+  "extensions": {
+    "renderer-blender": {
+      "recipes": "./blender",
+      "grade": {
+        "viewTransform": "AgX",
+        "contrast": "None",
+        "shutter": 0,
+        "bloomStrength": 0,
+        "bloomSize": 0,
+        "bloomThreshold": 1
+      },
+      "apertureBlades": 0,
+      "surfaces": {
+        "*": {
+          "recipe": "grey",
+          "darkest": 0.12,
+          "lightest": 0.72
+        }
+      },
+      "lights": {
+        "interior": {
+          "recipe": "open-sky",
+          "sky": {
+            "colour": [0.86, 0.92, 1.0],
+            "strength": 0.9
+          },
+          "sun": {
+            "towards": [0.5, 1.0, -1.1],
+            "power": 2.5,
+            "softness": 0.4
+          }
+        }
+      },
+      "guides": {
+        "lamp": null
+      },
+      "lamps": null
+    },
+    "compositor-remotion": {
+      "skin": "./remotion/skin.tsx"
+    }
+  }
+}

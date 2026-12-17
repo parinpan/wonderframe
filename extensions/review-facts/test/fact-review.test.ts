@@ -14,7 +14,6 @@ const slide: Resource['drivers'][string] = {
 const gate: Resource = {
   id: 'instrument.gate',
   kind: 'instrument',
-  mood: '',
   version: '1.0.0',
   status: 'provisional',
   summary: 'A gate',

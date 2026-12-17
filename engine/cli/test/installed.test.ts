@@ -42,10 +42,10 @@ const FILES: Readonly<Record<string, string>> = {
   'extensions/pack-cups/phrases.json': JSON.stringify({ sip: SIP }),
   'extensions/formats-round/package.json': '{}',
   'extensions/formats-round/small.json': JSON.stringify(SMALL),
-  ...part('profiles/plain-tea', `export default ${JSON.stringify({ ...PROFILE, id: 'plain-tea' })}`),
-  ...part('profiles/rich-tea', `export default ${JSON.stringify({ ...PROFILE, id: 'rich-tea' })}`, {
-    wonderframe: { verbs: { dunk: './dunk.ts' } },
-  }),
+  'profiles/plain-tea/package.json': '{}',
+  'profiles/plain-tea/profile.json': JSON.stringify({ ...PROFILE, id: 'plain-tea' }),
+  'profiles/rich-tea/package.json': JSON.stringify({ wonderframe: { verbs: { dunk: './dunk.ts' } } }),
+  'profiles/rich-tea/profile.json': JSON.stringify({ ...PROFILE, id: 'rich-tea' }),
   'profiles/README.md': 'Looks',
   'projects/black-tea/project.json': JSON.stringify(CHOICES),
   'projects/black-tea/assets/pot.txt': 'a pot',
@@ -118,6 +118,36 @@ describe('a name that leads nowhere is refused', () => {
     const twice = JSON.stringify(CHOICES).replace('{', '{"profile":"rich-tea",')
     await write('projects/black-tea/project.json', twice)
     await expect(open()).rejects.toThrow('says "profile" twice in one place')
+  })
+})
+
+describe('what a film overrides', () => {
+  const slower = { profile: 'plain-tea', path: 'pacing.tailSeconds', value: 3, why: 'the last sip is a long one' }
+
+  test('changes its own copy of one profile, and is left alone in any other', async () => {
+    await choose({ overrides: [slower, { ...slower, path: 'layers.stage.framings.any.fill', value: 0.5 }] })
+    const { profile, notes } = await open()
+    expect(profile.pacing).toEqual({ ...PROFILE.pacing, tailSeconds: 3 })
+    expect(profile.layers).toMatchObject({ stage: { framings: { any: { fill: 0.5, focal: 50 } } } })
+    expect(notes).toEqual([])
+    const elsewhere = await open('rich-tea')
+    expect(elsewhere.profile.pacing).toEqual(PROFILE.pacing)
+    expect(elsewhere.notes).toHaveLength(2)
+    expect(elsewhere.notes[0]).toContain('"pacing.tailSeconds" is overridden only in plain-tea')
+    await choose({})
+    expect((await open()).profile.pacing).toEqual(PROFILE.pacing)
+  })
+
+  test.each([
+    [{ path: 'pacing.tailSecond' }, 'nothing is called "tailSecond" there'],
+    [{ path: 'pacing.tailSeconds.more' }, 'nothing is called "more" there'],
+    [{ path: 'pacing.constructor' }, 'nothing is called "constructor" there'],
+    [{ value: 'long' }, 'the overrides of plain-tea make it wrong'],
+    [{ path: 'status', value: 'approved' }, 'only the profile itself may say that'],
+    [{ why: 'because' }, 'say why'],
+  ])('is refused when it cannot be right: %j', async (change, complaint) => {
+    await choose({ overrides: [{ ...slower, ...change }] })
+    await expect(open()).rejects.toThrow(complaint)
   })
 })
 

@@ -1,7 +1,7 @@
-import { readdir } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { AssetLibrary, finishedProjects, Installed, ProjectFolder, workspace } from '@wonderframe/cli'
-import { type Profile, ProfileSchema } from '@wonderframe/core'
+import { ProfileSchema } from '@wonderframe/core'
 import { describe, expect, test } from 'vitest'
 import { exists, LAYERS, livingProjects, movementFiles, packages, playerFiles, ROOT, textFiles } from './repository'
 import {
@@ -63,12 +63,9 @@ describe('dependencies point one way', () => {
 
   test('in Python too', async () => {
     const packs = await Promise.all(living.map(async (id) => (await open(id)).assets.map((pack) => pack.id)))
-    const looks = (await textFiles(['profiles'], /\/blender\/\w+\/__init__\.py$/)).map(
-      ({ path }) => path.split('/').at(-2) ?? '',
-    )
     const files = await textFiles(['profiles', ...living.map((id) => `projects/${id}/assets`)], /\.py$/)
     expect(files.length).toBeGreaterThan(0)
-    expect(foreignPython(files, new Set(['engine', ...packs.flat(), ...looks]))).toEqual([])
+    expect(foreignPython(files, new Set(['engine', 'look', ...packs.flat()]))).toEqual([])
   })
 })
 
@@ -139,9 +136,9 @@ describe('every profile stands alone', () => {
     expect(profiles.length).toBeGreaterThan(1)
   })
 
-  test.each(profiles.map(({ name, folder }) => [folder, name]))('%s states everything itself', async (folder, name) => {
-    const { default: profile } = (await import(name)) as { default: Profile }
-    expect(ProfileSchema.parse(profile).id).toBe(folder)
+  test.each(profiles.map(({ folder }) => [folder]))('%s states everything itself', async (folder) => {
+    const file = join(ROOT, 'profiles', folder, 'profile.json')
+    expect(ProfileSchema.parse(JSON.parse(await readFile(file, 'utf8'))).id).toBe(folder)
     expect(await exists(join(ROOT, 'profiles', folder, 'CLAUDE.md'))).toBe(true)
   })
 })

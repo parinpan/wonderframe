@@ -61,8 +61,17 @@ export function escapingImports(files: readonly TextFile[]): string[] {
   })
 }
 
-/** What may be called in the engine by what only plays its values. None of it decides a picture. */
-const HELPERS = ['plateName', 'SurveySchema', 'ResourceSchema', 'STAGE', 'stagePlanOf']
+/** What may be called in the engine by what only plays its values: names, and ways to read. None decides a picture. */
+const HELPERS = [
+  'plateName',
+  'SurveySchema',
+  'ResourceSchema',
+  'STAGE',
+  'stagePlanOf',
+  'partOf',
+  'lookUp',
+  'NameSchema',
+]
 const ENGINE = /^.*@wonderframe\/(core|standard).*$/gm
 const TYPES_ONLY = /^(import|export) type /
 const NAMED_IMPORT = /^import \{([^}]*)\} from '@wonderframe\/(?:core|standard)'$/

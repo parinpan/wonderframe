@@ -15,7 +15,7 @@ import { BLENDER, FurryStudio, SAME_DB, worst } from './support/furry-shot'
 if (!(await exists(BLENDER))) throw new Error(`there is no Blender at ${BLENDER}; set BLENDER_PATH`)
 
 const FRAMES = [0, 4, 9, 12]
-const LOOK = 'parts/blender/daylight/__init__.py'
+const LOOK = 'parts/profiles/daylight/blender/look/surfaces/matt.py'
 const PALE = '"soft-coat": 0.6'
 const DARK = '"soft-coat": 0.05'
 /** From before Blender starts until it is drawing. */

@@ -4,6 +4,7 @@ import { FilmAdditionsSchema } from './additions'
 import type { AssetPack, Compositor, Narrator, Renderer, Review } from './extensions'
 import type { Format } from './format'
 import { NameSchema } from './names'
+import { OverrideSchema } from './override'
 import type { Profile } from './profile'
 
 /** Plain words for a choice nobody made. There are no defaults, so every gap is an error. */
@@ -32,6 +33,8 @@ export const ProjectSchema = z.strictObject({
   reviews: z.array(z.string(), choiceOf('review')),
   /** Packs it uses besides its profile, for what they add. */
   packs: z.array(z.string(), choiceOf('pack')),
+  /** Where this film departs from its profile. Those for another profile than the one in use are left alone. */
+  overrides: z.array(OverrideSchema).optional(),
   /** What only this film could want. */
   adds: FilmAdditionsSchema.optional(),
   note: z.string().optional(),
@@ -49,7 +52,9 @@ export interface ChosenRenderer {
 /** The same project with every name looked up and loaded. Nothing is inherited, so everything is here. */
 export interface Project {
   readonly id: string
+  /** With this film's overrides. */
   readonly profile: Profile
+  readonly profileFolder: string
   readonly format: Format
   readonly language: string
   readonly renderers: readonly ChosenRenderer[]
@@ -60,4 +65,6 @@ export interface Project {
   readonly library: Library
   /** Files that play sources in the chosen compositor, by the name of the player. */
   readonly players: Readonly<Record<string, string>>
+  /** Worth telling whoever opens it. */
+  readonly notes: readonly string[]
 }

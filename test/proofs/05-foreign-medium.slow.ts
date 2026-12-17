@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { SAME_DB } from './support/furry-shot'
 import { BAR, BAR_ACTIONS, BAR_AREA, BAR_LAYER, GAUGE_FILES, GAUGES } from './support/gauges'
-import { InventedWorkspace } from './support/invented-workspace'
+import { DAYLIGHT, InventedWorkspace } from './support/invented-workspace'
 import { cutOut, likeness, meanColour, type Picture, readPicture } from './support/picture'
 
 /*
@@ -29,7 +29,7 @@ const LATE = 50
 let workspace: InventedWorkspace
 beforeAll(async () => {
   workspace = await InventedWorkspace.of(FILMS)
-  await workspace.plantDaylight()
+  await workspace.plantProfile(DAYLIGHT)
   await workspace.plantPack('gauges', GAUGES, GAUGE_FILES)
   await workspace.plantPack('silent', { layers: GAUGES.layers ?? {} }, GAUGE_FILES)
 })

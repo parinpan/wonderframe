@@ -9,7 +9,7 @@ description: Design and judge frames in the Night Workshop look - composition, l
 
 1. Read `docs/art-direction.md` in this profile. Run `npm run wf resources <project>` and reuse what fits.
 2. Write one sentence each for: what the viewer should feel, the single thing they should look at, where the light comes from, and the physical metaphor for the idea.
-3. Declare the shot. New objects go in the project's assets, new surfaces in this profile's `look.py`.
+3. Declare the shot. New objects go in the project's assets, new surfaces in this profile's `profile.json`.
 4. Render with `npm run wf frames`. Open the image. Write down every fault you see, worst first. Fix and repeat. Expect at least three rounds.
 5. Judge it at full size and at 200 pixels wide.
 

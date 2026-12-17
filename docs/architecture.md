@@ -12,8 +12,8 @@ Arrows show what may depend on what. Nothing points at a project.
 ## What happens when you run a command
 
 1. `wf` reads `projects/<id>/project.json` and looks up each choice by name. A missing choice, or a name that does not exist, stops it.
-2. `fitProfile` fits the chosen profile to the chosen format. Sizes scale with the picture.
-3. The project starts its renderer and compositor. Each reads its own entry in the profile's `looks`, which the engine passes on unread.
+2. The film's `overrides` adjust its own copy of the profile, and `fitProfile` fits that to the chosen format. Sizes scale with the picture.
+3. The project starts its renderer and compositor. Each reads what the profile says about it under `extensions`, which the engine passes on unread.
 4. Each layer of a shot is opened by its kind. The compiler turns shots, words and timing into a plan of plain data, with a value for everything that moves on every frame. Nothing after it decides when anything happens in a scene; a skin only times how words enter and leave.
 5. The project's reviews examine the plan, and each layer's renderer surveys it: where is everything, how big, how hidden? The engine adds what layers hide from each other. The profile's `standards` decide what is good enough.
 6. The renderers draw what has to be drawn, and the compositor plays every layer and finishes the film through the profile's skin.
@@ -29,7 +29,7 @@ They are in `engine/core/src/extensions.ts`, those for movement in `action.ts`, 
 | `Narrator`   | Text to audio, with a time per letter    |                                                   |
 | `Review`     | A standard that can stop a film          |                                                   |
 | `AssetPack`  | A folder of resources with contracts     |                                                   |
-| `Profile`    | Every creative value, and the `looks`    |                                                   |
+| `Profile`    | `profile.json`: values, and recipes      | All but its name, version, status and pacing      |
 | `Format`     | Picture size, frame rate and safe area   |                                                   |
 | `Verb`       | What an action writes to the score       |                                                   |
 | `LayerKind`  | One kind of picture, from data to source | A pen for its own verbs, files of the film's own  |

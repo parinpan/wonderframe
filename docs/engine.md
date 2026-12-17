@@ -49,7 +49,11 @@ Names are folders: the renderer `"blender"` is `extensions/renderer-blender`, an
       "kind": "stage",
       "set": { "id": "set.kitchen" },
       "cast": { "kettle": { "id": "thing.kettle", "options": { "size": "small" } } },
-      "camera": { "on": "kettle.whole", "framing": "wide" }
+      "camera": { "on": "kettle.whole", "framing": "wide" },
+      "light": "interior",
+      "lightFor": "kettle.whole",
+      "guide": "none",
+      "creep": "none"
     }
   ],
   "beats": [
@@ -73,6 +77,15 @@ Names are folders: the renderer `"blender"` is `extensions/renderer-blender`, an
 | `camera`   | `on`, `framing`           | Travels to a new view                                            |
 | `write`    | `words`, `at`, `seconds`  | Writes words on their own, at the `top`, `middle` or `bottom`    |
 
+A stage must also say these. `none` is an answer, but silence is not:
+
+| Field      | Is                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------- |
+| `light`    | Which of the profile's lights                                                         |
+| `lightFor` | The part it is lit for, so that light stays where it is when the camera moves         |
+| `guide`    | Which of the profile's ways to draw the eye follows `attend`, such as a lamp          |
+| `creep`    | Which of the profile's slow approaches the camera makes, from the first frame to last |
+
 All but `attend` may say how many `seconds` they take, and `run` which `curve` it follows: `settle`, `cruise`, `snap`, or one that somebody added.
 
 A stage's camera has controls too, such as `stage.orbit` and `stage.distance`. They move it around the view it has, and only a verb that layers movement can use them.
@@ -83,10 +96,10 @@ A stage's camera has controls too, such as `stage.orbit` and `stage.distance`. T
 
 A shot's `layers` lie over each other, the first at the back. With none, it is a title card.
 
-| Kind      | Takes                   | Is                                                                                         |
-| --------- | ----------------------- | ------------------------------------------------------------------------------------------ |
-| `stage`   | `set`, `cast`, `camera` | A 3D scene, for a renderer that draws stages                                               |
-| `picture` | `file`, `fit`, `parts`  | One `.png`, `.jpg` or `.svg` from the film's folder. Its `parts` are places to put a label |
+| Kind      | Takes                  | Is                                                                                         |
+| --------- | ---------------------- | ------------------------------------------------------------------------------------------ |
+| `stage`   | As above               | A 3D scene, for a renderer that draws stages                                               |
+| `picture` | `file`, `fit`, `parts` | One `.png`, `.jpg` or `.svg` from the film's folder. Its `parts` are places to put a label |
 
 Every kind may also say:
 
@@ -121,6 +134,23 @@ A picture, with a place that a label can point at:
 `fit` is `whole`, which shows all of it and may leave the sides empty, or `fill`, which covers the area and may cut the picture. `parts` are shares of the picture, not of its area. Beats call this one `picture.coast`, and all of it `picture.whole`.
 
 A film of words and pictures needs no renderer: `"renderers": []`. `test/proofs/films/siphon` is a whole one.
+
+## Depart from the profile
+
+A film may adjust its own copy of one profile, in `project.json`:
+
+```json
+"overrides": [
+  {
+    "profile": "somebodys-look",
+    "path": "layers.stage.creeps.slow",
+    "value": 0.02,
+    "why": "the kettle is so small that the usual creep looks like a push"
+  }
+]
+```
+
+`path` must be something that the profile says. In any other look the override is left alone, and `wf` says so.
 
 ## Add a movement
 

@@ -1,0 +1,120 @@
+{
+  "id": "daylight",
+  "version": "1.0.0",
+  "status": "provisional",
+  "note": "Invented for the proofs. Its standards object to nothing.",
+  "pacing": {
+    "leadSeconds": 0.3,
+    "tailSeconds": 0.5,
+    "anticipationSeconds": 0.1,
+    "labelSeconds": 2,
+    "cameraSeconds": 1,
+    "attentionSeconds": 0.4,
+    "readingSeconds": 1,
+    "maximumSeconds": 600
+  },
+  "speech": {
+    "secondsPerCharacter": 0.065,
+    "pauseSeconds": {
+      ".": 0.3,
+      "?": 0.3,
+      "!": 0.3,
+      ",": 0.15
+    },
+    "volume": 1
+  },
+  "type": {
+    "family": "Helvetica Neue",
+    "captions": {
+      "px": 52,
+      "weight": 600,
+      "lineHeight": 1.2,
+      "lines": 2,
+      "place": "bottom",
+      "clearance": 0.6,
+      "longestPhrase": 56,
+      "shortestPhrase": 12
+    },
+    "labels": {
+      "px": 40,
+      "weight": 500,
+      "lineHeight": 1.2,
+      "letterWidth": 0.55,
+      "gapPx": 48,
+      "widthPx": 400
+    }
+  },
+  "colour": {
+    "ink": "#1b1b1b",
+    "paper": "#f7f7f5",
+    "stress": "#9fd0ff"
+  },
+  "standards": {
+    "longestStillSeconds": 60,
+    "mostHidden": 1,
+    "mostOutside": 1,
+    "smallestSubjectPx": 1,
+    "smallestGapPx": 0,
+    "mostCovering": 1
+  },
+  "layers": {
+    "stage": {
+      "framings": {
+        "near": {
+          "around": 20,
+          "above": 20,
+          "focal": 60,
+          "fstop": 8,
+          "fill": 0.8
+        },
+        "far": {
+          "around": -20,
+          "above": 30,
+          "focal": 50,
+          "fstop": 8,
+          "fill": 0.4
+        }
+      },
+      "creeps": {
+        "slow": 0.02
+      }
+    }
+  },
+  "extensions": {
+    "renderer-blender": {
+      "recipes": "./blender",
+      "grade": {
+        "viewTransform": "AgX",
+        "contrast": "None",
+        "shutter": 0.5,
+        "bloomStrength": 0,
+        "bloomSize": 0,
+        "bloomThreshold": 1
+      },
+      "apertureBlades": 6,
+      "surfaces": {
+        "table-top": {
+          "recipe": "matt",
+          "tone": 0.25
+        },
+        "soft-coat": {
+          "recipe": "matt",
+          "tone": 0.6
+        }
+      },
+      "lights": {
+        "interior": {
+          "recipe": "soft-sun",
+          "power": 3
+        }
+      },
+      "guides": {
+        "lamp": null
+      },
+      "lamps": null
+    },
+    "compositor-remotion": {
+      "skin": "./skin.tsx"
+    }
+  }
+}

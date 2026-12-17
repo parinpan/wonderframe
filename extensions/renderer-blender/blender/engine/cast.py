@@ -30,11 +30,6 @@ class Cast:
         }
         bpy.context.view_layer.update()
 
-    @property
-    def mood(self) -> str:
-        """The kind of light the set asks for."""
-        return contract.find(self.shot.set.id, self.shot.set.module).contract.mood
-
     def parts(self, target: str) -> list[bpy.types.Object]:
         """Return the objects an anchor such as `lock.pins` stands for."""
         alias, anchor = target.split(".")

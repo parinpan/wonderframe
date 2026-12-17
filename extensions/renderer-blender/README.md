@@ -4,7 +4,13 @@ Plays plans in headless Blender, and surveys them without rendering. Final frame
 
 ## For a profile
 
-`looks['renderer-blender'] = { path, package }`: a folder, and a Python package in it whose `Look` meets `ProfileLook` in `blender/engine/look.py`. It decides surfaces by role, lights by mood, lenses, colour grade, shutter, bloom and whatever draws the eye. The renderer has none of its own.
+In `profile.json`, `extensions` has an entry for `renderer-blender`. `src/look.ts` says what may be in it: the colour grade, a palette, the aperture, and by name the `surfaces`, `lights` and `guides`. The renderer has none of its own.
+
+- Each surface, light and guide names a **recipe** and gives its values. A recipe is one Python file in the profile, such as `look/surfaces/enamel.py` in the folder that `recipes` names. `blender/engine/look.py` says what each kind must have.
+- A `colour` is a name in the palette, or linear red, green and blue. `dim` beside it darkens it.
+- `surfaces` go by role: what an asset says the surface is for. `*` answers any other.
+- A guide or `lamps` may be `null`: this look answers with nothing, on purpose.
+- **A shot depends only on what it uses:** those recipes, and those values. A new colour or light redraws nothing that does not have it.
 
 ## For a project's assets
 
@@ -12,7 +18,7 @@ Sources go in `<pack>/blender/<pack id>/`, one file per resource, published with
 
 - A resource is a class. It builds in `__init__`, names its parts in `anchors`, and moves only in `pose(...)`, which sets every control and is a pure function.
 - Geometry comes from `engine.geometry`, cuts and edges from `engine.cutting`, and surfaces from `look.surface(role)`. Never pick a colour.
-- A set may name a `mood`, the kind of light it asks the look for.
+- Every role it asks for is in its `slots`. Asking for another stops the render.
 - List every file it opens under `data`. A render stops if a part opens one that nobody declared, wherever it is, or calls one of Blender's importers, which cannot be watched.
 
 ## Inside

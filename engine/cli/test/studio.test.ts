@@ -197,6 +197,29 @@ describe('checking after an edit', () => {
     await expect((await studioFor({ reviews: [review] })).check()).rejects.toThrow('no kettle is this quiet')
   })
 
+  test('names everything that is missing at once, whoever misses it', async () => {
+    const { speech: _, ...silent } = PROFILE
+    const refusing = (why: string) => () => {
+      throw new Error(why)
+    }
+    const [drawing] = chosen(measuring(true, []))
+    if (!drawing) throw new Error('nobody draws')
+    const { start } = drawing.part
+    const unpainted = {
+      ...drawing.part,
+      start: (given: Parameters<Renderer['start']>[0]) => ({ ...start(given), lacks: () => ['no paint'] }),
+    }
+    const studio = await studioFor({
+      profile: silent,
+      renderers: [{ name: 'ink', part: unpainted }],
+      compositor: { ...compositor(), start: refusing('no skin') },
+      narrator: { id: 'any', start: refusing('no voice') },
+    })
+    const refusal = String(await studio.check().catch((error: unknown) => error))
+    for (const gap of ['no skin', 'no voice', 'nothing about speech', 'no paint']) expect(refusal).toContain(gap)
+    expect(refusal.match(/no paint/g)).toHaveLength(1)
+  })
+
   test('finds out now that the narrator was not told how to sound, instead of on the day of recording', async () => {
     const narrator = {
       id: 'any',

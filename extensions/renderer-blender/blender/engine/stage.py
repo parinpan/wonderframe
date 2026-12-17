@@ -1,42 +1,41 @@
 """Plays any resolved shot. Nothing here knows about a particular video, subject or look."""
 
-import importlib
-
 import bpy
 from mathutils import Vector
 
 from .camera import Camera
 from .cast import Cast
-from .look import ProfileLook
+from .look import Look, Told
 from .shot import Glance, Shot
 
 
 class Stage:
     """One shot, built and animated, ready to survey or render."""
 
-    def __init__(self, scene: bpy.types.Scene, shot: Shot, look: str) -> None:
+    def __init__(self, scene: bpy.types.Scene, shot: Shot, look: Told) -> None:
         self.scene, self.shot = scene, shot
-        self.look: ProfileLook = importlib.import_module(look).Look(scene)
+        self.look = Look(scene, look)
         self.cast = Cast(shot, self.look)
         self.camera = Camera(scene, shot, self.look.aperture_blades)
         self.cast.animate()
-        self.camera.plan(self.cast, self.look.framings)
+        self.camera.plan(self.cast)
         self._light()
         self._direct_the_eye()
 
     def _light(self) -> None:
         self.scene.frame_set(0)
-        subject = self.cast.bounds(self.shot.stage_for)
-        self.look.light(self.cast.mood, subject.centre, subject.size)
+        subject = self.cast.bounds(self.shot.light_for)
+        self.look.light(subject.centre, subject.size)
 
     def _direct_the_eye(self) -> None:
-        """Focus, the look's own guide and the slow creep all follow the same point."""
-        guide = self.look.attention()
+        """Focus, whatever draws the eye and the slow creep all follow the same point."""
+        guide = self.look.guide()
         points = [(glance, self._where(glance)) for glance in self.shot.attention]
         for frame in self.shot.keyed_frames:
             look_at = _gaze_at(points, frame)
-            self.camera.key(frame, look_at, self.look.creep)
-            guide.key(frame, look_at)
+            self.camera.key(frame, look_at)
+            if guide:
+                guide.key(frame, look_at)
 
     def _where(self, glance: Glance) -> Vector:
         """Find a subject where it will be once the eye arrives."""

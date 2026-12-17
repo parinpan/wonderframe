@@ -8,8 +8,7 @@ import bpy
 from mathutils import Quaternion, Vector
 
 from .cast import Cast
-from .look import Framing
-from .shot import CameraMove, Shot
+from .shot import CameraMove, Framing, Shot
 
 SENSOR_HEIGHT = 36
 FARTHEST = 500
@@ -75,7 +74,7 @@ class Camera:
         self.lens.dof.use_dof, self.lens.dof.aperture_blades = True, aperture_blades
         self.views: list[tuple[CameraMove, View]] = []
 
-    def plan(self, cast: Cast, framings: dict[str, Framing]) -> None:
+    def plan(self, cast: Cast) -> None:
         """Open on the subject as it stands. Later views leave room for all it will do while they last."""
         moves = self.shot.camera
         leaving = [*(move.frame for move in moves[1:]), self.shot.last_frame]
@@ -87,12 +86,12 @@ class Camera:
             for frame in frames:
                 self.scene.frame_set(frame)
                 corners += cast.corners(move.on)
-            self.views.append((move, self._frame_up(corners, framings[move.framing])))
+            self.views.append((move, self._frame_up(corners, move.framing)))
 
-    def key(self, frame: int, look_at: Vector, creep: float) -> None:
+    def key(self, frame: int, look_at: Vector) -> None:
         """Place the camera on a frame, focused on what the viewer should see."""
         view = self._view_at(frame)
-        share = creep * self.shot.elapsed.at(frame)
+        share = self.shot.creep * self.shot.elapsed.at(frame)
         place = view.place.lerp(look_at, share)
         body, lens = self.body, self.lens
         body.location, body.rotation_quaternion = place, view.turn

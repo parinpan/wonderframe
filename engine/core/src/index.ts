@@ -78,6 +78,7 @@ export {
   type LayerEnding,
   type LayerKind,
   type LayerSetting,
+  type LayerSettingWith,
   type OpenLayer,
 } from './layer-kind'
 export { dataOf, gather, type Loaded } from './loaded'
@@ -91,6 +92,7 @@ export {
   type SceneSpeechData,
   SceneSpeechSchema,
 } from './narration-track'
+export { adjusted, type Override, OverrideSchema } from './override'
 export type { MeasuredPlaces } from './places'
 export {
   type Beat,
@@ -103,12 +105,12 @@ export {
   WordsSchema,
 } from './production'
 export { ProductionCompiler, ProductionProblems } from './production-compiler'
-export { type Profile, ProfileSchema } from './profile'
+export { type Profile, ProfileSchema, partOf } from './profile'
 export { type ChosenRenderer, type Project, type ProjectChoices, ProjectSchema } from './project'
 export type { Edges, Rectangle } from './rectangle'
 export { askedTwice, filesNeeded, ShotLayers } from './shot-layers'
 export { type Sight, shareSeen, shareShown, sightOf } from './sight'
 export { estimateSpeech } from './speech-estimate'
-export { captionArea, fitProfile, pictureArea, type Style } from './style'
+export { captionArea, fitProfile, pictureArea, type Style, type StylePart } from './style'
 export { type Survey, SurveySchema } from './survey'
 export { type ShotReview, SurveyReview } from './survey-review'

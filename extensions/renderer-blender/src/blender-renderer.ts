@@ -24,6 +24,7 @@ import { type StagePlan, stagePlanOf } from '@wonderframe/standard'
 import { z } from 'zod'
 import { BlenderProcess, type EngineCommand } from './blender-process'
 import { bestPictures, FRAMES, type Gathered } from './kept-pictures'
+import { type BlenderLook, modulesOf } from './look'
 import { EnduranceSchema, PhaseTimesSchema } from './phase-times'
 import { QUALITY } from './quality'
 import { SourceGraph } from './source-graph'
@@ -34,8 +35,7 @@ export interface RendererSettings {
   /** The folder holding the Python `engine` package and its entry point. */
   readonly enginePath: string
   readonly assets: readonly AssetPack[]
-  /** The profile's Python package, and the folder it is in. */
-  readonly look: { readonly path: string; readonly package: string }
+  readonly look: BlenderLook
   /** Plates and surveys, kept by content. Nothing here is ever deleted by a render. */
   readonly cacheFolder: string
 }
@@ -167,11 +167,16 @@ export class BlenderRenderer implements RenderSession {
   }
 
   async measure(drawing: Drawing, quality: Quality, frames: readonly number[]): Promise<FrameCost> {
-    return this.ask('measure', { shot: stagePlanOf(drawing), quality: QUALITY[quality], frames }, PhaseTimesSchema)
+    return this.ask('measure', this.timing(drawing, quality, { frames }), PhaseTimesSchema)
   }
 
   async endure(drawing: Drawing, quality: Quality, count: number): Promise<Endurance> {
-    return this.ask('endurance', { shot: stagePlanOf(drawing), quality: QUALITY[quality], count }, EnduranceSchema)
+    return this.ask('endurance', this.timing(drawing, quality, { count }), EnduranceSchema)
+  }
+
+  /** What a stage asks of the look and does not get. */
+  lacks(drawing: Drawing): string[] {
+    return this.settings.look.lacks(stagePlanOf(drawing))
   }
 
   /** What a shot is made of. Change any of it and the key changes; change anything else and it does not. */
@@ -183,9 +188,15 @@ export class BlenderRenderer implements RenderSession {
   ): Promise<ShotIdentity> {
     const dependencies = await this.dependenciesOf(command, shot, catalogue)
     const settings = variant in QUALITY ? QUALITY[variant as Quality] : null
-    const hash = createHash('sha256').update(JSON.stringify([variant, settings, shot, await this.process.version()]))
+    const made = [variant, settings, shot, this.settings.look.for(shot), await this.process.version()]
+    const hash = createHash('sha256').update(JSON.stringify(made))
     for (const { name, sha256 } of dependencies) hash.update(`${name} ${sha256}\n`)
     return { key: hash.digest('hex').slice(0, KEY_LENGTH), dependencies }
+  }
+
+  private timing(drawing: Drawing, quality: Quality, more: object): object {
+    const shot = stagePlanOf(drawing)
+    return { shot, look: this.settings.look.for(shot), quality: QUALITY[quality], ...more }
   }
 
   /** The last few versions of a shot that were drawn and are no longer right. */
@@ -219,7 +230,8 @@ export class BlenderRenderer implements RenderSession {
   ): Promise<readonly SnapshotFile[]> {
     const { sources, inputs } = await this.workshop()
     const parts = [shot.set, ...Object.values(shot.cast)]
-    const modules = [`engine.${command}`, this.settings.look.package, ...parts.map(({ module }) => module)]
+    const looks = modulesOf(this.settings.look.for(shot))
+    const modules = [`engine.${command}`, ...looks, ...parts.map(({ module }) => module)]
     const files = new Set([this.process.entryPoint, ...(await sources.filesFor(modules))])
     for (const { id, module } of parts) {
       for (const name of catalogue.find(id)?.data ?? []) files.add(await sources.besideModule(module, name))
@@ -252,12 +264,12 @@ export class BlenderRenderer implements RenderSession {
   private async runOnCopies(
     command: EngineCommand,
     dependencies: readonly SnapshotFile[],
-    details: object,
+    details: { readonly shot: StagePlan; readonly [name: string]: unknown },
     stop?: AbortSignal,
   ): Promise<void> {
     const { inputs } = await this.workshop()
     const job = {
-      look: this.settings.look.package,
+      look: this.settings.look.for(details.shot),
       pythonPath: this.pythonPath.map((path) => inputs.placeOf(path)),
       dependencies: dependencies.map(({ copy }) => copy),
       ...details,
@@ -270,8 +282,7 @@ export class BlenderRenderer implements RenderSession {
     const folder = await mkdtemp(join(tmpdir(), 'wonderframe-'))
     try {
       const out = join(folder, 'answer.json')
-      const { pythonPath, settings } = this
-      await this.process.run(command, { pythonPath, look: settings.look.package, ...details, folder, out })
+      await this.process.run(command, { pythonPath: this.pythonPath, ...details, folder, out })
       return answer.parse(JSON.parse(await readFile(out, 'utf8')))
     } finally {
       await rm(folder, { recursive: true })

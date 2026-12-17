@@ -27,6 +27,12 @@ export interface Given {
   readonly places?: Readonly<Record<string, MeasuredPlaces>>
 }
 
+/** A cut, which may be shown only if nothing is wrong with it. */
+export interface Attempt {
+  readonly cut: Cut
+  readonly problems: readonly string[]
+}
+
 /** Turns "what happens" into a cut: every shot resolved, timed and placed in the film. */
 export class ProductionCompiler {
   constructor(
@@ -42,16 +48,23 @@ export class ProductionCompiler {
    * must be the same however it came to be drawn.
    */
   compile(declared: Production, declaredWords: Words, given: Given): Cut {
-    const production = ProductionSchema.parse(declared)
-    const words = WordsSchema.parse(declaredWords)
-    const cut = this.cut(production, words, given, false)
-    const again = this.cut(production, words, given, true)
-    const changed = cut.shots.flatMap((shot, index) => differences(shot, again.shots[index]))
-    if (changed.length > 0) throw new ProductionProblems(changed)
+    const { cut, problems } = this.attempt(declared, declaredWords, given)
+    if (problems.length > 0) throw new ProductionProblems(problems)
     return cut
   }
 
-  private cut(production: Production, words: Words, given: Given, isBackwards: boolean): Cut {
+  /** The same for someone who has more to check, and wants to name everything that is wrong at once. */
+  attempt(declared: Production, declaredWords: Words, given: Given): Attempt {
+    const production = ProductionSchema.parse(declared)
+    const words = WordsSchema.parse(declaredWords)
+    const first = this.cut(production, words, given, false)
+    if (first.problems.length > 0) return first
+    const again = this.cut(production, words, given, true)
+    const changed = first.cut.shots.flatMap((shot, index) => differences(shot, again.cut.shots[index]))
+    return { cut: first.cut, problems: [...again.problems, ...changed] }
+  }
+
+  private cut(production: Production, words: Words, given: Given, isBackwards: boolean): Attempt {
     const problems = new Set<string>()
     const maximumSeconds = production.maximumSeconds ?? this.style.pacing.maximumSeconds
     const loaded = isBackwards ? this.loadedAfresh : this.loaded
@@ -69,8 +82,7 @@ export class ProductionCompiler {
     const durationInFrames = shots.reduce((sum, shot) => sum + shot.durationInFrames, 0)
     const seconds = durationInFrames / fps
     if (seconds > maximumSeconds) report(`runs ${seconds.toFixed(1)} s; the limit is ${maximumSeconds} s`)
-    if (problems.size > 0) throw new ProductionProblems([...problems])
-    return { id: production.id, fps, durationInFrames, shots }
+    return { cut: { id: production.id, fps, durationInFrames, shots }, problems: [...problems] }
   }
 }
 

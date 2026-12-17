@@ -54,9 +54,11 @@ it('asks for a key only when it has to speak', async () => {
 })
 
 it('will not start for a profile that does not say how it should sound', () => {
-  const start = (looks: object) => () =>
-    narration.start({ root: '', cacheFolder: '', profile: { id: 'quiet', looks } } as unknown as ExtensionContext)
-  expect(start({})).toThrow('"quiet" does not say how it sounds')
-  expect(start({ 'narrator-elevenlabs': { ...direction, speed: 2 } })).toThrow('does not say how it sounds')
+  const start = (extensions: object) => () =>
+    narration.start({ root: '', cacheFolder: '', profile: { id: 'quiet', extensions } } as unknown as ExtensionContext)
+  expect(start({})).toThrow('"quiet" says nothing about narrator-elevenlabs')
+  expect(start({ 'narrator-elevenlabs': { ...direction, speed: 2 } })).toThrow(
+    '"quiet" is wrong about narrator-elevenlabs',
+  )
   expect(start({ 'narrator-elevenlabs': direction })).not.toThrow()
 })

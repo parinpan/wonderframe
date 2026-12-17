@@ -52,7 +52,7 @@ function artist(
       pictures: async () => ({ source: { player, files: {}, isKept: true, data: null }, standing: [] }),
     },
   }
-  return { id: name, name, draws, player, session }
+  return { id: name, name, draws, player, work: { session, objection: undefined } }
 }
 
 const PLAYERS = ['frames', 'still']

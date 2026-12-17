@@ -23,7 +23,7 @@ The benchmark is a professionally produced animated film. A frame is done when a
 
 ## Surfaces
 
-The families are in `blender/night_workshop/materials.py`. A new subject gets a new colour, not a new family.
+Each family is a file in `blender/look/surfaces/`. A new subject gets a new colour, not a new family.
 
 | Family | Used for                                                            |
 | ------ | ------------------------------------------------------------------- |
@@ -37,7 +37,7 @@ Plaster, wool and leather existed in this look before and will return when a pro
 
 ## Colour
 
-The palette is `palette.py`. Indigo night and petrol walls recede; lamp amber comes forward. **Vermilion belongs to Pip and to the one thing the viewer must follow.** Use it for nothing else.
+The palette is in `profile.json`. Indigo night and petrol walls recede; lamp amber comes forward. **Vermilion belongs to Pip and to the one thing the viewer must follow.** Use it for nothing else.
 
 ## Light
 

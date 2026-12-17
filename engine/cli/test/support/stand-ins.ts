@@ -11,7 +11,6 @@ const standard = JSON.parse(await readFile(join(STANDARD, 'package.json'), 'utf8
 const KETTLE: Resource = {
   id: 'thing.kettle',
   kind: 'thing',
-  mood: '',
   version: '1.0.0',
   status: 'provisional',
   summary: 'A kettle',
@@ -45,12 +44,14 @@ export const FORMAT = {
   safeArea: { left: 50, top: 50, width: 980, height: 980 },
 }
 
-export const PROFILE: Profile = {
+export const PROFILE = {
   id: 'test',
   version: '1.0.0',
   status: 'provisional',
-  looks: {},
-  framings: ['any'],
+  layers: {
+    stage: { framings: { any: { around: 0, above: 10, focal: 50, fstop: 8, fill: 0.9 } } },
+  },
+  extensions: {},
   pacing: {
     leadSeconds: 0,
     tailSeconds: 0.5,
@@ -85,7 +86,7 @@ export const PROFILE: Profile = {
     smallestGapPx: 5,
     mostCovering: 1,
   },
-}
+} satisfies Profile
 
 /** Sees everything clearly and renders nothing. */
 export function renderer(rendered: string[] = []): Renderer {
@@ -137,6 +138,10 @@ const STAGE = {
   set: { id: 'set.kitchen' },
   cast: { kettle: { id: 'thing.kettle' } },
   camera: { on: 'kettle.whole', framing: 'any' },
+  light: 'none',
+  lightFor: 'kettle.whole',
+  guide: 'none',
+  creep: 'none',
 }
 const PRODUCTION = {
   id: 'tea',
@@ -180,6 +185,7 @@ export async function makeProject(root: string, choices: Partial<Project> = {}):
   return {
     id: 'tea',
     profile: PROFILE,
+    profileFolder: root,
     format: FORMAT,
     language: 'en',
     renderers: [{ name: 'stand-in', part: renderer() }],
@@ -189,6 +195,7 @@ export async function makeProject(root: string, choices: Partial<Project> = {}):
     reviews: [],
     library: await InstalledLibrary.open([{ owner: null, folder: STANDARD, adds: standard.wonderframe }], 'stand-in'),
     players: {},
+    notes: [],
     ...choices,
   }
 }

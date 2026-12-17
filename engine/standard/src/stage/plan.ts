@@ -3,8 +3,20 @@ import type { CutShot, Drawing, Focus, Rectangle, Track } from '@wonderframe/cor
 /** What this kind of layer is called, and what a renderer says it draws. */
 export const STAGE = 'stage'
 
+/** How a profile looks at a subject. */
+export interface Framing {
+  /** Degrees to its right, and above it. */
+  readonly around: number
+  readonly above: number
+  /** In millimetres, on a picture 36 tall. */
+  readonly focal: number
+  readonly fstop: number
+  /** The share of the picture area that the subject takes. */
+  readonly fill: number
+}
+
 export interface CameraMove extends Focus {
-  readonly framing: string
+  readonly framing: Framing
 }
 
 /** Something travelling, and the share of the way it has got on each keyed frame. */
@@ -15,6 +27,8 @@ export interface ResolvedPart {
   readonly version: string
   readonly module: string
   readonly options: Readonly<Record<string, string>>
+  /** What its surfaces are for. A look says what each is made of. */
+  readonly surfaces: readonly string[]
 }
 
 /** All a renderer needs to play a stage. Every value is worked out, so a renderer has no timing of its own. Whatever is in here is in its cache key. */
@@ -29,8 +43,14 @@ export interface StagePlan {
   readonly pictureArea: Rectangle
   readonly set: ResolvedPart
   readonly cast: Readonly<Record<string, ResolvedPart>>
-  /** The part the room is lit for, so light stays put when the camera moves in. */
-  readonly stageFor: string
+  /** The name of the light, if there is any. */
+  readonly light: string | null
+  /** The part it is lit for, so light stays put when the camera moves in. */
+  readonly lightFor: string
+  /** The name of whatever draws the eye to what matters now, such as a lamp. */
+  readonly guide: string | null
+  /** How much closer the camera creeps from the first frame to the last, as a share of the distance. */
+  readonly creep: number
   /** The frame that the first value of every track is for. */
   readonly firstKey: number
   /** By cast member, then control. */

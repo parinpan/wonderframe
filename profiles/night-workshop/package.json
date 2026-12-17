@@ -9,7 +9,6 @@
     "Pip",
     "Bricolage"
   ],
-  "exports": "./src/index.ts",
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "5.3.2",
     "@wonderframe/compositor-remotion": "*",

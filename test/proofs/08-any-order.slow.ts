@@ -3,7 +3,7 @@ import { exists } from '../repository'
 import { framesOfVideo } from './support/film-frames'
 import { BLENDER, FurryStudio, SAME_DB, worst } from './support/furry-shot'
 import { BAR_ACTIONS, BAR_LAYER, FORGETFUL_PLAYER, GAUGE_FILES, GAUGES } from './support/gauges'
-import { InventedWorkspace } from './support/invented-workspace'
+import { DAYLIGHT, InventedWorkspace } from './support/invented-workspace'
 import { type Picture, readPicture } from './support/picture'
 
 /*
@@ -64,7 +64,7 @@ describe('in a finished film with a layer drawn live', () => {
       seconds: 2,
     }
     workspace = await InventedWorkspace.of([{ ...film, isFlat: true, inFront: [BAR_LAYER], actions: BAR_ACTIONS }])
-    await workspace.plantDaylight()
+    await workspace.plantProfile(DAYLIGHT)
   })
   afterEach(() => workspace.remove())
 

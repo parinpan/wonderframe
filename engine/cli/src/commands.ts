@@ -92,7 +92,11 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     async run({ folder, project, places, options }) {
       if (!project.narrator) throw new Error(`${project.id} has no narrator; choose one in its project.json`)
       const lines = spokenLines(await folder.production(), await folder.words(project.language))
-      const narrator = project.narrator.start({ ...places, profile: project.profile })
+      const narrator = project.narrator.start({
+        ...places,
+        profile: project.profile,
+        profileFolder: project.profileFolder,
+      })
       const session = new RecordingSession(folder, narrator, lines)
       if (!options.record) {
         console.log(`not recorded yet: ${(await session.missing()).join(', ') || 'nothing'}`)
@@ -190,6 +194,7 @@ export async function runCommand(
   if (await isFinished(folder.path))
     throw new Error(`${id} is finished, so nothing is made from it: try wf verify ${id}`)
   const project = await new Installed(where).open(folder, options.profile)
+  for (const note of project.notes) console.log(`- ${note}`)
   const places = {
     root: where.root,
     cacheFolder: where.cacheOf(id),

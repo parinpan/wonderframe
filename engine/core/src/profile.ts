@@ -1,22 +1,21 @@
 import { z } from 'zod'
+import { OwnedNameSchema } from './action'
+import { lookUp, NameSchema } from './names'
 
 const ColourSchema = z.string().regex(/^#[0-9a-f]{6}$/)
 const ShareSchema = z.number().min(0).max(1)
 
 /**
- * A creative standard a project may choose: how films look, move and read. Every choice is spelled out, because
- * the engine has no taste of its own to fall back on.
+ * A creative standard a project may choose: how films look, move and read. Every film needs the first four fields.
+ * The rest is needed only by films that use it, and a film that does is told which parts are missing. The engine has no
+ * taste of its own to fall back on.
  *
  * Sizes in pixels are for a picture whose shorter side is 1080; `fitProfile` scales them to the format.
  */
 export const ProfileSchema = z.strictObject({
-  id: z.string().regex(/^[a-z][a-z0-9-]*$/),
+  id: NameSchema,
   version: z.string(),
   status: z.enum(['provisional', 'approved']),
-  /** By extension id, whatever that extension needs to draw this look. Only that extension reads it. */
-  looks: z.record(z.string(), z.unknown()),
-  /** Names a shot may ask the camera for. */
-  framings: z.array(z.string()).min(1),
   pacing: z.strictObject({
     leadSeconds: z.number(),
     tailSeconds: z.number(),
@@ -30,57 +29,81 @@ export const ProfileSchema = z.strictObject({
     maximumSeconds: z.number().positive(),
   }),
   /** Used to time words that have not been recorded. */
-  speech: z.strictObject({
-    secondsPerCharacter: z.number().positive(),
-    pauseSeconds: z.record(z.string().length(1), z.number()),
-    volume: ShareSchema,
-  }),
-  type: z.strictObject({
-    family: z.string(),
-    captions: z.strictObject({
-      px: z.number(),
-      weight: z.number(),
-      lineHeight: z.number(),
-      lines: z.int(),
-      place: z.enum(['top', 'bottom']),
-      /** Space between captions and picture, as a share of the type size. */
-      clearance: z.number(),
-      /** In characters. Longer phrases are split; shorter ones run on to the next pause. */
-      longestPhrase: z.int(),
-      shortestPhrase: z.int(),
-    }),
-    labels: z.strictObject({
-      px: z.number(),
-      weight: z.number(),
-      lineHeight: z.number(),
-      /** An average letter, as a share of the type size. */
-      letterWidth: ShareSchema,
-      gapPx: z.number(),
-      widthPx: z.number(),
-    }),
-    /** Words on their own, such as on a title card. Only for a profile whose films write them. */
-    titles: z
-      .strictObject({
-        px: z.number(),
-        weight: z.number(),
-        lineHeight: z.number(),
-        letterWidth: ShareSchema,
-        widthPx: z.number(),
-      })
-      .optional(),
-  }),
-  colour: z.strictObject({ ink: ColourSchema, paper: ColourSchema, stress: ColourSchema }),
+  speech: z
+    .strictObject({
+      secondsPerCharacter: z.number().positive(),
+      pauseSeconds: z.record(z.string().length(1), z.number()),
+      volume: ShareSchema,
+    })
+    .optional(),
+  type: z
+    .strictObject({
+      family: z.string(),
+      captions: z
+        .strictObject({
+          px: z.number(),
+          weight: z.number(),
+          lineHeight: z.number(),
+          lines: z.int(),
+          place: z.enum(['top', 'bottom']),
+          /** Space between captions and picture, as a share of the type size. */
+          clearance: z.number(),
+          /** In characters. Longer phrases are split; shorter ones run on to the next pause. */
+          longestPhrase: z.int(),
+          shortestPhrase: z.int(),
+        })
+        .optional(),
+      labels: z
+        .strictObject({
+          px: z.number(),
+          weight: z.number(),
+          lineHeight: z.number(),
+          /** An average letter, as a share of the type size. */
+          letterWidth: ShareSchema,
+          gapPx: z.number(),
+          widthPx: z.number(),
+        })
+        .optional(),
+      /** Words on their own, such as on a title card. */
+      titles: z
+        .strictObject({
+          px: z.number(),
+          weight: z.number(),
+          lineHeight: z.number(),
+          letterWidth: ShareSchema,
+          widthPx: z.number(),
+        })
+        .optional(),
+    })
+    .optional(),
+  colour: z.strictObject({ ink: ColourSchema, paper: ColourSchema, stress: ColourSchema }).optional(),
   /** When a picture stops being clear enough to ship. */
-  standards: z.strictObject({
-    longestStillSeconds: z.number(),
-    /** A subject may be this much covered, or this much outside the safe area. */
-    mostHidden: ShareSchema,
-    mostOutside: ShareSchema,
-    smallestSubjectPx: z.number(),
-    smallestGapPx: z.number(),
-    /** How much of a label may lie over what the camera is showing. */
-    mostCovering: ShareSchema,
-  }),
+  standards: z
+    .strictObject({
+      longestStillSeconds: z.number(),
+      /** A subject may be this much covered, or this much outside the safe area. */
+      mostHidden: ShareSchema,
+      mostOutside: ShareSchema,
+      smallestSubjectPx: z.number(),
+      smallestGapPx: z.number(),
+      /** How much of a label may lie over what the camera is showing. */
+      mostCovering: ShareSchema,
+    })
+    .optional(),
+  /** By kind of layer, what its films may ask for by name. Only that kind reads it. */
+  layers: z.record(OwnedNameSchema, z.unknown()).default({}),
+  /** By extension, such as `renderer-ink`, whatever it needs to draw this look. Only that extension reads it. */
+  extensions: z.record(NameSchema, z.unknown()).default({}),
+  note: z.string().optional(),
 })
 
 export type Profile = z.infer<typeof ProfileSchema>
+
+/** What a profile says about one extension. Saying nothing, or something else than it needs, is an error. */
+export function partOf<Part>({ id, extensions }: Profile, extension: string, schema: z.ZodType<Part>): Part {
+  const told = lookUp(extensions, extension)
+  if (told === undefined) throw new Error(`the profile "${id}" says nothing about ${extension}, which this film uses`)
+  const part = schema.safeParse(told)
+  if (part.success) return part.data
+  throw new Error(`the profile "${id}" is wrong about ${extension}:\n${z.prettifyError(part.error)}`)
+}

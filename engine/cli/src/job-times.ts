@@ -95,6 +95,7 @@ class SlowedFolder extends ProjectFolder {
 /** Dark and light change places, which no 3D picture depends on. */
 function inAnotherColour(project: Project): Project {
   const { profile } = project
+  if (!profile.colour) throw new Error(`the profile "${profile.id}" has no colours to exchange`)
   const { ink, paper } = profile.colour
   return { ...project, profile: { ...profile, colour: { ...profile.colour, ink: paper, paper: ink } } }
 }

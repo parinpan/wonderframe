@@ -10,10 +10,10 @@ import {
   NarrationTrackSchema,
   type Production,
   ProductionSchema,
-  type Profile,
   type ProjectChoices,
   ProjectSchema,
   type SceneSpeechData,
+  type Style,
   type Words,
   WordsSchema,
 } from '@wonderframe/core'
@@ -54,11 +54,7 @@ export class ProjectFolder {
   }
 
   /** The recorded voice where there is one; otherwise honest silence with estimated timing. */
-  async speech(
-    production: Production,
-    words: Words,
-    pace: Profile['speech'],
-  ): Promise<Record<string, SceneSpeechData>> {
+  async speech(production: Production, words: Words, pace: Style['speech']): Promise<Record<string, SceneSpeechData>> {
     const recorded = (await this.narration())?.scenes ?? {}
     const speech: Record<string, SceneSpeechData> = {}
     for (const { key, text } of spokenLines(production, words)) {

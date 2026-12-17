@@ -114,7 +114,8 @@ export class SceneSpeech {
 /** The fewest lines that fit, with the narrowest width that still gives that few. */
 function evenLines(words: readonly Span[], longest: number): Span[] {
   const fewest = wrap(words, longest).length
-  let width = longest
+  // Nothing is wider than its own words, however long a profile lets a line be.
+  let width = Math.min(longest, (words.at(-1)?.end ?? 0) - (words[0]?.start ?? 0))
   while (width > 1 && wrap(words, width - 1).length === fewest) width -= 1
   return wrap(words, width)
 }

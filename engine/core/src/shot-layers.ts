@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { Catalogue, Driver } from './catalogue'
 import type { Control } from './control-tracks'
-import type { GivenFile, LayerKind, LayerSetting, OpenLayer } from './layer-kind'
+import type { GivenFile, LayerKind, LayerSettingWith, OpenLayer } from './layer-kind'
 import type { Loaded } from './loaded'
 import type { Report } from './moment-track'
 import { lookUp, splitTarget } from './names'
@@ -83,26 +83,35 @@ export class ShotLayers {
       this.report(`the layer "${name}" was not told properly:\n${z.prettifyError(checked.error)}`)
       return undefined
     }
-    const { format } = this.context.style
+    const { format, layers: looks } = this.context.style
+    const look = kind.look?.safeParse(lookUp(looks, kindName) ?? {})
+    if (look?.error) {
+      this.report(`the profile is wrong about layers of the kind "${kindName}":\n${z.prettifyError(look.error)}`)
+      return undefined
+    }
     const area = share ? inPixels(share, format) : wholePicture(format)
     if (Math.min(area.width, area.height) < SMALLEST_PX) this.report(`the layer "${name}" has no room to show`)
-    const open = this.open(kind, checked.data, name, area)
+    const open = this.open(kind, checked.data, { name, area, look: look?.data })
     return open && { name, layer, area, open }
   }
 
   private open(
     kind: LayerKind,
     data: Record<string, unknown>,
-    name: string,
-    { width, height }: Rectangle,
+    {
+      name,
+      area: { width, height },
+      look,
+    }: { readonly name: string; readonly area: Rectangle; readonly look: unknown },
   ): OpenLayer | undefined {
     const { catalogue, style, files } = this.context
-    const setting: LayerSetting = {
+    const setting: LayerSettingWith<unknown> = {
       name,
       // Neither may hold a dot, so no two layers share an id.
       id: `${this.shot.id}.${name}`,
       size: { width, height },
       style,
+      look,
       catalogue,
       file: (path) => lookUp(files, path),
       report: this.report,

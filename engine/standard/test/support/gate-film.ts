@@ -19,7 +19,6 @@ import { annotate, at, attend, run } from './verbs'
 export const gate: Resource = {
   id: 'instrument.gate',
   kind: 'instrument',
-  mood: '',
   version: '1.0.0',
   status: 'provisional',
   summary: 'A gate',
@@ -62,12 +61,20 @@ export const format: Format = {
   safeArea: { left: 120, top: 288, width: 768, height: 960 },
 }
 
-export const profile: Profile = {
+export const profile = {
   id: 'test',
   version: '1.0.0',
   status: 'provisional',
-  looks: {},
-  framings: ['wide', 'near'],
+  layers: {
+    stage: {
+      framings: {
+        wide: { around: 0, above: 10, focal: 50, fstop: 8, fill: 0.9 },
+        near: { around: 5, above: 10, focal: 85, fstop: 4, fill: 0.9 },
+      },
+      creeps: { slow: 0.04 },
+    },
+  },
+  extensions: {},
   pacing: {
     leadSeconds: 0.2,
     tailSeconds: 0.5,
@@ -102,7 +109,7 @@ export const profile: Profile = {
     smallestGapPx: 14,
     mostCovering: 0.1,
   },
-}
+} satisfies Profile
 export const style = fitProfile(profile, format)
 
 export const words: Words = { line: 'Now the {slides}bolt slides away.', tag: 'The bolt' }
@@ -126,12 +133,19 @@ type Shot = Production['shots'][number]
 /** Changes to the shot, or to the stage that is its only layer. */
 export type ShotChange = Partial<Shot> & { readonly set?: object; readonly cast?: object; readonly camera?: object }
 
-export function gateFilm({ set, cast, camera, ...change }: ShotChange = {}): Production {
+const GATE = { gate: { id: 'instrument.gate' } }
+
+export function gateFilm({ set, cast = GATE, camera, ...change }: ShotChange = {}): Production {
+  const [lead] = Object.keys(cast)
   const stage = {
     kind: 'stage',
     set: set ?? { id: 'set.room' },
-    cast: cast ?? { gate: { id: 'instrument.gate' } },
+    cast,
     camera: camera ?? { on: 'gate.whole', framing: 'wide' },
+    light: 'none',
+    lightFor: `${lead}.whole`,
+    guide: 'none',
+    creep: 'none',
   }
   const beats = [
     at(

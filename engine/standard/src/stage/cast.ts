@@ -32,12 +32,6 @@ export class StageCast {
     return Object.keys(this.parts.cast)
   }
 
-  /** What the room is lit for: the whole of the first cast member. */
-  get lead(): string {
-    const [first = this.stage] = this.members
-    return `${first}.whole`
-  }
-
   get controls(): Control[] {
     return this.members.flatMap((alias) =>
       Object.entries(this.resource(alias)?.drivers ?? {}).map(([name, driver]) => ({
@@ -86,7 +80,7 @@ export class StageCast {
     const resource = this.catalogue.find(id)
     if (!resource) {
       this.report(`there is no "${id}" in this project's assets`)
-      return { id, version: '0.0.0', module: '', options }
+      return { id, version: '0.0.0', module: '', options, surfaces: [] }
     }
     for (const [name, value] of Object.entries(options)) {
       if (!lookUp(resource.options, name)?.includes(value)) this.report(`"${alias}" has no option ${name}=${value}`)
@@ -94,6 +88,12 @@ export class StageCast {
     const defaults = Object.fromEntries(
       Object.entries(resource.options).map(([name, values]) => [name, values[0] ?? '']),
     )
-    return { id, version: resource.version, module: resource.module, options: { ...defaults, ...options } }
+    return {
+      id,
+      version: resource.version,
+      module: resource.module,
+      options: { ...defaults, ...options },
+      surfaces: [...new Set(Object.values(resource.slots))].sort(),
+    }
   }
 }

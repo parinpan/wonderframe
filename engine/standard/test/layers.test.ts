@@ -12,7 +12,6 @@ import {
   type OpenLayer,
   type Production,
   ProductionCompiler,
-  type Profile,
   type Sight,
   SurveyReview,
   shareShown,
@@ -26,7 +25,7 @@ import { standard } from './support/standard'
 
 /* Pictures over and beside each other, and what the viewer can still see. */
 
-const TITLES: Profile['type']['titles'] = { px: 80, weight: 600, lineHeight: 1.2, letterWidth: 0.5, widthPx: 760 }
+const TITLES = { px: 80, weight: 600, lineHeight: 1.2, letterWidth: 0.5, widthPx: 760 }
 const style = fitProfile({ ...profile, type: { ...profile.type, titles: TITLES } }, format)
 /** Twice as wide as it is tall. */
 const DRAWING = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"></svg>')
@@ -96,7 +95,13 @@ describe('every layer', () => {
 
   test('may be one of several stages, each with its own camera and cast', () => {
     const right = { left: 0.5, top: 0, width: 0.5, height: 1 }
-    const second = { ...stage, name: 'after', area: right, cast: { other: { id: 'instrument.gate' } } }
+    const second = {
+      ...stage,
+      name: 'after',
+      area: right,
+      cast: { other: { id: 'instrument.gate' } },
+      lightFor: 'other.whole',
+    }
     const shot = shotWith({
       layers: [stage, { ...second, camera: { on: 'other.whole', framing: 'near' } }] as Layer[],
       beats: start({ verb: 'run', target: 'after.orbit', to: 'home', seconds: 1, curve: 'settle' }),
@@ -198,7 +203,13 @@ describe('a subject is judged while the viewer has it', () => {
   ]
   const { cast, ...scene } = stage as Layer & { cast: object }
   const first = { ...scene, cast, area: halves[0] }
-  const second = { ...scene, name: 'after', cast: { other: { id: 'instrument.gate' } }, area: halves[1] }
+  const second = {
+    ...scene,
+    name: 'after',
+    cast: { other: { id: 'instrument.gate' } },
+    lightFor: 'other.whole',
+    area: halves[1],
+  }
   const both = [first, { ...second, camera: { on: 'other.whole', framing: 'near' } }] as Layer[]
   const fade = (layer: string, to: string, seconds = 0.5) => ({
     verb: 'run',
@@ -363,6 +374,7 @@ describe('two stages side by side', () => {
     name: 'after',
     area: { ...upper, top: 0.5 },
     cast: { other: { id: 'instrument.gate' } },
+    lightFor: 'other.whole',
     camera: { on: 'other.whole', framing: 'near' },
   } as Layer
   const plans = (shot: CutShot) => stagesIn(shot).map(({ watch, pictureArea }) => ({ watch, pictureArea }))
@@ -420,6 +432,6 @@ describe('words on their own', () => {
 
   test('need a profile that says how they look', () => {
     const silent = fitProfile(profile, format)
-    expect(() => compile({ layers: [], beats: start(write()) }, silent)).toThrow('nothing about how a title looks')
+    expect(() => compile({ layers: [], beats: start(write()) }, silent)).toThrow('says nothing about type.titles')
   })
 })

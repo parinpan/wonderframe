@@ -11,12 +11,13 @@ import {
   type Survey,
   sightOf,
 } from '@wonderframe/core'
+import type { Started } from './started'
 
 /** A renderer the film chose, at work. */
 export interface Artist extends Pick<Renderer, 'id' | 'draws' | 'player'> {
   /** What the film calls it. */
   readonly name: string
-  readonly session: RenderSession
+  readonly work: Pick<Started<RenderSession>, 'session' | 'objection'>
 }
 
 export interface LookOptions {
@@ -59,9 +60,21 @@ export class LayerWork {
     return [...unshown, ...unplaced]
   }
 
+  /** What the layers ask for that the film's look does not have. */
+  lacks(shot: CutShot): string[] {
+    return shot.layers
+      .filter(({ content }) => !content.source)
+      .flatMap((layer) => {
+        const [artist, ...others] = this.ableTo(layer)
+        if (!artist || others.length > 0 || artist.work.objection) return []
+        return artist.work.session.lacks?.(drawingOf(layer)) ?? []
+      })
+  }
+
   private unmeasurable({ layers, wanted }: CutShot): string[] {
     return layers.flatMap((layer) => {
-      const isMeasured = !layer.content.source && this.ableTo(layer).some(({ session }) => session.places)
+      const isMeasured =
+        !layer.content.source && this.ableTo(layer).some(({ work }) => work.objection || work.session.places)
       return isMeasured ? [] : (wanted[layer.name]?.targets ?? [])
     })
   }
@@ -74,7 +87,7 @@ export class LayerWork {
   /** What a viewer could see of a shot, measured without rendering, and each layer's survey. */
   async survey(shot: CutShot, catalogue: Catalogue, options: LookOptions): Promise<Surveyed> {
     const surveys = await this.byLayer(shot, ({ layer, artist }) =>
-      artist.session.survey(drawingOf(layer), catalogue, options),
+      artist.work.session.survey(drawingOf(layer), catalogue, options),
     )
     return { sight: sightOf(shot, surveys), surveys: Object.values(surveys) }
   }
@@ -83,7 +96,7 @@ export class LayerWork {
   async knownSight(shot: CutShot, catalogue: Catalogue): Promise<Sight | undefined> {
     if (Object.keys(shot.wanted).length > 0) return undefined
     const known = await this.byLayer(shot, async ({ layer, artist }) =>
-      artist.session.kept?.survey(drawingOf(layer), catalogue),
+      artist.work.session.kept?.survey(drawingOf(layer), catalogue),
     )
     const surveys: Record<string, Survey> = {}
     for (const [name, survey] of Object.entries(known)) {
@@ -118,7 +131,7 @@ export class LayerWork {
     for (const layer of shot.layers) {
       const source =
         layer.content.source ??
-        (await this.artistOf(layer).session.draw(drawingOf(layer), catalogue, quality, frames, stop))
+        (await this.artistOf(layer).work.session.draw(drawingOf(layer), catalogue, quality, frames, stop))
       drawn.push({ ...shownAs(layer), source })
     }
     return drawn
@@ -131,7 +144,7 @@ export class LayerWork {
       const { source } = layer.content
       if (source) drawn.push({ ...shownAs(layer), source })
       else {
-        const { kept } = this.artistOf(layer).session
+        const { kept } = this.artistOf(layer).work.session
         const pictures = await kept?.pictures(drawingOf(layer), catalogue, shot.durationInFrames)
         if (pictures) drawn.push({ ...shownAs(layer), ...pictures })
       }
@@ -173,11 +186,12 @@ export function drawingOf({ kind, content }: LayerPlan) {
 }
 
 function placesFrom(
-  { layer, artist: { session } }: Commission,
+  { layer, artist: { work } }: Commission,
   catalogue: Catalogue,
   targets: readonly string[],
   isKeptEnough: boolean,
 ): Promise<MeasuredPlaces | undefined> | undefined {
+  const { session } = work
   const drawing = drawingOf(layer)
   return isKeptEnough
     ? session.kept?.places(drawing, catalogue, targets)

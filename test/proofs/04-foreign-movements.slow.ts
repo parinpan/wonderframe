@@ -1,7 +1,7 @@
 import type { Action } from '@wonderframe/core'
 import { stagesIn } from '@wonderframe/standard'
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { InventedWorkspace } from './support/invented-workspace'
+import { DAYLIGHT, InventedWorkspace } from './support/invented-workspace'
 
 /*
  * Proof 4, in the 3D renderer: a phrase, a verb, a curve and a camera move that nobody here has heard of work in
@@ -72,7 +72,7 @@ beforeAll(async () => {
     seconds: 2,
   }
   workspace = await InventedWorkspace.of(Object.entries(FILMS).map(([id, actions]) => ({ id, actions, ...chosen })))
-  await workspace.plantDaylight()
+  await workspace.plantProfile(DAYLIGHT)
   await workspace.plantPack('tricks', ADDS, FILES)
 })
 afterAll(() => workspace.remove())

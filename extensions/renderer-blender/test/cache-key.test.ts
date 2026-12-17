@@ -5,15 +5,30 @@ import { RenderCache } from '@wonderframe/cache'
 import { Catalogue, type Quality, type Resource } from '@wonderframe/core'
 import { STAGE, type StagePlan } from '@wonderframe/standard'
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { BlenderRenderer } from '../src'
+import { BlenderLook, BlenderLookSchema, BlenderRenderer } from '../src'
 
 const FILES = {
   'pack/blender/shapes/__init__.py': '',
   'pack/blender/shapes/ball.py': 'from engine import geometry\n',
   'pack/blender/shapes/room.py': 'from engine import geometry\n',
-  'look/a_look/__init__.py': 'from .look import Look\n',
-  'look/a_look/look.py': 'from . import paint\n',
-  'look/a_look/paint.py': 'from engine.shader import Shader\n',
+  'look/look/__init__.py': '',
+  'look/look/paint.py': 'from engine.shader import Shader\n',
+  'look/look/surfaces/__init__.py': '',
+  'look/look/surfaces/clay.py': 'from ..paint import Shader\n',
+  'look/look/surfaces/glass.py': '',
+  'look/look/lights/__init__.py': '',
+  'look/look/lights/candle.py': '',
+  'look/look/lights/noon.py': '',
+}
+const LOOK = {
+  recipes: './look',
+  palette: { rust: '#aa4422', sky: '#88aaff' },
+  grade: { viewTransform: 'AgX', contrast: 'None', shutter: 0, bloomStrength: 0, bloomSize: 0, bloomThreshold: 1 },
+  apertureBlades: 0,
+  surfaces: { coat: { recipe: 'clay', colour: 'rust' }, pane: { recipe: 'glass', colour: 'sky' } },
+  lights: { evening: { recipe: 'candle', power: 4 }, midday: { recipe: 'noon', power: 900 } },
+  guides: { lamp: null },
+  lamps: null,
 }
 const catalogue = new Catalogue([] as Resource[])
 
@@ -22,8 +37,10 @@ let copy = ''
 const scene = {
   id: 'one',
   name: 'stage',
-  set: { id: 'set.room', version: '1.0.0', module: 'shapes.room', options: {} },
-  cast: { ball: { id: 'thing.ball', version: '1.0.0', module: 'shapes.ball', options: {} } },
+  set: { id: 'set.room', version: '1.0.0', module: 'shapes.room', options: {}, surfaces: [] },
+  cast: { ball: { id: 'thing.ball', version: '1.0.0', module: 'shapes.ball', options: {}, surfaces: ['coat'] } },
+  light: 'evening',
+  guide: 'lamp',
 } as unknown as StagePlan
 
 beforeEach(async () => {
@@ -37,19 +54,19 @@ beforeEach(async () => {
 afterEach(() => rm(copy, { recursive: true }))
 
 /** A new one each time, as each command has: within one command, nothing it has read can change. */
-const renderer = () =>
+const renderer = (look: object = LOOK) =>
   new BlenderRenderer({
     // `echo` stands in for Blender: only its version line is asked for.
     blenderPath: '/bin/echo',
     root: copy,
     enginePath: join(copy, 'renderer'),
     assets: [{ id: 'shapes', path: join(copy, 'pack') }],
-    look: { path: join(copy, 'look'), package: 'a_look' },
+    look: new BlenderLook('invented', BlenderLookSchema.parse(look), copy),
     cacheFolder: join(copy, 'cache'),
   })
 
-const key = async (shot = scene, quality: Quality = 'final') =>
-  (await renderer().identify('plates', shot, catalogue, quality)).key
+const key = async (shot = scene, quality: Quality = 'final', look?: object) =>
+  (await renderer(look).identify('plates', shot, catalogue, quality)).key
 const edit = async (file: string) =>
   writeFile(join(copy, file), `${await readFile(join(copy, file), 'utf8')}\n# touched\n`)
 
@@ -58,7 +75,9 @@ test.each([
   'pack/blender/shapes/room.py',
   'renderer/engine/camera.py',
   'renderer/engine/rendering.py',
-  'look/a_look/paint.py',
+  'look/look/paint.py',
+  'look/look/surfaces/clay.py',
+  'look/look/lights/candle.py',
 ])('a change to %s re-renders a shot that uses it', async (file) => {
   const before = await key()
   await edit(file)
@@ -69,7 +88,42 @@ test('a change to something the shot does not use keeps its plates', async () =>
   const before = await key()
   await writeFile(join(copy, 'pack/blender/shapes/windmill.py'), 'from engine import geometry\n')
   await edit('renderer/engine/survey.py')
+  await edit('look/look/surfaces/glass.py')
+  await edit('look/look/lights/noon.py')
   expect(await key()).toBe(before)
+})
+
+test('of a look, only what a shot uses is in its key', async () => {
+  const before = await key()
+  const { palette, surfaces, lights } = LOOK
+  const same = [
+    { ...LOOK, palette: { ...palette, sky: '#000000', moss: '#335522' } },
+    { ...LOOK, surfaces: { ...surfaces, pane: { recipe: 'clay', colour: 'rust' }, rope: { recipe: 'clay' } } },
+    { ...LOOK, lights: { ...lights, midday: { recipe: 'noon', power: 1 } }, guides: { lamp: null, arrow: null } },
+  ]
+  for (const look of same) expect(await key(scene, 'final', look)).toBe(before)
+  const different = [
+    { ...LOOK, palette: { ...palette, rust: '#aa4423' } },
+    { ...LOOK, surfaces: { ...surfaces, coat: { recipe: 'clay', colour: 'rust', scale: 2 } } },
+    { ...LOOK, lights: { ...lights, evening: { recipe: 'candle', power: 5 } } },
+    { ...LOOK, apertureBlades: 5 },
+  ]
+  for (const look of different) expect(await key(scene, 'final', look)).not.toBe(before)
+})
+
+test('a look says which surfaces, lights and guides it lacks, all at once', () => {
+  const { surfaces: _, ...rest } = LOOK
+  const bare = new BlenderLook('bare', BlenderLookSchema.parse({ ...rest, surfaces: {} }), copy)
+  expect(bare.lacks({ ...scene, light: 'dawn', guide: 'arrow' })).toEqual([
+    'the profile "bare" has no surface "coat"; it has none',
+    'the profile "bare" has no light "dawn"; it has evening, midday',
+    'the profile "bare" has no guide "arrow"; it has lamp',
+  ])
+  expect(bare.lacks({ ...scene, cast: {}, light: null, guide: null })).toEqual([])
+  const any = new BlenderLook('any', BlenderLookSchema.parse({ ...rest, surfaces: { '*': { recipe: 'clay' } } }), copy)
+  expect(any.lacks(scene)).toEqual([])
+  const misspelt = { ...LOOK, surfaces: { coat: { recipe: 'clay', colour: 'rusty' } } }
+  expect(() => new BlenderLook('odd', BlenderLookSchema.parse(misspelt), copy).for(scene)).toThrow(/no colour "rusty"/)
 })
 
 test('undoing a change finds the old plates again', async () => {

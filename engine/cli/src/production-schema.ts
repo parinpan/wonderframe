@@ -28,7 +28,7 @@ type Shape = z.core.JSONSchema.BaseSchema
 
 /** The shape of a production for an editor, with the names that exist in this one project. */
 export function productionSchemaFor(names: KnownNames): object {
-  const { production, catalogue, words, style, library, loaded } = names
+  const { production, catalogue, words, library, loaded } = names
   // What is wrong with a layer is for `wf check` to say. Here it only offers fewer names.
   const layers = production.shots.flatMap((shot) => new ShotLayers(shot, names, () => undefined))
   const controls = layers.flatMap((layer) => layer.controls)
@@ -36,11 +36,12 @@ export function productionSchemaFor(names: KnownNames): object {
     Anchor: layers.flatMap(({ all }) => all.flatMap(({ open }) => open.parts)),
     Control: controls.map(({ target }) => target),
     Position: controls.flatMap(({ driver }) => Object.keys(driver.positions)),
-    Framing: style.framings,
     WordsKey: Object.keys(words),
     ResourceId: catalogue.all.map(({ id }) => id),
     CurveName: library.curveNames,
   }
+
+  const named = layers.flatMap(({ all }) => all.flatMap(({ open }) => Object.entries(open.names ?? {})))
 
   const schema = jsonOf(ProductionSchema)
   const definitions: Record<string, Shape> = { ...schema.$defs }
@@ -53,7 +54,7 @@ export function productionSchemaFor(names: KnownNames): object {
     definitions,
     layerShape,
   )
-  for (const [id, offered] of Object.entries(known)) {
+  for (const [id, offered] of [...Object.entries(known), ...byName(named)]) {
     if (offered.length > 0 && definitions[id]) definitions[id] = { enum: [...new Set(offered)].sort() }
   }
   return { ...schema, $defs: definitions }
@@ -79,6 +80,13 @@ function oneOf(
     return { ...own, properties, required: [key, ...(own.required ?? [])] }
   })
   return { anyOf: shapes }
+}
+
+/** Everything that any layer offers under one name, together. */
+function byName(offers: readonly (readonly [string, readonly string[]])[]): Map<string, string[]> {
+  const all = new Map<string, string[]>()
+  for (const [id, offered] of offers) all.set(id, [...(all.get(id) ?? []), ...offered])
+  return all
 }
 
 /** As a person writes it, before a verb turns it into anything else. */

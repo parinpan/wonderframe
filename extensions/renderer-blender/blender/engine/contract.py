@@ -35,7 +35,6 @@ class Contract:
     options: dict[str, tuple[str, ...]] = field(default_factory=dict)  # the first value is the default
     reveals: dict[str, dict[str, tuple[str, str]]] = field(default_factory=dict)  # anchor -> style -> driver, position
     slots: dict[str, str] = field(default_factory=dict)  # part -> what its surface is for; the look decides the rest
-    mood: str = ""  # for sets: the kind of light to ask the look for
     data: tuple[str, ...] = ()  # files it opens, relative to its own folder
     sources: tuple[str, ...] = ()
 

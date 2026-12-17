@@ -1,7 +1,10 @@
 """A resolved shot, as the compiler describes it. The only place that reads its JSON."""
 
+import math
 from dataclasses import dataclass
 from typing import Any, Self
+
+from mathutils import Vector
 
 type Plan = dict[str, Any]
 
@@ -63,13 +66,30 @@ class Glance:
 
 
 @dataclass(frozen=True)
+class Framing:
+    """How to look at a subject."""
+
+    around: float  # degrees
+    above: float  # degrees
+    focal: float
+    fstop: float
+    fill: float  # the share of the picture area the subject takes
+
+    @property
+    def away(self) -> Vector:
+        """The direction from the subject back to the camera."""
+        around, above = math.radians(self.around), math.radians(self.above)
+        return Vector((math.sin(around) * math.cos(above), -math.cos(around) * math.cos(above), math.sin(above)))
+
+
+@dataclass(frozen=True)
 class CameraMove:
     """The camera travelling to a framing of an anchor."""
 
     frame: int
     length: int
     on: str
-    framing: str
+    framing: Framing
     progress: Track
 
 
@@ -85,7 +105,8 @@ class Shot:
     picture_area: Area
     set: Part
     cast: dict[str, Part]
-    stage_for: str
+    light_for: str
+    creep: float  # how much closer the camera comes from start to end
     controls: dict[str, dict[str, Track]]
     around: dict[str, Track]
     camera: tuple[CameraMove, ...]
@@ -112,13 +133,16 @@ class Shot:
             picture_area=Area(**plan["pictureArea"]),
             set=Part.from_plan(plan["set"]),
             cast={alias: Part.from_plan(part) for alias, part in plan["cast"].items()},
-            stage_for=plan["stageFor"],
+            light_for=plan["lightFor"],
+            creep=plan["creep"],
             controls={
                 alias: {name.replace("-", "_"): track(values) for name, values in controls.items()}
                 for alias, controls in plan["controls"].items()
             },
             around={name: track(values) for name, values in plan["around"].items()},
-            camera=tuple(CameraMove(**travelling(move)) for move in plan["camera"]),
+            camera=tuple(
+                CameraMove(**{**travelling(move), "framing": Framing(**move["framing"])}) for move in plan["camera"]
+            ),
             attention=tuple(Glance(**travelling(glance)) for glance in plan["attention"]),
             elapsed=track(plan["elapsed"]),
             watch=tuple(plan["watch"]),
