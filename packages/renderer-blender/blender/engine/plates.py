@@ -1,45 +1,56 @@
 """Renders frames of one shot: plates, style stills, storyboard panels, or a .blend to open."""
 
-import os
 import time
+from pathlib import Path
+from typing import Any
 
 import bpy
 
-from . import finish
+from . import rendering
 from .ledger import Ledger
+from .progress import say
+from .rendering import Quality
+from .shot import Shot
 from .stage import Stage
 
+FRAMES_BETWEEN_REPORTS = 15
 
-def main(job, started):
+
+def main(job: dict[str, Any], started: float) -> None:
+    """Build the shot, then render the frames asked for or save it to open."""
     ledger = Ledger(job["root"], job["dependencies"])
-    shot, quality = job["shot"], job["quality"]
-    scene = finish.new_scene(shot["size"], shot["fps"], quality["percent"])
-    stage = Stage(scene, shot, job["profile"])
-    if quality["engine"] == "workbench":
-        finish.workbench(scene)
-    else:
-        finish.cycles(scene, quality["samples"])
-        finish.bloom(scene, stage.look.bloom)
+    shot, quality = Shot.from_plan(job["shot"]), Quality(**job["quality"])
+    scene = _build(shot, quality, job["profile"])
     ledger.check()
-    print(f"WF {shot['id']} built in {time.time() - started:.1f}s", flush=True)
-    if job.get("save"):
+    say(f"{shot.id} built in {time.time() - started:.1f}s")
+    if "save" in job:
         scene.frame_set(0)
         bpy.ops.wm.save_as_mainfile(filepath=job["save"])
-        return
-    out = job["folder"]
-    os.makedirs(out, exist_ok=True)
-    missing = [frame for frame in job["frames"] if not os.path.exists(plate(out, frame))]
-    if missing and quality["engine"] == "cycles":
-        finish.warm_up(scene, out)
-    for count, frame in enumerate(missing, 1):
+    else:
+        _render(scene, shot, quality, Path(job["folder"]), job["frames"])
+
+
+def _build(shot: Shot, quality: Quality, profile: str) -> bpy.types.Scene:
+    scene = rendering.new_scene(shot, quality.percent)
+    stage = Stage(scene, shot, profile)
+    if quality.engine == "workbench":
+        rendering.use_workbench(scene)
+    else:
+        rendering.use_cycles(scene, quality.samples)
+        rendering.add_bloom(scene, stage.look.bloom)
+    return scene
+
+
+def _render(scene: bpy.types.Scene, shot: Shot, quality: Quality, folder: Path, frames: list[int]) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    if quality.engine == "cycles":
+        rendering.warm_up(scene, folder)
+    for count, frame in enumerate(frames, 1):
         began = time.time()
+        name = f"{frame:04d}.png"
         # A partial name, so an interrupted write is never mistaken for a plate.
-        partial = os.path.join(out, f"partial-{frame:04d}.png")
-        finish.still(scene, partial, frame)
-        os.replace(partial, plate(out, frame))
-        if count % 15 == 0 or count == len(missing) or quality["percent"] == 100:
-            print(f"WF {shot['id']} {count}/{len(missing)} {time.time() - began:.1f}s", flush=True)
-
-
-def plate(folder, frame):
-    return os.path.join(folder, f"{frame:04d}.png")
+        partial = folder / f"partial-{name}"
+        rendering.render_still(scene, partial, frame)
+        partial.replace(folder / name)
+        if count % FRAMES_BETWEEN_REPORTS == 0 or count == len(frames) or quality.percent == 100:
+            say(f"{shot.id} {count}/{len(frames)} {time.time() - began:.1f}s")

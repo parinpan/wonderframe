@@ -1,5 +1,5 @@
 import { Audio } from '@remotion/media'
-import type { Cut, CutShot, Profile, Survey } from '@wonderframe/core/production'
+import { type Cut, type CutShot, type Profile, plateName, type Survey } from '@wonderframe/core/production'
 import { AbsoluteFill, Img, Sequence, staticFile, useCurrentFrame } from 'remotion'
 import { Captions } from './captions'
 import { FilmFinish } from './film-finish'
@@ -16,8 +16,8 @@ export type ProductionProps = {
 }
 
 function Plate({ folder }: { folder: string }) {
-  const name = `${String(useCurrentFrame()).padStart(4, '0')}.png`
-  return <Img src={staticFile(`${folder}/${name}`)} style={{ width: '100%', height: '100%' }} />
+  const frame = useCurrentFrame()
+  return <Img src={staticFile(`${folder}/${plateName(frame)}`)} style={{ width: '100%', height: '100%' }} />
 }
 
 function Words({ shot, survey, profile }: { shot: CutShot; survey: Survey | undefined; profile: Profile }) {
@@ -44,7 +44,12 @@ export function ProductionVideo({ cut, surveys, profile, plates }: ProductionPro
       {cut.shots.map((shot, index) => {
         const survey = surveys[index]
         return (
-          <Sequence key={shot.scene.id} name={`${shot.scene.id} words`} from={shot.startFrame} durationInFrames={shot.scene.durationInFrames}>
+          <Sequence
+            key={shot.scene.id}
+            name={`${shot.scene.id} words`}
+            from={shot.startFrame}
+            durationInFrames={shot.scene.durationInFrames}
+          >
             <Words shot={shot} survey={survey} profile={profile} />
             {shot.speech.audioFile && (
               <Sequence name="narration" from={shot.speechFrame} layout="none">

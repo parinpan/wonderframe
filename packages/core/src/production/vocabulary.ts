@@ -9,11 +9,15 @@ export interface ResourceNames {
 }
 export type Names = Readonly<Record<string, ResourceNames>>
 
-type Part<N extends Names> = { [Id in keyof N & string]: Id | { readonly id: Id; readonly options: Partial<N[Id]['options']> } }[keyof N & string]
+type Part<N extends Names> = {
+  [Id in keyof N & string]: Id | { readonly id: Id; readonly options: Partial<N[Id]['options']> }
+}[keyof N & string]
 type IdOf<P> = P extends { readonly id: infer Id extends string } ? Id : P extends string ? P : never
 type Cast<N extends Names> = Readonly<Record<string, Part<N>>>
 type AnchorOf<N extends Names, C> = { [A in keyof C & string]: `${A}.${N[IdOf<C[A]>]['anchors']}` }[keyof C & string]
-type DriverOf<N extends Names, C> = { [A in keyof C & string]: `${A}.${keyof N[IdOf<C[A]>]['drivers'] & string}` }[keyof C & string]
+type DriverOf<N extends Names, C> = {
+  [A in keyof C & string]: `${A}.${keyof N[IdOf<C[A]>]['drivers'] & string}`
+}[keyof C & string]
 
 type Attend = Extract<Action, { verb: 'attend' }>
 type Run = Extract<Action, { verb: 'run' }>
@@ -51,7 +55,11 @@ export function annotate<const T extends string>(
 }
 
 /** Travel to a new view during a shot. */
-export function moveCamera<const T extends string>(on: T, framing: string, options: Paced = {}): CameraMove & { readonly on: T } {
+export function moveCamera<const T extends string>(
+  on: T,
+  framing: string,
+  options: Paced = {},
+): CameraMove & { readonly on: T } {
   return { verb: 'camera', on, framing, ...options }
 }
 
@@ -95,6 +103,9 @@ export function typedShot<N extends Names>() {
   }
 }
 
-export function production(id: string, options: { readonly maximumSeconds?: number; readonly shots: readonly Shot[] }): Production {
+export function production(
+  id: string,
+  options: { readonly maximumSeconds?: number; readonly shots: readonly Shot[] },
+): Production {
   return { id, ...options, shots: [...options.shots] }
 }

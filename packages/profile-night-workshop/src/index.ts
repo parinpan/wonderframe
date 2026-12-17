@@ -22,6 +22,7 @@ export const nightWorkshop: Profile = {
     cameraSeconds: 1.3,
     attentionSeconds: 0.5,
     longestStillSeconds: 1.8,
+    readingSeconds: 1,
   },
   length: { targetSeconds: 90, maximumSeconds: 120 },
   type: {
@@ -32,6 +33,7 @@ export const nightWorkshop: Profile = {
     captionLines: 2,
     labelPx: 48,
     labelWeight: 640,
+    labelLineHeight: 1.15,
   },
   colour: { ink: '#0b1622', paper: '#f3ecdd', stress: '#f0a93b' },
   finish: { grain: 0.055, vignette: 0.34 },

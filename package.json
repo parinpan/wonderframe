@@ -16,9 +16,14 @@
     "studio": "npm run studio --workspace @wonderframe/studio",
     "wf": "tsx packages/pipeline/src/cli.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "lint": "biome check && npm run ruff -- check && npm run ruff -- format --check",
+    "format": "biome check --write && npm run ruff -- check --fix && npm run ruff -- format",
+    "ruff": "uv tool run ruff@0.17.7",
+    "check": "npm run lint && npm run typecheck && npm test"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

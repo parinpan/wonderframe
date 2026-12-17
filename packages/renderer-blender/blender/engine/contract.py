@@ -1,23 +1,42 @@
 """What a reusable resource promises: the names a production may use, and what each one does."""
 
-import inspect
-import sys
+import importlib
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
-from pathlib import Path
+from typing import Any, Protocol
+
+import bpy
 
 KINDS = ("instrument", "set", "character", "behaviour")
 
 # Every surface an asset may ask for. A profile decides what each one looks like.
 ROLES = (
-    "structure", "structure-cut",    # the body of a thing, and the face where it was cut open
-    "mechanism", "mechanism-cut",    # parts that move or measure
-    "pair-a", "pair-b",              # two things the viewer must tell apart
-    "attention",                     # the one thing the viewer must follow
-    "metal-bright", "metal-fine",    # load-bearing metal; springs and wire
-    "timber", "wall", "ware-a", "ware-b", "ware-c", "flame",
+    "structure",  # the body of a thing
+    "structure-cut",  # and the face where it was cut open
+    "mechanism",  # parts that move or measure
+    "mechanism-cut",
+    "pair-a",  # two things the viewer must tell apart
+    "pair-b",
+    "attention",  # the one thing the viewer must follow
+    "metal-bright",  # load-bearing metal
+    "metal-fine",  # springs and wire
+    "timber",
+    "wall",
+    "ware-a",
+    "ware-b",
+    "ware-c",
+    "flame",
 )
 
-CATALOGUE = {}
+
+class Look(Protocol):
+    """What a resource may ask of the creative profile."""
+
+    def surface(self, role: str, name: str | None = None, **grain: str) -> bpy.types.Material:
+        """Find or make the material for a role."""
+
+    def lamp(self, location: tuple[float, float, float], power: float, radius: float) -> None:
+        """Place a small practical light."""
 
 
 @dataclass(frozen=True)
@@ -25,81 +44,78 @@ class Driver:
     """A control from 0 to 1. `positions` names the values worth stopping at."""
 
     summary: str
-    positions: dict
+    positions: dict[str, float]
     start: str
     seconds: float = 1.0
     ease: str = "settle"
-    # Set when moving this control bends the facts, so the production must declare it.
+    # Set when moving this control bends the facts. The production's fact sheet must repeat it.
     declare: str = ""
 
 
 @dataclass(frozen=True)
-class Anchor:
-    """A named place. It is wherever its parts are, so it can never drift from them."""
+class Contract:
+    """Everything a resource publishes. The catalogue is written from this, so it cannot drift."""
 
+    id: str
+    version: str
     summary: str
+    tags: tuple[str, ...]
+    status: str = "provisional"
+    anchors: dict[str, str] = field(default_factory=dict)  # name -> what it is
+    drivers: dict[str, Driver] = field(default_factory=dict)
+    options: dict[str, tuple[str, ...]] = field(default_factory=dict)  # the first value is the default
+    reveals: dict[str, dict[str, tuple[str, str]]] = field(default_factory=dict)  # anchor -> style -> driver, position
+    slots: dict[str, str] = field(default_factory=dict)  # part -> role
+    data: tuple[str, ...] = ()  # files it opens, relative to its own folder
+    sources: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.kind not in KINDS:
+            raise ValueError(f"{self.id}: unknown kind {self.kind}")
+        unknown = set(self.slots.values()) - set(ROLES)
+        if unknown:
+            raise ValueError(f"{self.id}: no such role {sorted(unknown)}")
+        for anchor, styles in self.reveals.items():
+            for driver, position in styles.values():
+                if anchor not in self.anchors or position not in self.drivers[driver].positions:
+                    raise ValueError(f"{self.id}: reveal of {anchor} names something it does not have")
+
+    @property
+    def kind(self) -> str:
+        """The first word of the id."""
+        return self.id.split(".")[0]
 
 
 @dataclass(frozen=True)
 class Resource:
-    id: str
-    kind: str
-    version: str
-    status: str
-    summary: str
-    tags: tuple
+    """A contract, and the class that keeps it."""
+
+    contract: Contract
     module: str
-    anchors: dict
-    drivers: dict
-    options: dict  # name -> allowed values, the first being the default
-    reveals: dict  # anchor -> style -> [driver, position]
-    slots: dict    # part -> role
-    data: tuple    # files this resource opens, relative to its own folder
-    sources: tuple
-    build: type = field(repr=False, compare=False)
+    build: Callable[..., Any]
+
+    def as_row(self) -> dict[str, Any]:
+        """Describe it for the catalogue."""
+        return {**asdict(self.contract), "kind": self.contract.kind, "module": self.module}
 
 
-def resource(id, version, summary, *, tags=(), status="provisional", anchors=None, drivers=None, options=None, reveals=None, slots=None, data=(), sources=()):
-    def tag(target):
-        kind = id.split(".")[0]
-        if kind not in KINDS:
-            raise ValueError(f"{id}: unknown kind {kind}")
-        if id in CATALOGUE and CATALOGUE[id].module != target.__module__:
-            raise ValueError(f"{id} is registered twice")
-        unknown = set((slots or {}).values()) - set(ROLES)
-        if unknown:
-            raise ValueError(f"{id}: no such role {sorted(unknown)}")
-        for anchor, styles in (reveals or {}).items():
-            for driver, position in styles.values():
-                if anchor not in anchors or position not in drivers[driver].positions:
-                    raise ValueError(f"{id}: reveal of {anchor} names something it does not have")
-        CATALOGUE[id] = Resource(id, kind, version, status, summary, tuple(tags), target.__module__, anchors or {}, drivers or {}, options or {}, reveals or {}, slots or {}, tuple(data), tuple(sources), target)
-        return target
-
-    return tag
+REGISTERED: dict[str, Resource] = {}
 
 
-def find(id, module):
-    """The module is named by the catalogue, so only the resources a shot uses are loaded."""
-    __import__(module)
-    return CATALOGUE[id]
+def resource[Built](contract: Contract) -> Callable[[type[Built]], type[Built]]:
+    """Publish a class as a library resource."""
+
+    def publish(build: type[Built]) -> type[Built]:
+        known = REGISTERED.get(contract.id)
+        if known and known.module != build.__module__:
+            raise ValueError(f"{contract.id} is registered twice")
+        REGISTERED[contract.id] = Resource(contract, build.__module__, build)
+        return build
+
+    return publish
 
 
-def data_files(entry):
-    folder = Path(inspect.getfile(sys.modules[entry.module])).parent
-    return [folder / name for name in entry.data]
-
-
-def as_rows():
-    rows = []
-    for key in sorted(CATALOGUE):
-        row = asdict_without_build(CATALOGUE[key])
-        rows.append(row)
-    return rows
-
-
-def asdict_without_build(entry):
-    values = {name: getattr(entry, name) for name in entry.__dataclass_fields__ if name != "build"}
-    values["anchors"] = {name: anchor.summary for name, anchor in entry.anchors.items()}
-    values["drivers"] = {name: asdict(driver) for name, driver in entry.drivers.items()}
-    return values
+def find(resource_id: str, module: str) -> Resource:
+    """Load one resource. The plan names its module, so nothing else in the library is imported."""
+    importlib.import_module(module)
+    return REGISTERED[resource_id]

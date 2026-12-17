@@ -7,7 +7,10 @@ export function FilmFinish({ profile: { colour, finish } }: { profile: Profile }
   return (
     <>
       <AbsoluteFill
-        style={{ background: `radial-gradient(ellipse 78% 70% at 50% 48%, transparent 55%, ${colour.ink})`, opacity: finish.vignette }}
+        style={{
+          background: `radial-gradient(ellipse 78% 70% at 50% 48%, transparent 55%, ${colour.ink})`,
+          opacity: finish.vignette,
+        }}
       />
       <AbsoluteFill style={{ mixBlendMode: 'overlay', opacity: finish.grain * 4 }}>
         <svg width="100%" height="100%">

@@ -1,0 +1,35 @@
+# Python runs inside Blender 5.3, which ships Python 3.13.
+required-version = "==0.17.7"
+target-version = "py313"
+line-length = 120
+src = ["packages/renderer-blender/blender", "packages/library/blender", "packages/profile-night-workshop/blender"]
+# The first engine made the Moon videos. Its files are kept exactly as they were.
+extend-exclude = ["packages/film", "packages/assets", "episodes", "references", "out", ".wonderframe", "*.md"]
+
+[lint]
+select = [
+  "E", "W", "F",   # errors and unused names
+  "I",             # import order
+  "N",             # naming
+  "D",             # every public thing says what it is for
+  "ANN",           # typed signatures
+  "B", "A",        # likely bugs, shadowed builtins
+  "C4", "SIM", "RET", "PIE", "PERF", "UP", "FURB",
+  "C90", "PLR",    # small, simple functions
+  "PLC", "PLE", "PLW",
+  "ERA", "T20", "PTH", "TRY", "BLE", "RUF", "PGH",
+]
+ignore = [
+  "D105", "D107",  # the class says it
+  "D203", "D213",  # the other half of two opposite pairs
+  "D401",          # a summary may describe, not only command
+  "COM812",        # the formatter owns commas
+  "TRY003",        # an error should say what is wrong, where it is raised
+  "PLR2004",       # geometry is full of numbers that are clear in place
+]
+
+[lint.mccabe]
+max-complexity = 8
+
+[lint.pylint]
+max-args = 8

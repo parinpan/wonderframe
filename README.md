@@ -12,7 +12,7 @@ npm install
 npm run wf render moon-same-side
 ```
 
-The first episode, *Why we only see one side of the Moon*, lands in `out/moon-same-side.mp4`.
+The first episode, _Why we only see one side of the Moon_, lands in `out/moon-same-side.mp4`.
 
 To render the vertical proof (over an hour at full quality; add `-- --draft` for a quick look):
 
@@ -20,14 +20,14 @@ To render the vertical proof (over an hour at full quality; add `-- --draft` for
 npm run wf film moon-same-side proof
 ```
 
-| Package | Role |
-|---|---|
-| `@wonderframe/core` | Episode, asset, fact and narration formats; the timeline |
-| `@wonderframe/style` | Colour, light, materials, lenses, motion, type, voice (**provisional**) |
-| `@wonderframe/assets` | Blender scripts, GLB models, manifests, typed registry |
-| `@wonderframe/stage` | Scene templates, characters, camera, captions |
-| `@wonderframe/film` | Vertical films: the Blender kit, versioned creative library, cut, captions and finish |
-| `@wonderframe/pipeline` | The `wf` command: assets, narrate, check, stills, render, film, library |
+| Package                 | Role                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------- |
+| `@wonderframe/core`     | Episode, asset, fact and narration formats; the timeline                              |
+| `@wonderframe/style`    | Colour, light, materials, lenses, motion, type, voice (**provisional**)               |
+| `@wonderframe/assets`   | Blender scripts, GLB models, manifests, typed registry                                |
+| `@wonderframe/stage`    | Scene templates, characters, camera, captions                                         |
+| `@wonderframe/film`     | Vertical films: the Blender kit, versioned creative library, cut, captions and finish |
+| `@wonderframe/pipeline` | The `wf` command: assets, narrate, check, stills, render, film, library               |
 
 - [Getting started](docs/getting-started.md)
 - [Extending](docs/extending.md)

@@ -1,4 +1,4 @@
-// Written by `wf library --refresh`. Do not edit.
+// Written by `wf resources --refresh`. Do not edit.
 export type LibraryNames = {
   'instrument.padlock': {
     anchors: 'whole' | 'case' | 'body' | 'works' | 'pins' | 'key-pins' | 'driver-pins' | 'shear-line' | 'key' | 'latch' | 'shackle'

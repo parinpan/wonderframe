@@ -26,7 +26,12 @@ const ResourceSchema = z.strictObject({
   sources: z.array(z.string()),
 })
 
-export const CatalogueSchema = z.strictObject({ roles: z.array(z.string()), resources: z.array(ResourceSchema) })
+export const CatalogueSchema = z.strictObject({
+  /** Fingerprint of the Python this was read from, so a stale catalogue is noticed. */
+  sourceHash: z.string(),
+  roles: z.array(z.string()),
+  resources: z.array(ResourceSchema),
+})
 export type Resource = z.infer<typeof ResourceSchema>
 export type Driver = z.infer<typeof DriverSchema>
 
@@ -63,6 +68,6 @@ export class Catalogue {
     options: ${fields(Object.entries(options))}
   }`,
     )
-    return `// Written by \`wf library --refresh\`. Do not edit.\nexport type LibraryNames = {\n${rows.join('\n')}\n}\n`
+    return `// Written by \`wf resources --refresh\`. Do not edit.\nexport type LibraryNames = {\n${rows.join('\n')}\n}\n`
   }
 }

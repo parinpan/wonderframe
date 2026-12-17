@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { Rectangle } from './rectangle'
 
 const ColourSchema = z.string().regex(/^#[0-9a-f]{6}$/)
 
@@ -25,6 +26,8 @@ export const ProfileSchema = z.strictObject({
     cameraSeconds: z.number(),
     attentionSeconds: z.number(),
     longestStillSeconds: z.number(),
+    /** The least time a label needs to be read. */
+    readingSeconds: z.number(),
   }),
   length: z.strictObject({ targetSeconds: z.number(), maximumSeconds: z.number() }),
   type: z.strictObject({
@@ -35,6 +38,7 @@ export const ProfileSchema = z.strictObject({
     captionLines: z.int(),
     labelPx: z.number(),
     labelWeight: z.number(),
+    labelLineHeight: z.number(),
   }),
   colour: z.strictObject({ ink: ColourSchema, paper: ColourSchema, stress: ColourSchema }),
   finish: z.strictObject({ grain: z.number(), vignette: z.number() }),
@@ -43,16 +47,18 @@ export const ProfileSchema = z.strictObject({
 
 export type Profile = z.infer<typeof ProfileSchema>
 
-export interface Rectangle {
-  readonly left: number
-  readonly top: number
-  readonly width: number
-  readonly height: number
+/** The strip at the top of the safe area that belongs to captions. */
+export function captionArea({ frame, type }: Profile): Rectangle {
+  const { left, top, width } = frame.safeArea
+  return { left, top, width, height: type.captionPx * type.captionLineHeight * type.captionLines }
 }
 
+/** Space between the captions and the picture, as a share of the caption size. */
+const CAPTION_CLEARANCE = 0.6
+
 /** Where a subject may sit: the safe area, less the room captions need. */
-export function pictureArea({ frame, type }: Profile): Rectangle {
-  const captions = Math.ceil(type.captionPx * type.captionLineHeight * type.captionLines + type.captionPx * 0.6)
-  const { left, top, width, height } = frame.safeArea
+export function pictureArea(profile: Profile): Rectangle {
+  const { left, top, width, height } = profile.frame.safeArea
+  const captions = Math.ceil(captionArea(profile).height + profile.type.captionPx * CAPTION_CLEARANCE)
   return { left, top: top + captions, width, height: height - captions }
 }

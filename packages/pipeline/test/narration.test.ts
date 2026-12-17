@@ -31,8 +31,16 @@ describe('ElevenLabsProvider', () => {
       sent = { url, body: JSON.parse(String(init?.body)) }
       return Response.json(reply('Hi.'))
     }).speak(request, signal)
-    expect(sent?.url).toBe('https://api.elevenlabs.io/v1/text-to-speech/voice/with-timestamps?output_format=mp3_44100_128')
-    expect(Object.keys(sent?.body as object).sort()).toEqual(['model_id', 'next_text', 'seed', 'text', 'voice_settings'])
+    expect(sent?.url).toBe(
+      'https://api.elevenlabs.io/v1/text-to-speech/voice/with-timestamps?output_format=mp3_44100_128',
+    )
+    expect(Object.keys(sent?.body as object).sort()).toEqual([
+      'model_id',
+      'next_text',
+      'seed',
+      'text',
+      'voice_settings',
+    ])
     expect(Buffer.from(spoken.mp3 ?? []).toString()).toBe('sound')
     expect(spoken.characterEndSeconds).toEqual([0.1, 0.2, 0.3])
   })

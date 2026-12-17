@@ -23,13 +23,13 @@ The benchmark is a professionally produced animated film. **A finished render is
 
 Five families, all in `kit/materials.py`. A new subject gets a new colour, not a new family.
 
-| Family | Used for |
-|---|---|
-| Plaster | The Moon and other bare worlds. Relief is measured; pigment settles in hollows |
-| Enamel | Seas, dials, Pip's hood. Deep colour, soft shine, worn edges |
-| Felt and wool | Land, hills, clothes, Pip. Real fibres in close-up |
-| Brass | Anything that moves or measures |
-| Walnut and leather | Benches, shelves, boots |
+| Family             | Used for                                                                       |
+| ------------------ | ------------------------------------------------------------------------------ |
+| Plaster            | The Moon and other bare worlds. Relief is measured; pigment settles in hollows |
+| Enamel             | Seas, dials, Pip's hood. Deep colour, soft shine, worn edges                   |
+| Felt and wool      | Land, hills, clothes, Pip. Real fibres in close-up                             |
+| Brass              | Anything that moves or measures                                                |
+| Walnut and leather | Benches, shelves, boots                                                        |
 
 ## Colour
 
@@ -55,11 +55,11 @@ Find the machine in the idea. Arrows and labels are a last resort; the orrery sh
 
 1080 by 1920, 30 fps. Type and anything essential stay inside `verticalFrame.safeArea`: x 120, y 288, 768 by 960.
 
-| Platform | Top | Bottom | Left | Right | Basis |
-|---|---|---|---|---|---|
-| TikTok | 240 | 660 | 120 | 120, or 180 beside the icons | Third-party reading of the official template |
-| Reels | 269 | 672 | 65 | 65 | [Meta's ad guide](https://www.facebook.com/business/ads-guide/update/video/instagram-reels) |
-| Shorts | 288 | 672 | 48 | 192 | [Google Ads Help](https://support.google.com/google-ads/answer/9128498); the right margin is third-party |
+| Platform | Top | Bottom | Left | Right                        | Basis                                                                                                    |
+| -------- | --- | ------ | ---- | ---------------------------- | -------------------------------------------------------------------------------------------------------- |
+| TikTok   | 240 | 660    | 120  | 120, or 180 beside the icons | Third-party reading of the official template                                                             |
+| Reels    | 269 | 672    | 65   | 65                           | [Meta's ad guide](https://www.facebook.com/business/ads-guide/update/video/instagram-reels)              |
+| Shorts   | 288 | 672    | 48   | 192                          | [Google Ads Help](https://support.google.com/google-ads/answer/9128498); the right margin is third-party |
 
 These are advertising specifications, checked in December 2026. No platform publishes margins for ordinary posts, so the rectangle is cautious. Scenery should still fill the whole frame.
 

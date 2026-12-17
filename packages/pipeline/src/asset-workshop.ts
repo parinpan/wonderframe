@@ -1,6 +1,6 @@
 import { readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { AssetManifestSchema, type AssetManifest } from '@wonderframe/core'
+import { type AssetManifest, AssetManifestSchema } from '@wonderframe/core'
 import { ModelInspection } from './model-inspection'
 import { run } from './run'
 import { workspace } from './workspace'
@@ -15,7 +15,10 @@ export class AssetWorkshop {
 
   async assetIds(): Promise<string[]> {
     const entries = await readdir(this.library, { withFileTypes: true })
-    return entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort()
+    return entries
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort()
   }
 
   async build(id: string): Promise<void> {

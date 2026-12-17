@@ -1,4 +1,5 @@
 {
+  "sourceHash": "d07dedc5e170b7b04a3a386a3c3d1067484b7e830c007ad1777d6c097c6e26ec",
   "roles": [
     "structure",
     "structure-cut",
@@ -19,9 +20,7 @@
   "resources": [
     {
       "id": "instrument.padlock",
-      "kind": "instrument",
       "version": "1.0.0",
-      "status": "provisional",
       "summary": "Pin-tumbler padlock cut in half: key, five pin pairs, shear line, ball latch and sprung shackle.",
       "tags": [
         "lock",
@@ -31,7 +30,7 @@
         "engineering",
         "explain"
       ],
-      "module": "library.instrument.padlock",
+      "status": "provisional",
       "anchors": {
         "whole": "The lock, shackle and key",
         "case": "The whole body, with its front half",
@@ -79,7 +78,7 @@
           "start": "home",
           "seconds": 0.9,
           "ease": "settle",
-          "declare": ""
+          "declare": "The blocked barrel rocks about 7 degrees, more than a real lock would, so the jam can be seen."
         },
         "shackle": {
           "summary": "Springs the shackle up",
@@ -135,20 +134,20 @@
       "sources": [
         "https://en.wikipedia.org/wiki/Pin_tumbler_lock",
         "https://en.wikipedia.org/wiki/Padlock"
-      ]
+      ],
+      "kind": "instrument",
+      "module": "library.instrument.padlock"
     },
     {
       "id": "set.workshop",
-      "kind": "set",
       "version": "2.0.0",
-      "status": "provisional",
       "summary": "Workshop interior: timber bench, crowded shelf, small lamps far behind.",
       "tags": [
         "interior",
         "explain",
         "bench"
       ],
-      "module": "library.set.workshop",
+      "status": "provisional",
       "anchors": {
         "bench": "The bench top",
         "shelf": "The shelf on the far wall"
@@ -171,7 +170,9 @@
         "lamps": "flame"
       },
       "data": [],
-      "sources": []
+      "sources": [],
+      "kind": "set",
+      "module": "library.set.workshop"
     }
   ]
 }

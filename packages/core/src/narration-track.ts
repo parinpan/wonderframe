@@ -70,17 +70,18 @@ export class SceneSpeech {
 
   /** Every spoken word with its timing. Punctuation stays attached. */
   words(): CaptionPhrase[] {
-    return Array.from(this.data.text.matchAll(/\S+/g), (word) =>
-      this.phrase(word.index, word.index + word[0].length),
-    )
+    return Array.from(this.data.text.matchAll(/\S+/g), (word) => this.phrase(word.index, word.index + word[0].length))
   }
 
   /** Breaks where the narrator pauses, then splits long phrases into even lines. */
   captionPhrases(): CaptionPhrase[] {
-    const words = Array.from(this.data.text.matchAll(/\S+/g), (word): Span => ({
-      start: word.index,
-      end: word.index + word[0].length,
-    }))
+    const words = Array.from(
+      this.data.text.matchAll(/\S+/g),
+      (word): Span => ({
+        start: word.index,
+        end: word.index + word[0].length,
+      }),
+    )
     const phrases: Span[][] = []
     let current: Span[] = []
     for (const word of words) {

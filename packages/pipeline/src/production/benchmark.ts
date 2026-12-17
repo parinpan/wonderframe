@@ -8,43 +8,65 @@ export interface Measurement extends PhaseTimes {
   readonly quality: 'draft' | 'final'
 }
 
-const BaselineSchema = z.record(z.string(), z.object({ seconds: z.number(), peakMemoryGb: z.number(), because: z.string(), accepted: z.string() }))
+const BaselineSchema = z.record(
+  z.string(),
+  z.strictObject({ seconds: z.number(), peakMemoryGb: z.number(), because: z.string(), accepted: z.iso.date() }),
+)
+type Baseline = z.infer<typeof BaselineSchema>
 
-/** Two back-to-back runs on the M4 Pro differed by up to this much. Beyond it, something changed. */
-const TOLERANCE = 0.15
+/** Unchanged code repeats its frame time within about 5% on the M4 Pro. Beyond this, something changed. */
+const SLOWER = 1.15
+/** Peak memory is far less steady: unchanged code has measured 1.73 and 2.26 GB for the same shot. */
+const HEAVIER = 1.5
 
 /** Remembers how fast each shot was, and objects when it gets slower. */
 export class Benchmark {
-  constructor(private readonly folder: string) {}
+  private readonly historyFile: string
+  private readonly baselineFile: string
 
-  async compare(production: string, measured: readonly Measurement[]): Promise<string[]> {
+  constructor(private readonly folder: string) {
+    this.historyFile = join(folder, 'history.jsonl')
+    this.baselineFile = join(folder, 'baseline.json')
+  }
+
+  async record(production: string, measured: readonly Measurement[]): Promise<void> {
     await mkdir(this.folder, { recursive: true })
-    await appendFile(join(this.folder, 'history.jsonl'), `${JSON.stringify({ production, when: new Date().toISOString(), measured })}\n`)
+    const entry = { production, when: new Date().toISOString(), measured }
+    await appendFile(this.historyFile, `${JSON.stringify(entry)}\n`)
+  }
+
+  /** What has become worse since the accepted baseline. */
+  async compare(production: string, measured: readonly Measurement[]): Promise<string[]> {
     const baseline = await this.baseline()
-    return measured.flatMap(({ shot, quality, frame, peakMemoryGb }) => {
-      const name = `${production}/${shot}/${quality}`
+    return measured.flatMap((now) => {
+      const name = nameOf(production, now)
       const before = baseline[name]
       if (!before) return [`${name} has no baseline yet`]
-      const slower = frame / before.seconds - 1
-      const heavier = peakMemoryGb / before.peakMemoryGb - 1
-      return [
-        ...(slower > TOLERANCE ? [`${name} is ${Math.round(slower * 100)}% slower: ${frame} s against ${before.seconds} s`] : []),
-        ...(heavier > TOLERANCE ? [`${name} uses ${Math.round(heavier * 100)}% more memory`] : []),
-      ]
+      const problems: string[] = []
+      if (now.frame > before.seconds * SLOWER) problems.push(`${name}: ${now.frame} s a frame, was ${before.seconds} s`)
+      if (now.peakMemoryGb > before.peakMemoryGb * HEAVIER) {
+        problems.push(`${name}: ${now.peakMemoryGb} GB at its peak, was ${before.peakMemoryGb} GB`)
+      }
+      return problems
     })
   }
 
   /** A new baseline always says why it was accepted. */
   async accept(production: string, measured: readonly Measurement[], because: string): Promise<void> {
+    const accepted = new Date().toISOString().slice(0, 'yyyy-mm-dd'.length)
     const baseline = await this.baseline()
-    for (const { shot, quality, frame, peakMemoryGb } of measured) {
-      baseline[`${production}/${shot}/${quality}`] = { seconds: frame, peakMemoryGb, because, accepted: new Date().toISOString().slice(0, 10) }
+    for (const now of measured) {
+      baseline[nameOf(production, now)] = { seconds: now.frame, peakMemoryGb: now.peakMemoryGb, because, accepted }
     }
-    await writeFile(join(this.folder, 'baseline.json'), `${JSON.stringify(baseline, null, 2)}\n`)
+    await writeFile(this.baselineFile, `${JSON.stringify(baseline, null, 2)}\n`)
   }
 
-  private async baseline(): Promise<z.infer<typeof BaselineSchema>> {
-    const text = await readFile(join(this.folder, 'baseline.json'), 'utf8').catch(() => '{}')
+  private async baseline(): Promise<Baseline> {
+    const text = await readFile(this.baselineFile, 'utf8').catch(() => '{}')
     return BaselineSchema.parse(JSON.parse(text))
   }
+}
+
+function nameOf(production: string, { shot, quality }: Measurement): string {
+  return `${production}/${shot}/${quality}`
 }

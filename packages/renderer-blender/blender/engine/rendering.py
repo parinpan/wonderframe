@@ -1,0 +1,112 @@
+"""Engines, quality and output. One place decides how a frame is rendered."""
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import bpy
+
+from .shot import Shot
+
+GPU_KINDS = ("METAL", "OPTIX", "CUDA", "HIP")
+NOISE_THRESHOLD = 0.02
+BRIGHTEST_BOUNCE = 6.0
+SHUTTER = 0.45  # of a frame
+BLOOM_SIZE = 0.55
+SPECK_PERCENT = 2
+
+
+@dataclass(frozen=True)
+class Quality:
+    """How much care a frame gets."""
+
+    engine: str
+    samples: int
+    percent: int  # of full size
+
+
+def new_scene(shot: Shot, percent: int = 100) -> bpy.types.Scene:
+    """Start from nothing, at the shot's size and speed."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    render = scene.render
+    render.resolution_x, render.resolution_y = shot.size.width, shot.size.height
+    render.resolution_percentage, render.fps = percent, shot.fps
+    render.image_settings.file_format, render.image_settings.color_mode = "PNG", "RGB"
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.look = "AgX - Medium High Contrast"
+    return scene
+
+
+def use_cycles(scene: bpy.types.Scene, samples: int) -> None:
+    """Trace light, on the GPU where there is one."""
+    scene.render.engine = "CYCLES"
+    _choose_gpu(scene)
+    cycles = scene.cycles
+    cycles.samples, cycles.use_adaptive_sampling, cycles.adaptive_threshold = samples, True, NOISE_THRESHOLD
+    cycles.use_denoising, cycles.denoiser, cycles.denoising_use_gpu = True, "OPENIMAGEDENOISE", True
+    cycles.max_bounces, cycles.diffuse_bounces, cycles.glossy_bounces = 6, 3, 3
+    cycles.transparent_max_bounces = 24
+    cycles.sample_clamp_indirect = BRIGHTEST_BOUNCE
+    cycles.use_animated_seed = True
+    scene.render.use_persistent_data = True
+    scene.render.use_motion_blur, scene.render.motion_blur_shutter = True, SHUTTER
+
+
+def use_workbench(scene: bpy.types.Scene) -> None:
+    """Plain shapes, instantly: what a storyboard needs and nothing more."""
+    scene.render.engine = "BLENDER_WORKBENCH"
+    shading = scene.display.shading
+    shading.light, shading.color_type = "STUDIO", "RANDOM"
+    shading.show_cavity = shading.show_object_outline = shading.show_shadows = True
+    scene.display.render_aa = "8"
+    scene.view_settings.view_transform, scene.view_settings.look = "Standard", "None"
+
+
+def add_bloom(scene: bpy.types.Scene, strength: float) -> None:
+    """Glow only where light is truly bright. Grain and vignette belong to the compositor."""
+    tree = bpy.data.node_groups.new("Finish", "CompositorNodeTree")
+    tree.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+    scene.compositing_node_group = tree
+    layers, glare = tree.nodes.new("CompositorNodeRLayers"), tree.nodes.new("CompositorNodeGlare")
+    for name, value in {"Type": "Bloom", "Threshold": 1.0, "Strength": strength, "Size": BLOOM_SIZE}.items():
+        glare.inputs[name].default_value = value
+    output = tree.nodes.new("NodeGroupOutput")
+    tree.links.new(layers.outputs["Image"], glare.inputs["Image"])
+    tree.links.new(glare.outputs["Image"], output.inputs[0])
+
+
+def render_still(scene: bpy.types.Scene, path: Path, frame: int) -> None:
+    """Render one frame to a file."""
+    scene.frame_set(frame)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    scene.render.filepath = str(path)
+    bpy.ops.render.render(write_still=True)
+
+
+def warm_up(scene: bpy.types.Scene, folder: Path) -> None:
+    """Render a speck of frame 0 and throw it away.
+
+    Fur takes its lie from the first frame a process renders. Starting every process on the same
+    frame makes a shot come out the same whether it is rendered whole, in parts or resumed.
+    """
+    render, cycles = scene.render, scene.cycles
+    percent, samples = render.resolution_percentage, cycles.samples
+    render.resolution_percentage, cycles.samples = SPECK_PERCENT, 1
+    speck = folder / "partial-warm-up.png"
+    render_still(scene, speck, 0)
+    speck.unlink()
+    render.resolution_percentage, cycles.samples = percent, samples
+
+
+def _choose_gpu(scene: bpy.types.Scene) -> None:
+    preferences = bpy.context.preferences.addons["cycles"].preferences
+    for kind in GPU_KINDS:
+        try:
+            preferences.compute_device_type = kind
+        except TypeError:  # this build of Blender does not know that kind
+            continue
+        preferences.get_devices()
+        for device in preferences.devices:
+            device.use = device.type != "CPU"
+        scene.cycles.device = "GPU"
+        return

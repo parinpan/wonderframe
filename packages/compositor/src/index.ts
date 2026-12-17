@@ -1,2 +1,2 @@
-export { ProductionVideo, type ProductionProps } from './production-video'
+export { type ProductionProps, ProductionVideo } from './production-video'
 export { Storyboard, storyboardSize } from './storyboard'

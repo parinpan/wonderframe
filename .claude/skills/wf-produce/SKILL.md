@@ -19,4 +19,4 @@ Read `docs/engine.md` first. `productions/padlock` is the model to copy.
 
 Silence a check only with `allow` and a true reason. A subject is usually hidden because attention stayed on it too long.
 
-Finish with `npm run typecheck`, `npm test`, `npm run wf bench <id>`, a line in `docs/lessons.md` for each mistake, and the Moon checksum check in `CLAUDE.md`.
+Finish with `npm run check`, `npm run wf bench <id>`, a line in `docs/lessons.md` for each mistake, and the Moon checksum check in `CLAUDE.md`.

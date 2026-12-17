@@ -1,20 +1,22 @@
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { FilmCut, type PlateQuality } from '@wonderframe/film/cut'
+import { nightWorkshop } from '@wonderframe/profile-night-workshop'
 import { AssetWorkshop } from './asset-workshop'
 import { FilmLab } from './film-lab'
-import { PlateWorkshop } from './plate-workshop'
 import { ElevenLabsProvider } from './narration/elevenlabs'
 import { EstimateProvider } from './narration/estimate'
 import { Narrator } from './narration/narrator'
 import type { NarrationProvider } from './narration/provider'
-import { PRODUCTION_USAGE, runProductionCommand } from './production/commands'
+import { PlateWorkshop } from './plate-workshop'
+import { PRODUCTION_COMMANDS, productionUsage } from './production/commands'
+import { ProductionStudio } from './production/production-studio'
 import { EpisodeFolder, workspace } from './workspace'
 
 const DEFAULT_BLENDER = '/Applications/Blender.app/Contents/MacOS/Blender'
 const NARRATION_TIMEOUT_MS = 120_000
 
-const USAGE = `${PRODUCTION_USAGE}
+const USAGE = `${productionUsage()}
 
 The first two videos, kept until the new engine has replaced them:
 wf assets [id...] [--inspect-only]     build GLBs in Blender, check them, update the registry
@@ -78,7 +80,9 @@ async function library(terms: readonly string[], refresh: boolean): Promise<void
   if (refresh) await plates.refreshLibrary()
   const found = (await plates.library()).search(terms)
   for (const { id, version, status, summary, source, options } of found) {
-    const defaults = Object.entries(options).map(([name, value]) => `${name}=${value}`).join(', ')
+    const defaults = Object.entries(options)
+      .map(([name, value]) => `${name}=${value}`)
+      .join(', ')
     console.log(`${id}@${version} [${status}]\n  ${summary}\n  ${source}(${defaults})`)
   }
   console.log(`${found.length} resource(s)`)
@@ -106,12 +110,30 @@ async function main(): Promise<void> {
     },
   })
   const [command, ...targets] = positionals
-  if (await runProductionCommand(command, targets, { frames: values.frames, calibrate: values.calibrate, accept: values.accept }, settings.blenderPath)) return
+  const productionCommand = PRODUCTION_COMMANDS[command ?? '']
+  if (productionCommand) {
+    const studio = new ProductionStudio(nightWorkshop, settings.blenderPath)
+    return productionCommand.run({ studio, targets, options: values })
+  }
   if (command === 'assets') return assets(targets, values['inspect-only'])
   if (command === 'library') return library(targets, values.refresh)
 
-  const [episodeId, filmId] = targets
-  if (!command || !episodeId) throw new Error(`usage:\n${USAGE}`)
+  return episodeCommand(command, targets, values)
+}
+
+interface EpisodeOptions {
+  readonly provider: string
+  readonly draft: boolean
+  readonly frames?: string | undefined
+}
+
+/** Commands for episodes of the first engine, which made the two Moon videos. */
+async function episodeCommand(
+  command: string | undefined,
+  [episodeId, filmId]: readonly string[],
+  values: EpisodeOptions,
+): Promise<void> {
+  if (!(command && episodeId)) throw new Error(`usage:\n${USAGE}`)
   const folder = new EpisodeFolder(episodeId)
   switch (command) {
     case 'narrate': {

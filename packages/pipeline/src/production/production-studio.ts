@@ -1,21 +1,44 @@
-import { link, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { join, relative } from 'node:path'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import { storyboardFrames } from '@wonderframe/compositor/frames'
-import { Catalogue, CatalogueSchema, ProductionCompiler, SurveyReview, type Cut, type Profile, type Survey } from '@wonderframe/core/production'
-import type { Measurement } from './benchmark'
-import { BlenderRenderer, plateName, type QualityName } from '@wonderframe/renderer-blender'
-import { run } from '../run'
+import {
+  type Catalogue,
+  type Cut,
+  type CutShot,
+  FactReview,
+  ProductionCompiler,
+  type Profile,
+  plateName,
+  type Survey,
+  SurveyReview,
+} from '@wonderframe/core/production'
+import { BlenderRenderer, type QualityName } from '@wonderframe/renderer-blender'
 import { workspace } from '../workspace'
+import type { Measurement } from './benchmark'
+import { concurrently } from './concurrently'
+import { LibraryCatalogue } from './library-catalogue'
 import type { ProductionFolder } from './production-folder'
+import { type PreparedFilm, RemotionCompositor } from './remotion-compositor'
 
-interface Surveyed {
+export type FilmQuality = Exclude<QualityName, 'board'>
+
+interface SurveyedCut {
   readonly cut: Cut
   readonly surveys: readonly Survey[]
+  readonly problems: readonly string[]
 }
+
+/** Each survey holds a Blender of 1 to 3 GB. */
+const SURVEYS_AT_ONCE = 3
 
 /** Takes a production from declaration to picture. Each step refuses to start on a broken one before it. */
 export class ProductionStudio {
   private readonly renderer: BlenderRenderer
+  private readonly library = new LibraryCatalogue(workspace.library)
+  private readonly compositor = new RemotionCompositor({
+    studioPath: workspace.studio,
+    stageFolder: join(workspace.cache, 'stage'),
+  })
 
   constructor(
     private readonly profile: Profile,
@@ -25,144 +48,147 @@ export class ProductionStudio {
       {
         blenderPath,
         root: workspace.root,
-        pythonPath: [join(workspace.root, 'packages/renderer-blender/blender'), join(workspace.library, 'blender'), join(workspace.root, `packages/profile-${profile.id}/blender`)],
+        enginePath: join(workspace.packages, 'renderer-blender/blender'),
+        extensionPaths: [join(workspace.library, 'blender'), join(workspace.packages, `profile-${profile.id}/blender`)],
         cacheFolder: workspace.cache,
       },
       profile,
     )
   }
 
-  async catalogue(): Promise<Catalogue> {
-    return new Catalogue(CatalogueSchema.parse(JSON.parse(await readFile(join(workspace.library, 'catalogue.json'), 'utf8'))))
+  catalogue(): Promise<Catalogue> {
+    return this.library.read()
   }
 
-  async refreshLibrary(): Promise<void> {
-    await this.renderer.writeCatalogue(join(workspace.library, 'catalogue.json'))
-    await writeFile(join(workspace.library, 'src/names.generated.ts'), (await this.catalogue()).toTypeScript())
+  refreshLibrary(): Promise<void> {
+    return this.library.refresh(this.renderer)
   }
 
   async compile(folder: ProductionFolder): Promise<Cut> {
-    const [production, words] = [await folder.production(), await folder.words()]
-    return new ProductionCompiler(await this.catalogue(), this.profile).compile(production, words, await folder.speech(production, words))
+    const [production, words, catalogue] = await Promise.all([folder.production(), folder.words(), this.catalogue()])
+    const speech = await folder.speech(production, words)
+    return new ProductionCompiler(catalogue, this.profile).compile(production, words, speech)
   }
 
-  /** Compiles, then looks through the camera without rendering. Throws when a shot would not read. */
-  async survey(folder: ProductionFolder, options: { calibrate?: boolean; tolerant?: boolean } = {}): Promise<Surveyed> {
-    const cut = await this.compile(folder)
-    const catalogue = await this.catalogue()
-    const surveys = await Promise.all(cut.shots.map(({ scene }) => this.renderer.survey(scene, catalogue, options.calibrate)))
-    const review = new SurveyReview(this.profile)
-    const problems: string[] = []
-    for (const [index, shot] of cut.shots.entries()) {
-      const survey = surveys[index]
-      if (!survey) continue
-      const result = review.examine(shot, survey)
-      problems.push(...result.problems.map(({ check, text }) => `${text} [${check}]`))
-      for (const note of result.notes) console.log(`- ${note}`)
-      for (const row of survey.calibration ?? []) console.log(`- ${shot.scene.id} ${row.frame} ${row.anchor}: rays ${row.rays}, pixels ${row.pixels}`)
-    }
-    if (problems.length > 0) {
-      const report = `the camera would not show this clearly:\n  ${problems.join('\n  ')}`
-      if (!options.tolerant) throw new Error(report)
-      console.log(report)
-    }
-    return { cut, surveys }
+  /** Compiles, checks the facts, then looks through the camera without rendering. */
+  async survey(folder: ProductionFolder, options: { readonly isCalibrated?: boolean } = {}): Promise<SurveyedCut> {
+    const surveyed = await this.examine(folder, options.isCalibrated)
+    refuse(`${folder.id} is not ready`, surveyed.problems)
+    return surveyed
   }
 
   /** Boards are for finding problems, so they are drawn even when the checks object. */
   async storyboard(folder: ProductionFolder): Promise<string> {
-    const surveyed = await this.survey(folder, { tolerant: true })
-    const folders = await this.plates(surveyed.cut, 'board', (index) => {
-      const shot = surveyed.cut.shots[index]
-      return shot ? storyboardFrames(shot) : []
-    })
-    return this.compose(folder, surveyed, folders, 'storyboard', 'board')
+    const surveyed = await this.examine(folder)
+    for (const problem of surveyed.problems) console.log(`! ${problem}`)
+    const film = await this.prepare(folder, surveyed, 'board', storyboardFrames)
+    const file = this.outputOf(folder, 'storyboard.png')
+    await film.storyboard(file)
+    return file
   }
 
-  async film(folder: ProductionFolder, quality: 'draft' | 'final'): Promise<string> {
+  async film(folder: ProductionFolder, quality: FilmQuality): Promise<string> {
     const surveyed = await this.survey(folder)
-    return this.compose(folder, surveyed, await this.plates(surveyed.cut, quality), 'production', quality)
+    refuse(`${folder.id} would lose its voice`, await folder.unvoicedShots(surveyed.cut))
+    const film = await this.prepare(folder, surveyed, quality)
+    const file = this.outputOf(folder, `${folder.id}-${quality}.mp4`)
+    await film.video(file)
+    return file
   }
 
-  /** Full-quality frames, numbered within the whole film. */
-  async stills(folder: ProductionFolder, frames: readonly number[], quality: 'draft' | 'final'): Promise<string[]> {
+  /** Single frames, numbered within the whole film. */
+  async stills(folder: ProductionFolder, frames: readonly number[], quality: FilmQuality): Promise<string[]> {
     const surveyed = await this.survey(folder)
-    const folders = await this.plates(surveyed.cut, quality, (index) => {
-      const shot = surveyed.cut.shots[index]
-      if (!shot) return []
-      return frames.map((frame) => frame - shot.startFrame).filter((frame) => frame >= 0 && frame < shot.scene.durationInFrames)
-    })
-    const props = await this.stage(folder, surveyed, folders, quality)
+    const { durationInFrames } = surveyed.cut
+    const outside = frames.filter((frame) => !(Number.isInteger(frame) && frame >= 0 && frame < durationInFrames))
+    refuse(
+      `${folder.id} has frames 0 to ${durationInFrames - 1}`,
+      outside.map((frame) => `there is no frame ${frame}`),
+    )
+
+    const film = await this.prepare(folder, surveyed, quality, ({ startFrame, scene }) =>
+      frames.map((frame) => frame - startFrame).filter((frame) => frame >= 0 && frame < scene.durationInFrames),
+    )
     const files: string[] = []
     for (const frame of frames) {
-      const file = join(workspace.output, folder.id, `${quality}-${plateName(frame)}`)
-      await this.remotion('still', 'production', file, props, [`--frame=${frame}`])
+      const file = this.outputOf(folder, `${quality}-${plateName(frame)}`)
+      await film.still(file, frame)
       files.push(file)
     }
     return files
   }
 
+  /** Saves a shot as a .blend, to look around in. */
   async open(folder: ProductionFolder, shotId: string): Promise<string> {
-    const scene = (await this.compile(folder)).shots.find((shot) => shot.scene.id === shotId)?.scene
-    if (!scene) throw new Error(`${folder.id} has no shot "${shotId}"`)
-    const file = join(workspace.cache, 'blend', `${folder.id}-${shotId}.blend`)
-    await mkdir(join(workspace.cache, 'blend'), { recursive: true })
-    await this.renderer.save(scene, await this.catalogue(), file)
+    const { shots } = await this.compile(folder)
+    const shot = shots.find(({ scene }) => scene.id === shotId)
+    if (!shot)
+      throw new Error(`${folder.id} has no shot "${shotId}"; it has ${shots.map(({ scene }) => scene.id).join(', ')}`)
+    const blends = join(workspace.cache, 'blend')
+    await mkdir(blends, { recursive: true })
+    const file = join(blends, `${folder.id}-${shotId}.blend`)
+    await this.renderer.save(shot.scene, await this.catalogue(), file)
     return file
   }
 
-  async measure(folder: ProductionFolder, quality: 'draft' | 'final'): Promise<Measurement[]> {
-    const rows: Measurement[] = []
+  async measure(folder: ProductionFolder, quality: FilmQuality): Promise<Measurement[]> {
+    const measured: Measurement[] = []
     for (const { scene } of (await this.compile(folder)).shots) {
       const middle = Math.floor(scene.durationInFrames / 2)
-      rows.push({ shot: scene.id, quality, ...(await this.renderer.measure(scene, quality, [middle, middle + 1, middle + 2])) })
+      const times = await this.renderer.measure(scene, quality, [middle, middle + 1, middle + 2])
+      measured.push({ shot: scene.id, quality, ...times })
     }
-    return rows
+    return measured
   }
 
-  private async plates(cut: Cut, quality: QualityName, only?: (index: number) => readonly number[]): Promise<Record<string, string>> {
+  private async examine(folder: ProductionFolder, isCalibrated = false): Promise<SurveyedCut> {
+    const [cut, catalogue, facts] = await Promise.all([this.compile(folder), this.catalogue(), folder.facts()])
+    const surveys = await concurrently(cut.shots, SURVEYS_AT_ONCE, ({ scene }) =>
+      this.renderer.survey(scene, catalogue, isCalibrated),
+    )
+    const problems = new FactReview(catalogue, facts).examine(cut)
+    for (const [index, survey] of surveys.entries()) {
+      const shot = cut.shots[index]
+      if (shot) problems.push(...this.reviewShot(shot, survey))
+    }
+    return { cut, surveys, problems }
+  }
+
+  private reviewShot(shot: CutShot, survey: Survey): string[] {
+    const { problems, notes } = new SurveyReview(this.profile).examine(shot, survey)
+    for (const note of notes) console.log(`- ${note}`)
+    for (const { frame, anchor, rays, pixels } of survey.calibration ?? []) {
+      console.log(`- ${shot.scene.id} ${frame} ${anchor}: rays ${rays}, pixels ${pixels}`)
+    }
+    return problems.map(({ check, text }) => `${text} [${check}]`)
+  }
+
+  private async prepare(
+    folder: ProductionFolder,
+    { cut, surveys }: SurveyedCut,
+    quality: QualityName,
+    framesOf?: (shot: CutShot) => readonly number[],
+  ): Promise<PreparedFilm> {
     const catalogue = await this.catalogue()
-    const folders: Record<string, string> = {}
-    for (const [index, { scene }] of cut.shots.entries()) folders[scene.id] = await this.renderer.plates(scene, catalogue, quality, only?.(index))
-    return folders
-  }
-
-  private async compose(folder: ProductionFolder, surveyed: Surveyed, folders: Record<string, string>, composition: 'production' | 'storyboard', quality: QualityName): Promise<string> {
-    const props = await this.stage(folder, surveyed, folders, quality)
-    const name = composition === 'storyboard' ? 'storyboard.png' : `${folder.id}-${quality}.mp4`
-    const file = join(workspace.output, folder.id, name)
-    await this.remotion(composition === 'storyboard' ? 'still' : 'render', composition, file, props)
-    return file
-  }
-
-  /** Gathers exactly the files one film uses. Hard links cost no space, and the cache stays untouched. */
-  private async stage(folder: ProductionFolder, { cut, surveys }: Surveyed, folders: Record<string, string>, quality: QualityName) {
-    const served = join(workspace.cache, 'stage', `${folder.id}-${quality}`)
-    await rm(served, { recursive: true, force: true })
-    const plates: Record<string, string> = {}
-    for (const { scene } of cut.shots) {
-      const from = folders[scene.id] ?? ''
-      const to = join(served, scene.id)
-      await mkdir(to, { recursive: true })
-      for (let frame = 0; frame < scene.durationInFrames; frame += 1) {
-        await link(join(from, plateName(frame)), join(to, plateName(frame))).catch((error: NodeJS.ErrnoException) => {
-          // Stills and boards render only some frames.
-          if (error.code !== 'ENOENT') throw error
-        })
-      }
-      plates[scene.id] = relative(served, to)
+    const plateFolders: Record<string, string> = {}
+    for (const shot of cut.shots) {
+      plateFolders[shot.scene.id] = await this.renderer.plates(shot.scene, catalogue, quality, framesOf?.(shot))
     }
-    for (const { speech } of cut.shots) {
-      if (!speech.audioFile) continue
-      await mkdir(join(served, 'narration'), { recursive: true })
-      await link(join(folder.path, speech.audioFile), join(served, speech.audioFile))
-    }
-    const propsFile = join(workspace.cache, 'stage', `${folder.id}-${quality}.json`)
-    await writeFile(propsFile, JSON.stringify({ cut, surveys, profile: this.profile, plates }))
-    return { served, propsFile }
+    return this.compositor.prepare({
+      name: `${folder.id}-${quality}`,
+      cut,
+      surveys,
+      profile: this.profile,
+      plateFolders,
+      productionPath: folder.path,
+    })
   }
 
-  private async remotion(command: 'render' | 'still', composition: string, file: string, { served, propsFile }: { served: string; propsFile: string }, extra: readonly string[] = []) {
-    await run('npx', ['remotion', command, 'src/productions.tsx', composition, file, `--public-dir=${served}`, `--props=${propsFile}`, '--log=error', ...extra], workspace.studio)
+  private outputOf(folder: ProductionFolder, name: string): string {
+    return join(workspace.output, folder.id, name)
   }
+}
+
+function refuse(why: string, problems: readonly string[]): void {
+  if (problems.length > 0) throw new Error(`${why}:\n  ${problems.join('\n  ')}`)
 }

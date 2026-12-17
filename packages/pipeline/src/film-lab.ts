@@ -1,9 +1,9 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { EpisodeTimeline, EPISODE_FORMAT } from '@wonderframe/core'
+import { EPISODE_FORMAT, EpisodeTimeline } from '@wonderframe/core'
 import type { FilmDefinition, PlateQuality } from '@wonderframe/film/cut'
 import { run } from './run'
-import { workspace, type EpisodeFolder } from './workspace'
+import { type EpisodeFolder, workspace } from './workspace'
 
 /** Renders through the Remotion CLI, whose settings live in studio/remotion.config.ts. */
 export class FilmLab {

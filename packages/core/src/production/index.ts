@@ -1,15 +1,12 @@
 export { Catalogue, CatalogueSchema, type Resource } from './catalogue'
-export {
-  ProductionCompiler,
-  ProductionProblems,
-  type Cut,
-  type CutShot,
-  type DriverTrack,
-  type PlacedLabel,
-  type ScenePlan,
-} from './compiler'
-export { ProductionSchema, WordsSchema, type Production, type Shot, type Words } from './production'
-export { pictureArea, ProfileSchema, type Profile, type Rectangle } from './profile'
-export { layOutLabels, type LabelBox } from './labels'
-export { SurveyReview, SurveySchema, type Finding, type Survey } from './survey'
-export { annotate, at, attend, moveCamera, production, reveal, run, typedShot, type Names } from './vocabulary'
+export type { Finding, ShotCheck } from './checks/shot-check'
+export { FactReview } from './fact-review'
+export { type LabelBox, layOutLabels } from './labels'
+export { type Production, ProductionSchema, type Shot, type Words, WordsSchema } from './production'
+export { ProductionCompiler, ProductionProblems } from './production-compiler'
+export { captionArea, type Profile, ProfileSchema, pictureArea } from './profile'
+export type { Edges, Rectangle } from './rectangle'
+export { type Cut, type CutShot, type DriverTrack, type PlacedLabel, plateName, type ScenePlan } from './scene-plan'
+export { type Survey, SurveySchema } from './survey'
+export { type ShotReview, SurveyReview } from './survey-review'
+export { annotate, at, attend, moveCamera, type Names, production, reveal, run, typedShot } from './vocabulary'

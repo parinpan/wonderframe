@@ -1,6 +1,6 @@
 # Wonderframe
 
-Educational animation films for TikTok, Reels and Shorts. *The world, one frame at a time.*
+Educational animation films for TikTok, Reels and Shorts. _The world, one frame at a time._
 
 **Artistic quality outranks speed. A successful render is not a successful film.** The benchmark is a professionally produced animated film, never a Three.js demo, an animated slide or generic AI video.
 
@@ -43,7 +43,8 @@ Render it, open it, and write down what is wrong before you say it is done. Chec
 
 ## Practical
 
-- `npm run typecheck`, `npm test`, `npm run wf check <episode>`
+- `npm run check` runs the linters (TypeScript, Python, JSON, Markdown), types and tests; `npm run format` fixes formatting. Read `docs/conventions.md` before writing code.
+- `npm run wf check <episode>`
 - `npm run wf film <episode> <film> -- --draft` takes about a second a frame; without `--draft`, allow 12 to 22 s a frame.
 - Editing any file in `packages/film/blender` makes every plate stale, so do not edit there while plates render.
 - Never open or print `.env`. Recording narration costs credits: ask first. Commit only when asked.

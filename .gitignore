@@ -10,3 +10,4 @@ packages/film/cache/
 packages/film/renders/
 episodes/*/plates/
 .wonderframe/
+.ruff_cache/

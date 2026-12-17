@@ -1,6 +1,6 @@
 import { EPISODE_FORMAT, type EpisodeDefinition } from './episode'
 import { NarrationScript } from './narration-script'
-import { SceneSpeech, type NarrationTrack } from './narration-track'
+import { type NarrationTrack, SceneSpeech } from './narration-track'
 
 export interface SceneTiming {
   readonly sceneId: string
@@ -49,8 +49,7 @@ export class EpisodeTimeline {
     this.scenes = drafts.map(({ scene, script, speech, neededSeconds, holdWeight }) => {
       const startFrame = Math.round(elapsedSeconds * fps)
       elapsedSeconds += neededSeconds + (this.spareSeconds * holdWeight) / totalWeight
-      const toSceneFrame = (speechSeconds: number) =>
-        Math.round((scene.leadInSeconds + speechSeconds) * fps)
+      const toSceneFrame = (speechSeconds: number) => Math.round((scene.leadInSeconds + speechSeconds) * fps)
       return {
         sceneId: scene.id,
         startFrame,

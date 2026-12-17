@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { FactSheetSchema, NarrationTrackSchema, type FactSheet, type NarrationTrack } from '@wonderframe/core'
+import { type FactSheet, FactSheetSchema, type NarrationTrack, NarrationTrackSchema } from '@wonderframe/core'
 import type { FilmDefinition } from '@wonderframe/film/cut'
 import type { StageEpisode } from '@wonderframe/stage/episode'
 
@@ -13,6 +13,7 @@ export const workspace = {
   film: join(root, 'packages/film'),
   studio: join(root, 'studio'),
   episodes: join(root, 'episodes'),
+  packages: join(root, 'packages'),
   productions: join(root, 'productions'),
   library: join(root, 'packages/library'),
   /** Plates, surveys and other things that can be made again. */

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { FilmCut, PlannedShot, PlateQuality } from '@wonderframe/film/cut'
 import { CreativeLibrary } from '@wonderframe/film/library'
@@ -56,7 +56,16 @@ export class PlateWorkshop {
   }
 
   private blender(args: readonly string[]): Promise<void> {
-    const entry = ['--background', '--factory-startup', '--quiet', '--python-exit-code', '1', '--python', 'run.py', '--']
+    const entry = [
+      '--background',
+      '--factory-startup',
+      '--quiet',
+      '--python-exit-code',
+      '1',
+      '--python',
+      'run.py',
+      '--',
+    ]
     return run(this.blenderPath, [...entry, ...args], this.sources)
   }
 }

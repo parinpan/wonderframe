@@ -3,5 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "dependencies": { "@wonderframe/library": "*" }
+  "dependencies": {
+    "@wonderframe/library": "*"
+  }
 }

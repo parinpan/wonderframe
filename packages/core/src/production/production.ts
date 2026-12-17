@@ -11,8 +11,18 @@ const PartSchema = z.strictObject({
 
 const ActionSchema = z.discriminatedUnion('verb', [
   z.strictObject({ verb: z.literal('attend'), target: TargetSchema }),
-  z.strictObject({ verb: z.literal('run'), target: TargetSchema, to: NameSchema, seconds: z.number().positive().optional() }),
-  z.strictObject({ verb: z.literal('reveal'), target: TargetSchema, as: NameSchema, seconds: z.number().positive().optional() }),
+  z.strictObject({
+    verb: z.literal('run'),
+    target: TargetSchema,
+    to: NameSchema,
+    seconds: z.number().positive().optional(),
+  }),
+  z.strictObject({
+    verb: z.literal('reveal'),
+    target: TargetSchema,
+    as: NameSchema,
+    seconds: z.number().positive().optional(),
+  }),
   z.strictObject({
     verb: z.literal('annotate'),
     target: TargetSchema,
@@ -20,7 +30,12 @@ const ActionSchema = z.discriminatedUnion('verb', [
     side: z.enum(['left', 'right', 'above', 'below']),
     seconds: z.number().positive().optional(),
   }),
-  z.strictObject({ verb: z.literal('camera'), on: TargetSchema, framing: NameSchema, seconds: z.number().positive().optional() }),
+  z.strictObject({
+    verb: z.literal('camera'),
+    on: TargetSchema,
+    framing: NameSchema,
+    seconds: z.number().positive().optional(),
+  }),
 ])
 
 const BeatSchema = z.strictObject({

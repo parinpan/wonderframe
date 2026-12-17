@@ -12,7 +12,11 @@ export default production('padlock', {
         at('start', reveal('lock.case', { as: 'cutaway' })),
         at({ cue: 'start', plusSeconds: 0.7 }, attend('lock.works')),
         at('pins', moveCamera('lock.works', 'explain')),
-        at('jam', annotate('lock.shear-line', 'pins-cross', { side: 'below' }), run('lock.turn', { to: 'blocked', seconds: 0.2 })),
+        at(
+          'jam',
+          annotate('lock.shear-line', 'pins-cross', { side: 'below' }),
+          run('lock.turn', { to: 'blocked', seconds: 0.2 }),
+        ),
         at({ cue: 'jam', plusSeconds: 0.25 }, run('lock.turn', { to: 'home', seconds: 0.25 })),
         at({ cue: 'jam', plusSeconds: 0.7 }, run('lock.turn', { to: 'blocked', seconds: 0.2 })),
         at({ cue: 'jam', plusSeconds: 0.95 }, run('lock.turn', { to: 'home', seconds: 0.25 })),
@@ -41,7 +45,11 @@ export default production('padlock', {
       camera: { on: 'lock.works', framing: 'explain' },
       beats: [
         at('push', run('lock.key', { to: 'in' })),
-        at('gap', attend('lock.shear-line'), annotate('lock.shear-line', 'gaps-line-up', { side: 'below', seconds: 1.6 })),
+        at(
+          'gap',
+          attend('lock.shear-line'),
+          annotate('lock.shear-line', 'gaps-line-up', { side: 'below', seconds: 1.6 }),
+        ),
         at('turn', run('lock.turn', { to: 'open' }), attend('lock.works')),
         at({ cue: 'turn', plusSeconds: 0.6 }, moveCamera('lock.body', 'hero', { seconds: 1.1 })),
         at('open', run('lock.shackle', { to: 'open' })),

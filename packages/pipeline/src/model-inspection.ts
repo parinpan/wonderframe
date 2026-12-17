@@ -1,4 +1,4 @@
-import { NodeIO, type Document, type Primitive } from '@gltf-transform/core'
+import { type Document, NodeIO, type Primitive } from '@gltf-transform/core'
 import type { AssetManifest } from '@wonderframe/core'
 
 const RADIUS_TOLERANCE = 0.005
@@ -35,7 +35,7 @@ export class ModelInspection {
     for (let i = 0; i < indices.length; i += 3) {
       const corners = [indices[i], indices[i + 1], indices[i + 2]].map((index) => vertices[index ?? -1])
       const [a, b, c] = corners
-      if (!a || !b || !c) throw new Error(`broken triangle in ${nodeName}`)
+      if (!(a && b && c)) throw new Error(`broken triangle in ${nodeName}`)
       const area = triangleArea(a, b, c)
       weighted += (area * (Math.hypot(...a) + Math.hypot(...b) + Math.hypot(...c))) / 3
       totalArea += area
@@ -57,7 +57,8 @@ export class ModelInspection {
     let nearest = 0
     let best = -Infinity
     vertices.forEach((vertex, index) => {
-      const alignment = (vertex[0] * direction[0] + vertex[1] * direction[1] + vertex[2] * direction[2]) / Math.hypot(...vertex)
+      const alignment =
+        (vertex[0] * direction[0] + vertex[1] * direction[1] + vertex[2] * direction[2]) / Math.hypot(...vertex)
       if (alignment > best) [best, nearest] = [alignment, index]
     })
     return colours.getElement(nearest, [])[0] ?? 0
@@ -112,11 +113,14 @@ export class ModelInspection {
   }
 
   private surface(nodeName: string) {
-    const node = this.model.getRoot().listNodes().find((candidate) => candidate.getName() === nodeName)
+    const node = this.model
+      .getRoot()
+      .listNodes()
+      .find((candidate) => candidate.getName() === nodeName)
     const primitive = node?.getMesh()?.listPrimitives()[0]
     const positions = primitive?.getAttribute('POSITION')
     const indices = primitive?.getIndices()?.getArray()
-    if (!primitive || !positions || !indices) throw new Error(`no mesh at node "${nodeName}"`)
+    if (!(primitive && positions && indices)) throw new Error(`no mesh at node "${nodeName}"`)
     const vertices = Array.from({ length: positions.getCount() }, (_, index): Vertex => {
       const [x = 0, y = 0, z = 0] = positions.getElement(index, [])
       return [x, y, z]
@@ -125,7 +129,10 @@ export class ModelInspection {
   }
 
   private primitives(): Primitive[] {
-    return this.model.getRoot().listMeshes().flatMap((mesh) => mesh.listPrimitives())
+    return this.model
+      .getRoot()
+      .listMeshes()
+      .flatMap((mesh) => mesh.listPrimitives())
   }
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EpisodeTimeline, NarrationScript, SceneSpeech, type EpisodeDefinition, type NarrationTrack } from '../src'
+import { type EpisodeDefinition, EpisodeTimeline, NarrationScript, type NarrationTrack, SceneSpeech } from '../src'
 
 const SECONDS_PER_CHARACTER = 0.1
 
@@ -60,7 +60,10 @@ describe('EpisodeTimeline', () => {
   it('shares spare time by weight and fills the episode exactly', () => {
     const { scenes, durationInFrames, spareSeconds } = new EpisodeTimeline(episode(8), track)
     expect(spareSeconds).toBeCloseTo(4)
-    expect(scenes.map((timing) => [timing.startFrame, timing.durationInFrames])).toEqual([[0, 90], [90, 150]])
+    expect(scenes.map((timing) => [timing.startFrame, timing.durationInFrames])).toEqual([
+      [0, 90],
+      [90, 150],
+    ])
     expect(durationInFrames).toBe(240)
   })
 
@@ -89,7 +92,11 @@ describe('SceneSpeech captions', () => {
   const captions = (text: string) => new SceneSpeech(evenSpeech(text)).captionPhrases().map((phrase) => phrase.text)
 
   it.each([
-    ['breaks at a pause', "But if it didn't, we'd see every side of it.", ["But if it didn't,", "we'd see every side of it."]],
+    [
+      'breaks at a pause',
+      "But if it didn't, we'd see every side of it.",
+      ["But if it didn't,", "we'd see every side of it."],
+    ],
     ['runs a short opener on', 'Instead, it turns once.', ['Instead, it turns once.']],
     [
       'splits a long phrase evenly, with no word left alone',

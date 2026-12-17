@@ -6,18 +6,18 @@
 
 All of it lives in `packages/style`, apart from character geometry. Changing a colour, light, lens, typeface or curve there restyles every episode without rebuilding a model.
 
-| Area | Provisional default | Where |
-|---|---|---|
-| Idea | Handmade models in a night observatory, seen through a viewfinder | this page |
-| Colour | Ink and petrol night, chalk text, brass for "look here", clay for characters | `palette.ts` |
-| Materials | Matte and tactile, almost no shine; texture comes from real relief | `materials.ts` |
-| Light | One hard warm key, one soft tinted fill; shadows never fully black | `lighting.ts` |
-| Camera | Long lenses; slow, deliberate moves; pull-backs to show scale | `lens.ts`, `Shot` |
-| Motion | Ease out of rest and settle; no bounce | `motion.ts` |
-| Type | Bricolage Grotesque, bundled locally (OFL) | `typography.ts` |
-| Voice | Calm, curious, short sentences | `voice.ts` |
-| Framing device | Rounded viewfinder with brass corners | `Viewfinder` in `packages/stage` |
-| Guide | Pip, a small walking viewfinder | `packages/assets/blender/build_pip.py` |
+| Area           | Provisional default                                                          | Where                                  |
+| -------------- | ---------------------------------------------------------------------------- | -------------------------------------- |
+| Idea           | Handmade models in a night observatory, seen through a viewfinder            | this page                              |
+| Colour         | Ink and petrol night, chalk text, brass for "look here", clay for characters | `palette.ts`                           |
+| Materials      | Matte and tactile, almost no shine; texture comes from real relief           | `materials.ts`                         |
+| Light          | One hard warm key, one soft tinted fill; shadows never fully black           | `lighting.ts`                          |
+| Camera         | Long lenses; slow, deliberate moves; pull-backs to show scale                | `lens.ts`, `Shot`                      |
+| Motion         | Ease out of rest and settle; no bounce                                       | `motion.ts`                            |
+| Type           | Bricolage Grotesque, bundled locally (OFL)                                   | `typography.ts`                        |
+| Voice          | Calm, curious, short sentences                                               | `voice.ts`                             |
+| Framing device | Rounded viewfinder with brass corners                                        | `Viewfinder` in `packages/stage`       |
+| Guide          | Pip, a small walking viewfinder                                              | `packages/assets/blender/build_pip.py` |
 
 ## Principles that hold whatever the look
 
