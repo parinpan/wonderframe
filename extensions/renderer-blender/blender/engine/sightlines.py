@@ -6,10 +6,9 @@ from mathutils import Vector
 
 from .shot import Size
 from .stage import Stage
+from .values import Tuning
 
 type Edges = tuple[float, float, float, float]
-
-GRID = 24  # sight lines across a part, each way
 
 
 class SightLines:
@@ -48,7 +47,7 @@ class SightLines:
 
     def _rays_through(self, area: Edges) -> list[Vector]:
         left, top, right, bottom = area
-        steps = [(step + 0.5) / GRID for step in range(GRID)]
+        steps = [(step + 0.5) / Tuning.SIGHT_LINES for step in range(Tuning.SIGHT_LINES)]
         points = [(left + (right - left) * across, top + (bottom - top) * down) for down in steps for across in steps]
         return [self._ray(x, y) for x, y in points if 0 <= x < self.size.width and 0 <= y < self.size.height]
 

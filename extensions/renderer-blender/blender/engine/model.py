@@ -9,10 +9,10 @@ from typing import Any
 import bpy
 
 from .look import Wardrobe
+from .values import Technical
 
 GLB_START = struct.Struct("<4sIIII")  # its name, version and length, then the length and kind of the first chunk
-COPY_NUMBER = re.compile(r"\.\d{3,}$")  # what Blender adds to a name that is taken
-ONLY_ERRORS = 40
+COPY_NUMBER = re.compile(r"\.\d\d\d+$")  # what Blender adds to a name that is taken
 
 type Channel = tuple[bpy.types.Object, str, int, bpy.types.FCurve]
 
@@ -23,7 +23,7 @@ class Model:
     def __init__(self, file: Path, look: Wardrobe, parts: frozenset[str], marks: frozenset[str]) -> None:
         _refuse_links(file)
         before = set(bpy.data.objects)
-        bpy.ops.import_scene.gltf(filepath=str(file), loglevel=ONLY_ERRORS)
+        bpy.ops.import_scene.gltf(filepath=str(file), loglevel=Technical.ONLY_ERRORS)
         nodes = [thing for thing in bpy.data.objects if thing not in before]
         named = {COPY_NUMBER.sub("", node.name): node for node in nodes}
         # A model may have more names than its definition. Those are nobody's business.

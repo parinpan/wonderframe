@@ -4,6 +4,8 @@ from typing import Any
 
 import bpy
 
+from .values import Technical
+
 type Colour = tuple[float, float, float]
 type Socket = bpy.types.NodeSocket
 
@@ -45,9 +47,7 @@ class Shader:
         self._feed(second, b)
         return next(socket for socket in node.outputs if socket.type == "RGBA")
 
-    def noise(
-        self, vector: Socket, scale: float, detail: float = 4.0, roughness: float = 0.5, distortion: float = 0.0
-    ) -> Socket:
+    def noise(self, vector: Socket, scale: float, detail: float, roughness: float, distortion: float = 0.0) -> Socket:
         """Vary smoothly and at random."""
         inputs = {"Vector": vector, "Scale": scale, "Detail": detail, "Roughness": roughness, "Distortion": distortion}
         return self.node("ShaderNodeTexNoise", **inputs).outputs[0]
@@ -77,9 +77,11 @@ class Shader:
 
 def srgb(hex_colour: str) -> Colour:
     """Turn `#rrggbb` into linear light."""
-    red, green, blue = (int(hex_colour[start : start + 2], 16) / 255 for start in (1, 3, 5))
+    red, green, blue = (channel / Technical.BRIGHTEST_BYTE for channel in bytes.fromhex(hex_colour[1:]))
     return _linear(red), _linear(green), _linear(blue)
 
 
 def _linear(channel: float) -> float:
-    return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
+    if channel <= Technical.SRGB_LINEAR_BELOW:
+        return channel / Technical.SRGB_SLOPE
+    return ((channel + Technical.SRGB_OFFSET) / (1 + Technical.SRGB_OFFSET)) ** Technical.SRGB_POWER

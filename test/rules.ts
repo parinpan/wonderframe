@@ -154,6 +154,24 @@ export function colours(files: readonly TextFile[]): string[] {
   return files.filter(({ text }) => /#[0-9a-f]{6}\b|\brgba?\(/i.test(text)).map(({ path }) => path)
 }
 
+const QUOTES_OF_PYTHON = /"""(?:.|\n)*?"""|#.*/g
+/** What arithmetic needs: nothing, one, a pair, the middle, and the whole or half of it in percent. */
+const PLAIN_NUMBERS = new Set([0, 0.5, 1, 2, 50, 100])
+
+/**
+ * Numbers where only a table of values, a profile or a resource may have one. One inside quotes counts too, because
+ * styles are written there.
+ */
+export function bareNumbers(files: readonly TextFile[]): string[] {
+  return files.flatMap(({ path, text }) => {
+    const code = path.endsWith('.py') ? text.replace(QUOTES_OF_PYTHON, '') : withoutComments(text)
+    const found = [...code.matchAll(/(?<![\w.#$])(?:\d[\d_]*)?\.?\d+(?:e[+-]?\d+)?(?=[^\w.]|px|em|%|$)/gi)]
+      .map(([number]) => number)
+      .filter((number) => !PLAIN_NUMBERS.has(Number(number.replaceAll('_', ''))))
+    return found.map((number) => `${path} has ${number}`)
+  })
+}
+
 /** Resources that decide how a surface looks, rather than what it is for. */
 export function styledResources(files: readonly TextFile[]): string[] {
   return files.filter(({ text }) => /srgb|#[0-9a-f]{6}\b|palette|ShaderNode/i.test(text)).map(({ path }) => path)

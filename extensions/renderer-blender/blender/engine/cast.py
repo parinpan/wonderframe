@@ -67,7 +67,7 @@ class Cast:
         """Put a whole shape on a holder of its own, so that it can keep moving its parts in its own way."""
         holder = g.empty(f"{path} stands here", stand.at)
         holder.rotation_euler = tuple(math.radians(angle) for angle in stand.turn)
-        holder.scale = (stand.size,) * 3
+        holder.scale = (stand.size, stand.size, stand.size)
         if stand.on:
             owner, mark = stand.on.rsplit(".", 1)
             holder.parent = self.members[owner].marks[mark]

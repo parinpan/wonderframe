@@ -8,8 +8,7 @@ from .ledger import Ledger
 from .publishing import Publisher
 from .shot import Shot
 from .stage import Stage
-
-DECIMALS = 6
+from .values import Tuning
 
 
 def main(job: dict[str, Any], _started: float) -> None:
@@ -22,7 +21,7 @@ def main(job: dict[str, Any], _started: float) -> None:
     for frame in shot.keyed_frames:
         stage.scene.frame_set(frame)
         for target, track in tracks.items():
-            track.append([round(value, DECIMALS) for value in stage.cast.bounds(target).centre])
+            track.append([round(value, Tuning.PLACE_DECIMALS) for value in stage.cast.bounds(target).centre])
     draft = publisher.draft(job["name"])
     write_json(draft, tracks)
     publisher.publish(draft, job["name"])

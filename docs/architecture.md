@@ -20,7 +20,7 @@ Arrows show what may depend on what. Nothing points at a project.
 
 ## The contracts
 
-They are in `engine/core/src/extensions.ts`, those for movement in `action.ts`, and those for layers in `layer-kind.ts`.
+They are in `engine/core/src/extensions.ts`, those for movement in `action.ts`, for layers in `layer-kind.ts`, and for resources in `resource.ts`.
 
 | Contract     | Job                                      | Optional parts                                    |
 | ------------ | ---------------------------------------- | ------------------------------------------------- |
@@ -28,13 +28,27 @@ They are in `engine/core/src/extensions.ts`, those for movement in `action.ts`, 
 | `Compositor` | Layers, words and sound to a film        | A preview that changes while it plays             |
 | `Narrator`   | Text to audio, with a time per letter    |                                                   |
 | `Review`     | A standard that can stop a film          |                                                   |
-| `AssetPack`  | A folder of resources with contracts     |                                                   |
+| `Resource`   | What something is, whoever draws it      | `fits`, `from`, `contains`, controls, options     |
+| `Pack`       | Resources, meanings, movements, layers   | Every one of them                                 |
 | `Profile`    | `profile.json`: values, and recipes      | All but its name, version, status and pacing      |
 | `Format`     | Picture size, frame rate and safe area   |                                                   |
 | `Verb`       | What an action writes to the score       |                                                   |
 | `LayerKind`  | One kind of picture, from data to source | A pen for its own verbs, files of the film's own  |
 
 A workflow is an extension made of skills. A project names it in its `CLAUDE.md`.
+
+## Who owns what
+
+For each component, not for each object, the first "yes" decides:
+
+| Ask                                                                             | Owner       |
+| ------------------------------------------------------------------------------- | ----------- |
+| Is it one film's words, facts, timing, staging or odd movement?                 | The project |
+| Does it carry one world's design or acting?                                     | The profile |
+| Would it work in any world, and ask for its surfaces only by what they are for? | A pack      |
+| Is it production machinery with no subject?                                     | The engine  |
+
+So a planet may be three things: its measured shape in a pack, its enamel in a profile, and its speed in a film. Which film something was made for does not matter.
 
 ## Isolation
 
@@ -58,8 +72,14 @@ A workflow is an extension made of skills. A project names it in its `CLAUDE.md`
 | Finished films never change                                                                                       | `npm run check:productions`, `engine/cli/test/protected-files.test.ts`, read-only folders                                                   |
 | The core names no verb, curve or kind of layer, not even the engine's own                                         | `test/architecture.test.ts`                                                                                                                 |
 | A movement or a player depends only on its frame                                                                  | Every shot is worked out twice, in opposite orders; a test reads the source for clocks, files, dice and memory; proof 8, on finished frames |
-| A film is data                                                                                                    | `test/architecture.test.ts`, which finds code anywhere but in its own assets, verbs and curves                                              |
+| A film is data                                                                                                    | `test/architecture.test.ts`, for finished ones too. It finds code anywhere but in its own resources, verbs and curves                       |
 | A film is exported only in its own look                                                                           | `engine/cli/test/commands.test.ts`                                                                                                          |
+| What a resource promises is what is built                                                                         | Every renderer, each time it builds one                                                                                                     |
+| A claim to mean something is measured                                                                             | `wf check`, which builds the resource alone                                                                                                 |
+| Python of a resource or a look stays at home                                                                      | `test/architecture.test.ts`, and `ledger.py`, which watches every file that Blender opens                                                   |
+| Numbers that make pictures are in one table, in a look or in a resource                                           | `test/architecture.test.ts`. In `marks.tsx`, `storyboard.tsx` and the engine's curves it is a matter of judgement                           |
+| A shared default has a reason, and a final waits for its approval                                                 | The schema, and `wf final`                                                                                                                  |
+| A film names everything it uses                                                                                   | The resolver finds nothing else; proofs 2 and 15                                                                                            |
 | None of this is skipped                                                                                           | The pre-commit hook runs both checks, and says so when it skips finished films. Proofs that render run only in `check:full`                 |
 
 ## The proofs
@@ -69,19 +89,19 @@ Permanent, in `test/proofs/`. Each also catches a mistake planted for it. Files 
 | #   | Proof                                 | Status                                                                                       |
 | --- | ------------------------------------- | -------------------------------------------------------------------------------------------- |
 | 1   | The engine alone                      | passed                                                                                       |
-| 2   | Remove any profile, pack or extension | deferred to step 4                                                                           |
-| 3   | Replace the renderer                  | deferred to step 4                                                                           |
-| 4   | Add behaviours from outside           | partly verified: in Blender. In a second renderer: step 4                                    |
+| 2   | Remove any profile, pack or extension | passed                                                                                       |
+| 3   | Replace the renderer                  | passed                                                                                       |
+| 4   | Add behaviours from outside           | passed, in both renderers                                                                    |
 | 5   | Add a medium from outside             | passed                                                                                       |
-| 6   | Profiles side by side                 | deferred to step 4                                                                           |
+| 6   | Profiles side by side                 | passed                                                                                       |
 | 7   | Switch between projects               | passed                                                                                       |
 | 8   | Any order of drawing                  | passed, for Blender and for finished frames with a layer drawn live                          |
 | 9   | A cache that breaks                   | passed; a final checked against its lock: step 6                                             |
-| 10  | Only what changed                     | deferred to step 4                                                                           |
+| 10  | Only what changed                     | passed                                                                                       |
 | 11  | Films with no code                    | partly verified: words and a drawing, on finished frames. With a profile's character: step 7 |
-| 12  | Change a shared default               | deferred to step 4                                                                           |
+| 12  | Change a shared default               | passed                                                                                       |
 | 13  | Finished films are safe               | passed, with a local restore. From independent storage: step 10                              |
-| 14  | Budgets                               | deferred to step 4                                                                           |
-| 15  | Films that share a profile            | deferred to step 4                                                                           |
+| 14  | Budgets                               | passed for what exists. With fur: step 5. The owner has not confirmed the objectives         |
+| 15  | Films that share a profile            | passed                                                                                       |
 
 A test cannot recognise every stylistic habit. The question in `CLAUDE.md`, "Where does this belong?", covers the rest.

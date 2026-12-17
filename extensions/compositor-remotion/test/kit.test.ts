@@ -22,7 +22,9 @@ const CAPTIONS = {
   litAfterSeconds: 0.1,
   risePx: 0,
   waitingOpacity: 0.5,
-  shadeOpacity: 0,
+  easing: (share: number) => share,
+  shade: { opacity: 0, height: 1, solid: 0 },
+  shadows: [],
   letterSpacing: '0',
 }
 const phrase = (startSeconds: number, endSeconds: number, ...texts: string[]) => ({
@@ -46,7 +48,8 @@ test('a phrase shows while it is said, drops its last comma, and lights its word
 })
 
 test('a label points at where its subject is on that very frame, and is gone before and after', () => {
-  const look = { enterSeconds: 0.1, leaveSeconds: 0.1, linePx: 1, dotPx: 1, letterSpacing: '0' }
+  const sizes = { gapPx: 1, linePx: 1, dotPx: 1, lineShadowPx: 0, letterSpacing: '0', shadows: [] }
+  const look = { enterSeconds: 0.1, easing: (share: number) => share, leaveSeconds: 0.1, ...sizes }
   const label = { target: 'a.lid', text: 'Lid', side: 'left', startFrame: 5, endFrame: 8 }
   const subject = [null, [61, 0, 90, 10], [72, 0, 90, 10]]
   const box = { left: 0, top: 0, width: 20, height: 10, lines: ['Lid'], label, subject } as unknown as LabelBox

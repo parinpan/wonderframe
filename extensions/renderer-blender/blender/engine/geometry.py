@@ -8,6 +8,8 @@ import bpy
 import numpy as np
 from mathutils import Vector
 
+from .values import Technical, Tuning
+
 type Point = Sequence[float]
 type Material = bpy.types.Material | None
 type Solid = bpy.types.Object
@@ -50,7 +52,7 @@ def rounded_box(
     radius: float = 0.0,
     material: Material = None,
     parent: Solid | None = None,
-    segments: int = 6,
+    segments: int = Tuning.EDGE_SEGMENTS,
 ) -> Solid:
     """Make a box with rolled edges, given two opposite corners."""
     low, high = np.array(low, float), np.array(high, float)
@@ -76,7 +78,9 @@ def plate(
     return _from_bmesh(name, work, material, parent)
 
 
-def rod(name: str, start: Point, end: Point, radius: float, material: Material = None, sides: int = 48) -> Solid:
+def rod(
+    name: str, start: Point, end: Point, radius: float, material: Material = None, sides: int = Tuning.ROD_SIDES
+) -> Solid:
     """Make a plain cylinder between two points, for cutting holes and for parts whose ends are hidden."""
     start, end = Vector(start), Vector(end)
     turn = (end - start).to_track_quat("Z", "Y")
@@ -91,8 +95,9 @@ def lathe(
     profile: Sequence[Point],
     material: Material,
     parent: Solid | None = None,
-    sides: int = 96,
-    bevel: float = 0.01,
+    sides: int = Tuning.LATHE_SIDES,
+    *,
+    bevel: float,
 ) -> Solid:
     """Spin an open (radius, height) profile about Z, with softened edges and closed ends."""
     rings = _soften(profile, bevel)
@@ -112,8 +117,9 @@ def lathe_ring(
     profile: Sequence[Point],
     material: Material,
     parent: Solid | None = None,
-    sides: int = 96,
-    bevel: float = 0.01,
+    sides: int = Tuning.LATHE_SIDES,
+    *,
+    bevel: float,
 ) -> Solid:
     """Spin a closed (radius, height) profile about Z, leaving the middle open."""
     rings = _soften([*profile, profile[0], profile[1]], bevel)[1:-1]
@@ -128,9 +134,10 @@ def superellipsoid(
     material: Material = None,
     parent: Solid | None = None,
     location: Point = ORIGIN,
-    power: float = 2.6,
-    columns: int = 64,
-    rows: int = 32,
+    *,
+    power: float,
+    columns: int = Tuning.PILLOW_COLUMNS,
+    rows: int = Tuning.PILLOW_ROWS,
 ) -> Solid:
     """Make a pillow-soft volume, between a ball (power 2) and a box (power 14)."""
     latitudes = -np.pi / 2 + np.pi * np.arange(1, rows) / rows
@@ -152,13 +159,13 @@ def superellipsoid(
 def tube(name: str, path: Sequence[Point], radius: float, material: Material, parent: Solid | None = None) -> Solid:
     """Sweep a round section smoothly along points."""
     curve = bpy.data.curves.new(name, "CURVE")
-    curve.dimensions, curve.resolution_u = "3D", 10
-    curve.bevel_depth, curve.bevel_resolution, curve.use_fill_caps = 1.0, 6, True
+    curve.dimensions, curve.resolution_u = "3D", Tuning.TUBE_STEPS
+    curve.bevel_depth, curve.bevel_resolution, curve.use_fill_caps = 1.0, Tuning.TUBE_SIDES, True
     spline = curve.splines.new("NURBS")
     spline.points.add(len(path) - 1)
     for point, position in zip(spline.points, path, strict=True):
         point.co, point.radius = (*position, 1.0), radius
-    spline.use_endpoint_u, spline.order_u = True, min(4, len(path))
+    spline.use_endpoint_u, spline.order_u = True, min(Technical.TUBE_ORDER, len(path))
     curve.materials.append(material)
     return link(bpy.data.objects.new(name, curve), parent)
 
@@ -176,7 +183,7 @@ def coil(
 
     The wire keeps its thickness as the spring shortens, which scaling would not.
     """
-    steps, sides = 28, 10
+    steps, sides = Tuning.COIL_STEPS, Tuning.COIL_SIDES
     count = turns * steps + 1
 
     def wound(length: float) -> list[Point]:
@@ -220,18 +227,17 @@ def _spin(rings: Sequence[Point], sides: int) -> list[Point]:
     return [(radius * np.cos(angle), radius * np.sin(angle), z) for radius, z in rings for angle in _angles(sides)]
 
 
-def _soften(points: Sequence[Point], radius: float, steps: int = 4) -> list[np.ndarray]:
+def _soften(points: Sequence[Point], radius: float) -> list[np.ndarray]:
     """Round the corners of an open 2D profile."""
     points = [np.array(point, float) for point in points]
     softened = [points[0]]
+    along = np.linspace(0, 1, Tuning.CORNER_STEPS + 1)
     for before, corner, after in zip(points, points[1:], points[2:], strict=False):
         into, out = before - corner, after - corner
-        reach = min(radius, np.linalg.norm(into) * 0.45, np.linalg.norm(out) * 0.45)
+        reach = min(radius, np.linalg.norm(into) * Technical.CORNER_SHARE, np.linalg.norm(out) * Technical.CORNER_SHARE)
         enter = corner + into / np.linalg.norm(into) * reach
         leave = corner + out / np.linalg.norm(out) * reach
-        softened += [
-            (1 - t) ** 2 * enter + 2 * t * (1 - t) * corner + t * t * leave for t in np.linspace(0, 1, steps + 1)
-        ]
+        softened += [(1 - t) ** 2 * enter + 2 * t * (1 - t) * corner + t * t * leave for t in along]
     return [*softened, points[-1]]
 
 

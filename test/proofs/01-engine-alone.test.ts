@@ -30,7 +30,7 @@ test(
     copy = await IsolatedCopy.of(engine)
     expect(look).toBeDefined()
     await writeFile(join(copy.path, 'engine/core/src/guilty.ts'), guilty)
-    expect(await copy.check()).toContain(`Cannot find module '${look}'`)
+    expect(await copy.typeCheck()).toContain(`Cannot find module '${look}'`)
   },
   TIMEOUT_MS,
 )

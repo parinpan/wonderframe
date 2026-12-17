@@ -17,14 +17,14 @@ def make(
     """
     s = Shader(piece.name)
     position = s.position()
-    mottling = s.noise(position, 9, 5)
+    mottling = s.noise(position, 9, 5, 0.5)
     body = s.mix(s.math("MULTIPLY", mottling, 0.55), colour, dim(colour, 0.55))
     edge = s.node("ShaderNodeBevel", {"samples": 6}, Radius=0.012).outputs[0]
     normal = s.node("ShaderNodeNewGeometry").outputs["Normal"]
     facing = s.node("ShaderNodeVectorMath", {"operation": "DOT_PRODUCT"}, _0=edge, _1=normal).outputs["Value"]
     worn = s.math("MULTIPLY", s.math("SUBTRACT", 1.0, facing, clamp=True), 5 * wear, clamp=True)
     body = s.mix(worn, body, lift(colour, 1.5, 0.06))
-    glaze = s.bump(s.noise(position, 22, 2), ripple, 0.02)
+    glaze = s.bump(s.noise(position, 22, 2, 0.5), ripple, 0.02)
     return s.finish(
         principled(
             s,

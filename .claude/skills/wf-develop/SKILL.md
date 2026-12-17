@@ -35,6 +35,7 @@ Do not go round again when the evidence is in. Build, and move on.
 
 ## Never
 
+- Put a bare number in what makes pictures. Technical and tuning numbers go in the extension's table with a reason. One that a viewer could call a choice belongs to the film, the look or the resource.
 - Weaken a test, a limit or a benchmark to pass. Every test removed and every limit changed is listed in the report, with its reason.
 - Trust the exit code of a command whose output goes through a pipe: it is the code of `tail`. Write the output to a file, and read how many tests passed and failed before you commit or report.
 - Call something done because it compiles, renders or passes. Look at the frames.

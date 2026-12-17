@@ -10,12 +10,11 @@ from typing import Any
 import bpy
 
 from . import rendering
-from .files import write_json
+from .files import tidy, write_json
 from .rendering import Quality
 from .shot import Shot
 from .stage import Stage
-
-BYTES_IN_GB = 1e9
+from .values import Technical
 
 
 def main(job: dict[str, Any], _started: float) -> None:
@@ -27,7 +26,7 @@ def main(job: dict[str, Any], _started: float) -> None:
     rendering.use_cycles(scene, quality.samples)
     rendering.apply_grade(scene, stage.look.grade)
     build = time.time() - began
-    write_json(Path(job["out"]), {"build": round(build, 3), **_phases(scene, Path(job["folder"]), job["frames"])})
+    write_json(Path(job["out"]), {"build": tidy(build), **_phases(scene, Path(job["folder"]), job["frames"])})
 
 
 def _phases(scene: bpy.types.Scene, folder: Path, frames: list[int]) -> dict[str, float]:
@@ -41,12 +40,12 @@ def _phases(scene: bpy.types.Scene, folder: Path, frames: list[int]) -> dict[str
     bare = _average(scene, folder, frames)
     cycles.use_denoising, cycles.samples = True, samples
     return {
-        "warmUp": round(warm_up, 3),
-        "frame": round(whole, 3),
-        "trace": round(whole - one_sample, 3),
-        "denoise": round(one_sample - bare, 3),
-        "syncAndSave": round(bare, 3),
-        "peakMemoryGb": round(usage.getrusage(usage.RUSAGE_SELF).ru_maxrss / BYTES_IN_GB, 2),
+        "warmUp": tidy(warm_up),
+        "frame": tidy(whole),
+        "trace": tidy(whole - one_sample),
+        "denoise": tidy(one_sample - bare),
+        "syncAndSave": tidy(bare),
+        "peakMemoryGb": round(usage.getrusage(usage.RUSAGE_SELF).ru_maxrss / Technical.BYTES_IN_GB, 2),
     }
 
 

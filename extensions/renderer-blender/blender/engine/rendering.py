@@ -7,11 +7,9 @@ import bpy
 
 from .look import Grade
 from .shot import Shot
+from .values import Technical, Tuning
 
 GPU_KINDS = ("METAL", "OPTIX", "CUDA", "HIP")
-NOISE_THRESHOLD = 0.02
-BRIGHTEST_BOUNCE = 6.0
-SPECK_PERCENT = 2
 
 
 @dataclass(frozen=True)
@@ -29,7 +27,7 @@ def empty_scene() -> bpy.types.Scene:
     return bpy.context.scene
 
 
-def new_scene(shot: Shot, percent: int = 100) -> bpy.types.Scene:
+def new_scene(shot: Shot, percent: int = Technical.FULL_PERCENT) -> bpy.types.Scene:
     """Start from nothing, at the shot's size and speed."""
     scene = empty_scene()
     render = scene.render
@@ -44,11 +42,12 @@ def use_cycles(scene: bpy.types.Scene, samples: int) -> None:
     scene.render.engine = "CYCLES"
     _choose_gpu(scene)
     cycles = scene.cycles
-    cycles.samples, cycles.use_adaptive_sampling, cycles.adaptive_threshold = samples, True, NOISE_THRESHOLD
+    cycles.samples = samples
+    cycles.use_adaptive_sampling, cycles.adaptive_threshold = True, Tuning.NOISE_THRESHOLD
     cycles.use_denoising, cycles.denoiser, cycles.denoising_use_gpu = True, "OPENIMAGEDENOISE", True
-    cycles.max_bounces, cycles.diffuse_bounces, cycles.glossy_bounces = 6, 3, 3
-    cycles.transparent_max_bounces = 24
-    cycles.sample_clamp_indirect = BRIGHTEST_BOUNCE
+    cycles.max_bounces, cycles.transparent_max_bounces = Tuning.BOUNCES, Tuning.TRANSPARENT_BOUNCES
+    cycles.diffuse_bounces, cycles.glossy_bounces = Tuning.DIFFUSE_BOUNCES, Tuning.GLOSSY_BOUNCES
+    cycles.sample_clamp_indirect = Tuning.BRIGHTEST_BOUNCE
     cycles.use_animated_seed = True
     scene.render.use_persistent_data = True
 
@@ -59,7 +58,7 @@ def use_workbench(scene: bpy.types.Scene) -> None:
     shading = scene.display.shading
     shading.light, shading.color_type = "STUDIO", "RANDOM"
     shading.show_cavity = shading.show_object_outline = shading.show_shadows = True
-    scene.display.render_aa = "8"
+    scene.display.render_aa = Tuning.BOARD_SAMPLES
     scene.view_settings.view_transform, scene.view_settings.look = "Standard", "None"
 
 
@@ -87,7 +86,7 @@ def warm_up(scene: bpy.types.Scene, folder: Path) -> None:
     """
     render, cycles = scene.render, scene.cycles
     percent, samples = render.resolution_percentage, cycles.samples
-    render.resolution_percentage, cycles.samples = SPECK_PERCENT, 1
+    render.resolution_percentage, cycles.samples = Tuning.SPECK_PERCENT, 1
     speck = folder / "partial-warm-up.png"
     render_still(scene, speck, 0)
     speck.unlink()

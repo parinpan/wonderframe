@@ -1,4 +1,6 @@
+export { Easing } from 'remotion'
 export { FilmStock, type FilmStockLook } from './film-stock'
 export { LeaderLabels, type LeaderLook } from './leader-labels'
 export { PlainTitles, type TitleLook } from './plain-titles'
+export type { Shadow } from './shadow'
 export { type CaptionLook, SpokenCaptions } from './spoken-captions'

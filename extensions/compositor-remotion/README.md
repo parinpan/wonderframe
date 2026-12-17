@@ -2,7 +2,7 @@
 
 Puts layers, words and sound together in Remotion, and draws storyboards.
 
-In `profile.json`, `extensions` has `"compositor-remotion": { "skin": "./remotion/skin.tsx" }`: a module in the profile's folder whose default export is a `Skin` with `Captions`, `Labels` and `Finish`, and with `Titles` if its profile says how titles look. It is given finished phrases, word timings and the boxes of labels and titles, so it decides only how words look and enter. `kit` has parts to build one from. Each takes its whole look as a prop and has no defaults, and a skin may use none of them.
+In `profile.json`, `extensions` has `"compositor-remotion": { "skin": "./remotion/skin.tsx" }`: a module in the profile's folder whose default export is a `Skin` with `Captions`, `Labels` and `Finish`, and with `Titles` if its profile says how titles look. It is given finished phrases, word timings and the boxes of labels and titles, so it decides only how words look and enter. `kit` has parts to build one from. Each takes its whole look as a prop and has no defaults, down to the soft edge behind the words, and a skin may use none of them. A test refuses a bare number in `kit`, in `players` and in whatever else draws a film.
 
 Layers lie under every word, from back to front, each in its own box with its own opacity and mask. `src/layers.tsx` draws them, and a **player** fills each box. `src/players` has `frames`, for numbered pictures, and `still`, for one. A pack may bring others: `Player` in `src/player.ts` is all that one has to be.
 

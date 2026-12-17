@@ -19,7 +19,19 @@ The 1 s and 10 s limits are the [usual ones](https://www.nngroup.com/articles/we
 
 ## How each kind of film is measured
 
-Cold (empty cache), warm (nothing changed), after an edit (a word, a control, a colour, an asset), seconds a frame, peak memory and its growth, and response. `wf bench <project>` times frames and keeps the results with the film, `--long=300` draws without stopping, and `--jobs` times whole commands. Results from different machines, or on battery and plugged in, are not comparable.
+Cold (empty cache), warm (nothing changed), after an edit (a word, a control, a colour, an asset), seconds a frame, peak memory and its growth, and response. `npx vitest run --config vitest.full.config.ts 14-budgets --reporter=default` lists every objective with its value. `wf bench <project>` times frames and keeps the results with the film, `--long=300` draws without stopping, and `--jobs` times whole commands. Results from different machines, or on battery and plugged in, are not comparable.
+
+## Scale
+
+Measured by proof 14 on a library that it makes: 5,000 things in 50 packs, 300 profiles and 1,000 films, against 10 things, one profile and one film. On battery, medians of seven, in turn.
+
+| Command on the same film                         | Small to large | In the large library |
+| ------------------------------------------------ | -------------- | -------------------- |
+| `wf check`, whole command, for a film of 3 shots | 1.00 times     | 0.59 s               |
+| `wf resources`, whole command                    | 1.02 times     | 0.17 s               |
+| `wf check` on a film of 100 shots, in the small  |                | 0.75 s               |
+
+Each of 100 shots costs 0.87 times what each of 10 does. A film is only ever looked up by name, so nothing lists the library.
 
 ## The preview
 

@@ -1,8 +1,8 @@
 import type { Edges, LabelBox, Style } from '@wonderframe/core'
-import { Easing, interpolate } from 'remotion'
+import { type EasingFunction, interpolate } from 'remotion'
 import type { LabelsProps } from '../skin'
+import { type Shadow, textShadow } from './shadow'
 
-const LEADER_GAP_PX = 12
 const CLAMP = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
 const TEXT_ALIGN = { left: 'right', right: 'left', above: 'center', below: 'center' } as const
 
@@ -10,9 +10,16 @@ const TEXT_ALIGN = { left: 'right', right: 'left', above: 'center', below: 'cent
 export interface LeaderLook {
   readonly enterSeconds: number
   readonly leaveSeconds: number
+  /** How it arrives. It leaves at an even pace. */
+  readonly easing: EasingFunction
+  /** Between the words and the line. */
+  readonly gapPx: number
   readonly linePx: number
   readonly dotPx: number
   readonly letterSpacing: string
+  readonly shadows: readonly Shadow[]
+  /** How far the line's own dark edge reaches. */
+  readonly lineShadowPx: number
 }
 
 interface LabelProps {
@@ -43,7 +50,7 @@ function Label({ box, subject, style, look, frame }: LabelProps) {
   const leaving = Math.round(look.leaveSeconds * format.fps)
   const arrival = interpolate(frame, [startFrame, startFrame + entering], [0, 1], {
     ...CLAMP,
-    easing: Easing.out(Easing.cubic),
+    easing: look.easing,
   })
   const departure = interpolate(frame, [endFrame - leaving, endFrame], [1, 0], CLAMP)
   return (
@@ -64,7 +71,7 @@ function Label({ box, subject, style, look, frame }: LabelProps) {
           lineHeight: type.labels.lineHeight,
           letterSpacing: look.letterSpacing,
           color: colour.paper,
-          textShadow: `0 0 18px ${colour.ink}, 0 1px 4px ${colour.ink}`,
+          textShadow: textShadow(look.shadows, style),
         }}
       >
         {lines.join('\n')}
@@ -76,12 +83,12 @@ function Label({ box, subject, style, look, frame }: LabelProps) {
 /** The line from a label to what it names, ending in a dot. */
 function Leader({ box, subject, style, look, arrival }: Omit<LabelProps, 'frame'> & { arrival: number }) {
   const { colour, format, scale } = style
-  const { from, to } = leaderEnds(box, subject, LEADER_GAP_PX * scale)
+  const { from, to } = leaderEnds(box, subject, look.gapPx * scale)
   return (
     <svg
       width={format.width}
       height={format.height}
-      style={{ position: 'absolute', filter: `drop-shadow(0 0 5px ${colour.ink})` }}
+      style={{ position: 'absolute', filter: `drop-shadow(0 0 ${look.lineShadowPx * scale}px ${colour.ink})` }}
     >
       <line
         x1={from.x}

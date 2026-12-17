@@ -1,0 +1,153 @@
+import { execFile } from 'node:child_process'
+import { readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { z } from 'zod'
+import { exists, livingProjects, packages, ROOT } from '../repository'
+import { FEW, libraryOf, MANY, MEASURED, productionOf } from './support/generated-library'
+import type { InventedWorkspace } from './support/invented-workspace'
+
+/*
+ * Proof 14: nothing has become slower than the migration may make it, and every objective of docs/performance.md that
+ * can be measured has a value. One that is missed is said out loud. Once the owner confirms an objective, missing it
+ * fails here: until then `isConfirmed` stays false, and nobody else may change that.
+ */
+
+const run = promisify(execFile)
+const TIMES = 7
+/** The safeguards that last as long as the migration: against the accepted baseline of each film. */
+const [SLOWER, HEAVIER] = [1.15, 1.5]
+
+interface Objective {
+  readonly name: string
+  readonly most: number
+  readonly unit: string
+  readonly isConfirmed: boolean
+}
+const found: (Objective & { readonly value: number })[] = []
+function note(name: string, value: number, most: number, unit: string): void {
+  const objective = { name, value, most, unit, isConfirmed: false }
+  found.push(objective)
+  expect(Number.isFinite(value), name).toBe(true)
+  if (objective.isConfirmed) expect(value, name).toBeLessThanOrEqual(most)
+}
+afterAll(() => {
+  console.table(
+    found.map(({ name, value, most, unit }) => ({
+      objective: name,
+      value: Number(value.toFixed(2)),
+      most,
+      unit,
+      met: value <= most ? 'yes' : 'MISSED',
+    })),
+  )
+})
+
+const median = (values: readonly number[]) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0
+
+/** Seconds that a whole command takes, as a person would run it. */
+async function secondsOf({ where }: InventedWorkspace, ...command: string[]): Promise<number> {
+  const began = performance.now()
+  await run(process.execPath, ['--import', 'tsx', join(where.engine, 'cli/src/cli.ts'), ...command], {
+    cwd: where.root,
+    maxBuffer: 100_000_000,
+  })
+  return (performance.now() - began) / 1000
+}
+
+describe('a library that grew', () => {
+  let [few, many]: InventedWorkspace[] = []
+  beforeAll(async () => {
+    few = await libraryOf(FEW, 3)
+    many = await libraryOf(MANY, 3)
+  })
+  afterAll(() => Promise.all([few?.remove(), many?.remove()]))
+
+  test.each([
+    ['check', ['check', MEASURED]],
+    ['resources', ['resources', MEASURED, 'thing-7']],
+  ])('wf %s costs one film no more', async (name, command) => {
+    if (!(few && many)) throw new Error('nothing was generated')
+    const times: { few: number[]; many: number[] } = { few: [], many: [] }
+    // In turn, so that whatever else this computer does slows both alike. The first of each only warms up.
+    for (let time = 0; time <= TIMES; time += 1) {
+      const pair = [await secondsOf(few, ...command), await secondsOf(many, ...command)] as const
+      if (time > 0) {
+        times.few.push(pair[0])
+        times.many.push(pair[1])
+      }
+    }
+    const [small, large] = [median(times.few), median(times.many)]
+    note(`wf ${name}, ${MANY.films} films and 5,000 things against 1 and 10`, large / small, 1.1, 'times')
+    note(`wf ${name} in the large library`, large, 1, 's')
+  })
+
+  test('checking grows no faster than the film', async () => {
+    if (!few) throw new Error('nothing was generated')
+    const file = join(few.where.projects, MEASURED, 'production.json')
+    const secondsWith = async (shots: number) => {
+      await writeFile(file, JSON.stringify({ ...productionOf(MEASURED, shots), maximumSeconds: 600 }))
+      const times: number[] = []
+      for (let time = 0; time < 3; time += 1) times.push(await secondsOf(few as InventedWorkspace, 'check', MEASURED))
+      return median(times)
+    }
+    const [one, ten, hundred] = [await secondsWith(1), await secondsWith(10), await secondsWith(100)]
+    // Starting costs the same however long a film is, so it is left out: what is compared is each shot's own cost.
+    note('wf check, each of 100 shots against each of 10', (hundred - ten) / 90 / ((ten - one) / 9), 1.2, 'times')
+    note('wf check, 100 shots', hundred, 1, 's')
+  })
+})
+
+const CostSchema = z.looseObject({ frame: z.number(), peakMemoryGb: z.number() })
+const EnduranceSchema = z.looseObject({ frames: z.number(), memoryGb: z.array(z.tuple([z.number(), z.number()])) })
+const EntrySchema = z.looseObject({
+  measured: z.array(
+    z.looseObject({
+      shot: z.string(),
+      quality: z.string(),
+      cost: CostSchema.optional(),
+      endurance: EnduranceSchema.optional(),
+    }),
+  ),
+})
+const BaselineSchema = z.record(z.string(), z.looseObject({ seconds: z.number(), peakMemoryGb: z.number() }))
+
+/** What `wf bench` kept beside each film. It is measured by hand, plugged in, because it takes minutes of quiet. */
+describe('each film in production', async () => {
+  const films = await livingProjects(await packages())
+  const measured: string[] = []
+  for (const id of films) if (await exists(join(ROOT, 'projects', id, 'benchmarks/history.jsonl'))) measured.push(id)
+
+  test('was measured', () => expect(measured).toEqual(films))
+
+  test.each(measured)('%s is as fast as it was, and has a value for each objective', async (id) => {
+    const folder = join(ROOT, 'projects', id, 'benchmarks')
+    const lines = (await readFile(join(folder, 'history.jsonl'), 'utf8')).trim().split('\n')
+    const history = lines.map((line) => EntrySchema.parse(JSON.parse(line))).flatMap((entry) => entry.measured)
+    const baseline = BaselineSchema.parse(JSON.parse(await readFile(join(folder, 'baseline.json'), 'utf8')))
+    const slowest = { draft: 0, final: 0 }
+    let heaviest = 0
+    for (const [name, before] of Object.entries(baseline)) {
+      const [, shot, quality = ''] = name.split('/')
+      const latest = history.findLast((each) => each.shot === shot && each.quality === quality && each.cost)?.cost
+      if (!latest) throw new Error(`${name} has a baseline and no measurement`)
+      expect(latest.frame, `${name}, seconds a frame`).toBeLessThanOrEqual(before.seconds * SLOWER)
+      expect(latest.peakMemoryGb, `${name}, memory`).toBeLessThanOrEqual(before.peakMemoryGb * HEAVIER)
+      if (quality === 'draft' || quality === 'final') slowest[quality] = Math.max(slowest[quality], latest.frame)
+      heaviest = Math.max(heaviest, latest.peakMemoryGb)
+    }
+    note(`${id}: a final frame`, slowest.final, 10, 's')
+    note(`${id}: a draft of ten seconds`, (slowest.draft * 300) / 60, 3, 'min')
+    note(`${id}: memory at its peak`, heaviest, 8, 'GB')
+    const { memoryGb = [] } = history.findLast(({ endurance }) => endurance)?.endurance ?? {}
+    // The first frame loads what every later one uses, so growth is counted from after it.
+    const [, settled, ...later] = memoryGb.map(([, gigabytes]) => gigabytes)
+    note(
+      `${id}: memory after 300 frames against 50`,
+      (later.at(-1) ?? Number.NaN) / (settled ?? Number.NaN),
+      1.1,
+      'times',
+    )
+  })
+})

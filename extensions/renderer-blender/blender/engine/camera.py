@@ -9,12 +9,7 @@ from mathutils import Quaternion, Vector
 
 from .cast import Cast
 from .shot import CameraMove, Framing, Shot
-
-SENSOR_HEIGHT = 36
-FARTHEST = 500
-FRAMES_BETWEEN_LOOKS = 5
-FITTING_STEPS = 24
-FIRST_DISTANCE = 10
+from .values import Technical, Tuning
 
 
 @dataclass(frozen=True)
@@ -55,7 +50,7 @@ class View:
         right = self.turn @ Vector((1, 0, 0))
         swing = Quaternion((0, 0, 1), math.radians(around.orbit)) @ Quaternion(right, math.radians(-around.rise))
         facing, offset = swing @ self.turn, swing @ (self.place - self.centre) * around.distance
-        tall = (facing.inverted() @ offset).z * SENSOR_HEIGHT / self.focal
+        tall = (facing.inverted() @ offset).z * Technical.SENSOR_HEIGHT / self.focal
         shift = facing @ Vector((around.across * tall * aspect, around.up * tall, 0))
         return replace(self, place=self.centre + offset + shift, turn=facing, focal=self.focal * around.lens)
 
@@ -70,7 +65,8 @@ class Camera:
         scene.collection.objects.link(self.body)
         scene.camera = self.body
         self.body.rotation_mode = "QUATERNION"
-        self.lens.sensor_fit, self.lens.sensor_height, self.lens.clip_end = "VERTICAL", SENSOR_HEIGHT, FARTHEST
+        self.lens.sensor_fit, self.lens.sensor_height = "VERTICAL", Technical.SENSOR_HEIGHT
+        self.lens.clip_end = Technical.FARTHEST
         self.lens.dof.use_dof, self.lens.dof.aperture_blades = True, aperture_blades
         self.views: list[tuple[CameraMove, View]] = []
 
@@ -81,7 +77,7 @@ class Camera:
         for move, leaves in zip(moves, leaving, strict=True):
             is_opening = not self.views
             arrival = min(move.frame + move.length, self.shot.last_frame)
-            frames = (0,) if is_opening else range(arrival, leaves + 1, FRAMES_BETWEEN_LOOKS)
+            frames = (0,) if is_opening else range(arrival, leaves + 1, Tuning.FRAMES_BETWEEN_LOOKS)
             corners = []
             for frame in frames:
                 self.scene.frame_set(frame)
@@ -116,7 +112,7 @@ class Camera:
         """Move back until the subject fills its share of the picture area, then centre it there."""
         size, area = self.shot.size, self.shot.picture_area
         # Image-plane units: half the frame's height is the tangent of half the vertical angle.
-        pixels_per_unit = size.height / 2 / (SENSOR_HEIGHT / 2 / framing.focal)
+        pixels_per_unit = size.height / 2 / (Technical.SENSOR_HEIGHT / 2 / framing.focal)
         wanted = Vector((area.left + area.width / 2 - size.width / 2, size.height / 2 - area.top - area.height / 2))
         wanted /= pixels_per_unit
         fit = Vector((area.width, area.height)) * framing.fill / pixels_per_unit
@@ -124,8 +120,8 @@ class Camera:
         away = framing.away
         turn = (-away).to_track_quat("-Z", "Y")
         centre = sum(corners, Vector()) / len(corners)
-        place = centre + away * FIRST_DISTANCE
-        for _ in range(FITTING_STEPS):
+        place = centre + away * Technical.FIRST_DISTANCE
+        for _ in range(Tuning.FITTING_STEPS):
             low, high = _extent(corners, place, turn)
             depth = -(turn.inverted() @ (centre - place)).z
             grow = max((high.x - low.x) / fit.x, (high.y - low.y) / fit.y)

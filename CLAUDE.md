@@ -8,21 +8,23 @@ A video production engine, and the productions made with it. **It has no subject
 | ------------- | ------------------------------------------------------------------------ | --------------------------------- |
 | `engine/`     | What a production is, how it compiles, the contracts, the `wf` command   | Nothing here                      |
 | `extensions/` | Replaceable parts: renderers, compositors, narrators, reviews, workflows | Engine                            |
-| `profiles/`   | Creative standards: look, light, lens, pace, type, skills for judging it | Engine, extensions                |
+| `profiles/`   | A creative world: look, light, pace, type, characters, sets, skills      | Engine, extensions                |
 | `projects/`   | One production each: its choices, assets, words, rules and approvals     | Everything except another project |
 
 Nothing depends on a project. `docs/architecture.md` explains why, and `test/architecture.test.ts` fails when it is broken.
 
 ## Where does this belong?
 
-Ask who would still want it if every film we have made were deleted.
+Ask who could use it if every film we have made were deleted. Which film it was made for does not matter.
 
 - **Everyone, whatever they make:** engine.
-- **Anyone who picks this tool or method:** an extension.
-- **Anyone who wants this look:** a profile.
+- **Anyone who picks this tool, method or thing, in any look:** an extension.
+- **Anyone who wants this world:** a profile, with its characters, sets and movements.
 - **Only this film:** its project. When unsure, put it here. Moving up later is easy; moving down is not.
 
-Promote something from a project only when a second project needs it, and leave its subject and style behind.
+Ask it of each component, not of the whole object: `docs/architecture.md`, "Who owns what".
+
+When something moves up, leave behind the numbers, names and timing that came from one film.
 
 ## Before you work
 
@@ -33,8 +35,8 @@ Promote something from a project only when a second project needs it, and leave 
 
 ## Rules for every layer
 
-- **State every choice.** No default look, format, voice or standard in shared code. A missing choice is an error.
-- **Use mature tools** (Blender, Remotion, Zod, npm) before writing code. No abstraction without a second user.
+- **State every choice.** A missing choice is an error. A shared default needs a written reason and the owner's approval, and a final refuses one without.
+- **Use mature tools** (Blender, Remotion, Zod, npm) before writing code. No abstraction without a second user, unless the owner asked for the proof.
 - **Every frame is a pure function of its number.** No clocks, unseeded randomness or simulation state.
 - **Measure performance** with `wf bench`, before and after. Record a design choice with its numbers in `docs/decisions/`.
 - **Fix the layer at fault**, add the check that would have caught it, and record it: shared lessons in `docs/lessons.md`, others with their owner.

@@ -66,6 +66,7 @@ One binary `.glb`, made in any 3D program. Its names are the resource's:
 
 - `engine/shot.py` is the only place that reads the compiler's JSON, and `engine/files.py` and `engine/publishing.py` the only ones that write results.
 - A command is a module in `engine` with a `main(job, started)`. The engine has already worked out every movement, so nothing here eases, waits or counts: play the `Track`.
+- Every number is in `engine/values.py`, as technical or tuning, and the samples of each quality are in `src/quality.ts`. A number that a viewer could call a choice is an argument without a default, so that whoever shapes the thing says it.
 - Editing a file re-renders only the shots that reach it.
 
 ## Lessons

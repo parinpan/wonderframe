@@ -11,10 +11,7 @@ from .ledger import Ledger
 from .look import Look
 from .publishing import Publisher
 from .resources import read
-
-SPOTS = 41  # each way
-ABOVE_EVERYTHING = 1000.0
-DECIMALS = 5
+from .values import Technical, Tuning
 
 
 def main(job: dict[str, Any], _started: float) -> None:
@@ -33,10 +30,10 @@ def main(job: dict[str, Any], _started: float) -> None:
 def _heights(scene: bpy.types.Scene, width: float, depth: float) -> list[float | None]:
     graph = bpy.context.evaluated_depsgraph_get()
     down = Vector((0, 0, -1))
-    across = [(step / (SPOTS - 1)) - 0.5 for step in range(SPOTS)]
+    across = [(step / (Tuning.SPOTS - 1)) - 0.5 for step in range(Tuning.SPOTS)]
     heights = []
     for x in across:
         for y in across:
-            is_hit, place, *_ = scene.ray_cast(graph, Vector((x * width, y * depth, ABOVE_EVERYTHING)), down)
-            heights.append(round(place.z, DECIMALS) if is_hit else None)
+            is_hit, place, *_ = scene.ray_cast(graph, Vector((x * width, y * depth, Technical.ABOVE_EVERYTHING)), down)
+            heights.append(round(place.z, Tuning.SPOT_DECIMALS) if is_hit else None)
     return heights

@@ -214,11 +214,11 @@ class Padlock:
         brass = self.look.surface("mechanism")
         knuckle = [(0, -0.12), (0.045, -0.12), (0.045, 0.12), (0, 0.12)]
         for z in (-0.72, 0.58):
-            g.lathe("HingeKnuckle", knuckle, brass, self.root, 32, 0.012).location = (HINGE_X, 0, z)
+            g.lathe("HingeKnuckle", knuckle, brass, self.root, 32, bevel=0.012).location = (HINGE_X, 0, z)
         dome = [(0, 0), (0.058, 0), (0.05, 0.022), (0.02, 0.034), (0, 0.034)]
         for x in (-0.8, 0.8):
             for z in (-0.9, 0.76):
-                rivet = g.lathe("Rivet", dome, brass, self.hinge, 40, 0.01)
+                rivet = g.lathe("Rivet", dome, brass, self.hinge, 40, bevel=0.01)
                 rivet.rotation_euler.x = math.radians(90)
                 rivet.location = (x + FRONT_OFFSET, CASE_LOW[1], z)
 
@@ -228,7 +228,7 @@ class Padlock:
         section = self.look.surface("structure-cut")
         cutting.carve(half, case_cavities(), keep=g.rounded_box("Half", (-3, near, -3), (3, far, 3)))
         cutting.paint_section(half, section, faces_viewer=is_back)
-        cutting.dress_edges(half, 0.008)
+        cutting.dress_edges(half, 0.008, 30)
         return half
 
     def _build_shear_line(self) -> None:
@@ -258,7 +258,7 @@ class Padlock:
         bores = [g.rod("Bore", (PIN_REST - 0.02, 0, z), (0.5, 0, z), BORE_RADIUS) for z in PIN_HEIGHTS]
         cutting.carve(self.barrel, [keyway, *bores], keep=g.rounded_box("Half", (-1, 0, -2), (1, 1, 2)))
         cutting.paint_section(self.barrel, section)
-        cutting.dress_edges(self.barrel, 0.006)
+        cutting.dress_edges(self.barrel, 0.006, 30)
         self.barrel.parent = self.axle
 
     def _build_key(self, bow_sides: int) -> None:
@@ -276,7 +276,7 @@ class Padlock:
             (0.145, 0.02),
             (0.145, -0.02),
         ]
-        self.bow = g.lathe_ring("KeyBow", rim, metal, self.key, bow_sides, 0.02)
+        self.bow = g.lathe_ring("KeyBow", rim, metal, self.key, bow_sides, bevel=0.02)
         cutting.dress_edges(self.bow, 0.02, 40)
         self.bow.rotation_euler.x = math.radians(90)
         self.bow.location = ((KEY_BACK + 0.10) / 2, 0, -1.62)
@@ -292,8 +292,8 @@ class Padlock:
             (PIN_RADIUS * 0.7, DRIVER_LENGTH),
             (0, DRIVER_LENGTH),
         ]
-        key_pin = g.lathe(f"KeyPin{k}", tip, self.look.surface("pair-a"), self.axle, 48, 0.008)
-        driver = g.lathe(f"DriverPin{k}", block, self.look.surface("pair-b"), self.root, 48, 0.008)
+        key_pin = g.lathe(f"KeyPin{k}", tip, self.look.surface("pair-a"), self.axle, 48, bevel=0.008)
+        driver = g.lathe(f"DriverPin{k}", block, self.look.surface("pair-b"), self.root, 48, bevel=0.008)
         for pin in (key_pin, driver):
             pin.rotation_euler.y, pin.location.z = math.radians(90), height
         lengths = (PinStack.spring_room(), 0.0001)
@@ -321,7 +321,7 @@ class Padlock:
         brass, timber = self.look.surface("mechanism"), self.look.surface("timber")
         bench = -STANDS_AT / SCALE
         foot = [(0, bench), (1.15, bench), (1.15, bench + 0.12), (1.02, bench + 0.2), (0, bench + 0.2)]
-        g.lathe("StandBase", foot, timber, self.root, 128, 0.03).location.y = 0.25
+        g.lathe("StandBase", foot, timber, self.root, 128, bevel=0.03).location.y = 0.25
         for x in (-0.8, 0.8):
             post = [(x, 0.62, bench + 0.15), (x, 0.62, -0.9), (x, 0.62, -0.5), (x, 0.5, -0.3), (x, 0.4, -0.3)]
             g.tube("StandPost", post, 0.05, brass, self.root)

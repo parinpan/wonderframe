@@ -6,12 +6,12 @@ from typing import Any
 import bpy
 
 from . import rendering
+from .files import tidy
 from .sightlines import SightLines
 from .stage import Stage
+from .values import Technical, Tuning
 
-MASK_PERCENT = 50
 CHOSEN, OTHER = (1, 1, 1, 1), (0, 0, 0, 1)
-WHITE = 0.9
 
 
 def calibrate(stage: Stage, folder: Path) -> list[dict[str, Any]]:
@@ -38,7 +38,7 @@ def _compare(stage: Stage, target: str, frame: int, mask: Path) -> dict[str, Any
     in_place = _count_white(stage.scene, frame, mask)
     stage.scene.frame_set(frame)
     rays = SightLines(stage).hidden_share(target)
-    return {"frame": frame, "part": target, "rays": round(rays, 3), "pixels": round(1 - in_place / alone, 3)}
+    return {"frame": frame, "part": target, "rays": tidy(rays), "pixels": tidy(1 - in_place / alone)}
 
 
 def _draw_flat(scene: bpy.types.Scene) -> None:
@@ -47,7 +47,7 @@ def _draw_flat(scene: bpy.types.Scene) -> None:
     shading.light, shading.color_type = "FLAT", "OBJECT"
     shading.show_cavity = shading.show_object_outline = shading.show_shadows = False
     scene.display.render_aa = "OFF"
-    scene.render.resolution_percentage = MASK_PERCENT
+    scene.render.resolution_percentage = Tuning.MASK_PERCENT
 
 
 def _count_white(scene: bpy.types.Scene, frame: int, mask: Path) -> int:
@@ -55,5 +55,5 @@ def _count_white(scene: bpy.types.Scene, frame: int, mask: Path) -> int:
     image = bpy.data.images.load(str(mask), check_existing=False)
     pixels = image.pixels[:]
     bpy.data.images.remove(image)
-    red, green = pixels[0::4], pixels[1::4]
-    return sum(1 for r, g in zip(red, green, strict=True) if r > WHITE and g > WHITE)
+    red, green = pixels[0 :: Technical.CHANNELS], pixels[1 :: Technical.CHANNELS]
+    return sum(1 for r, g in zip(red, green, strict=True) if r > Technical.WHITE and g > Technical.WHITE)

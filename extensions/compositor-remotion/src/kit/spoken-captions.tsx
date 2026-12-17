@@ -1,11 +1,14 @@
 import type { Rectangle, Style } from '@wonderframe/core'
-import { Easing, interpolate } from 'remotion'
+import { type EasingFunction, interpolate } from 'remotion'
 import type { CaptionsProps } from '../skin'
+import { type Shadow, textShadow } from './shadow'
 
 const CLAMP = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
 
 export interface CaptionLook {
   readonly enterSeconds: number
+  /** How it arrives. It leaves at an even pace. */
+  readonly easing: EasingFunction
   readonly lingerSeconds: number
   readonly leaveSeconds: number
   /** A word starts to light this long before it is said, and is fully lit this long after. */
@@ -16,7 +19,14 @@ export interface CaptionLook {
   /** Of words not yet said. */
   readonly waitingOpacity: number
   /** Of the dark patch that keeps words readable over bright pictures. */
-  readonly shadeOpacity: number
+  readonly shade: {
+    readonly opacity: number
+    /** Times as tall as the words. */
+    readonly height: number
+    /** How much of it is solid before it fades, in percent. */
+    readonly solid: number
+  }
+  readonly shadows: readonly Shadow[]
   readonly letterSpacing: string
 }
 
@@ -31,12 +41,12 @@ export function SpokenCaptions({ captions, style, frame, look }: CaptionsProps &
 
   const { colour, type } = style
   const entrance = [phrase.startSeconds - half, phrase.startSeconds + half]
-  const arrival = interpolate(seconds, entrance, [0, 1], { ...CLAMP, easing: Easing.out(Easing.cubic) })
+  const arrival = interpolate(seconds, entrance, [0, 1], { ...CLAMP, easing: look.easing })
   const presence = arrival * interpolate(seconds, [gone - look.leaveSeconds, gone], [1, 0], CLAMP)
 
   return (
     <>
-      <Shade area={area} style={style} opacity={presence * look.shadeOpacity} />
+      <Shade area={area} style={style} look={look.shade} presence={presence} />
       <div
         style={{
           position: 'absolute',
@@ -53,7 +63,7 @@ export function SpokenCaptions({ captions, style, frame, look }: CaptionsProps &
           color: colour.paper,
           opacity: presence,
           transform: `translateY(${(1 - arrival) * look.risePx * style.scale}px)`,
-          textShadow: `0 2px 22px ${colour.ink}cc, 0 1px 3px ${colour.ink}`,
+          textShadow: textShadow(look.shadows, style),
         }}
       >
         {phrase.words.map(({ text, startSeconds }, index) => {
@@ -71,18 +81,26 @@ export function SpokenCaptions({ captions, style, frame, look }: CaptionsProps &
   )
 }
 
+interface ShadeProps {
+  readonly area: Rectangle
+  readonly style: Style
+  readonly look: CaptionLook['shade']
+  readonly presence: number
+}
+
 /** A soft shade behind the words, so they stay readable over bright metal or snow. */
-function Shade({ area: { top, height }, style, opacity }: { area: Rectangle; style: Style; opacity: number }) {
+function Shade({ area, style, look, presence }: ShadeProps) {
+  const height = area.height * look.height
   return (
     <div
       style={{
         position: 'absolute',
         left: 0,
-        top: top - height * 0.75,
+        top: area.top - (height - area.height) / 2,
         width: style.format.width,
-        height: height * 2.5,
-        opacity,
-        background: `radial-gradient(ellipse 50% 50% at 50% 50%, ${style.colour.ink} 25%, transparent)`,
+        height,
+        opacity: presence * look.opacity,
+        background: `radial-gradient(ellipse 50% 50% at 50% 50%, ${style.colour.ink} ${look.solid}%, transparent)`,
       }}
     />
   )

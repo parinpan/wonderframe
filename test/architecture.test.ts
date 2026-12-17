@@ -5,6 +5,7 @@ import { ProfileSchema } from '@wonderframe/core'
 import { describe, expect, test } from 'vitest'
 import { exists, LAYERS, livingProjects, movementFiles, packages, playerFiles, ROOT, textFiles } from './repository'
 import {
+  bareNumbers,
   codeInFilm,
   colours,
   escapingImports,
@@ -26,6 +27,14 @@ const projects = all.filter(({ layer }) => layer === 'projects')
 const CODE = /\.([cm]?[jt]sx?|py|sh)$/
 /** A profile could hold its skin anywhere. */
 const DRAWING = /^(extensions\/(compositor|renderer)-|profiles\/).*\.tsx?$/
+/**
+ * Whatever makes a film's pictures or plays them. Not what starts a renderer, marks a preview or lays out a storyboard,
+ * because none of that is in a film.
+ */
+const MAKES_PICTURES =
+  /^extensions\/(renderer-[^/]+\/.*\.py$|compositor-[^/]+\/src\/(kit\/|players\/|(film|film-video|layers|titles)\.tsx$))/
+/** Where the numbers that an extension decides for itself are listed, each with its kind and its reason. */
+const TABLES_OF_VALUES = /\/values\.(py|ts)$/
 const SHARED_CODE = ['engine', 'extensions']
 /** Everything an agent or a person reads as true for every film. */
 const SHARED_WORDS = [
@@ -48,6 +57,9 @@ const SHARED_WORDS = [
 /** Remotion wrote these skills, not us. */
 const WRITTEN_BY_OTHERS = /^extensions\/compositor-remotion\/\.claude\//
 const READABLE = /\.(ts|tsx|py|md|json|toml|example)$|pre-commit$/
+
+/** Made the first films, and waits to be removed. Nothing else may be excused, and this line goes with it. */
+const OLD_ENGINE = 'moon-same-side'
 
 const living = await livingProjects(all)
 const open = (id: string) => new Installed(workspace).open(new ProjectFolder(id))
@@ -135,6 +147,12 @@ describe('shared code and documents belong to no film and no look', () => {
     expect(colours(sources)).toEqual([])
   })
 
+  test('what makes pictures keeps its numbers in one table, where each has a kind and a reason', async () => {
+    const files = (await textFiles(['extensions'], CODE)).filter(({ path }) => MAKES_PICTURES.test(path))
+    expect(files.length).toBeGreaterThan(0)
+    expect(bareNumbers(files.filter(({ path }) => !TABLES_OF_VALUES.test(path)))).toEqual([])
+  })
+
   test('every project is in production or declares its finished work', async () => {
     const projects = all.filter(({ layer }) => layer === 'projects').map(({ folder }) => folder)
     const finished = await finishedProjects(join(ROOT, 'projects'))
@@ -173,8 +191,15 @@ describe('every project', () => {
     expect((await open(id)).owners.map(({ name }) => name)).toContain(id)
   })
 
-  test.each(living.map((id) => [id]))('%s is data', async (id) => {
-    expect(codeInFilm(await textFiles([`projects/${id}`], CODE))).toEqual([])
+  test('is data, finished or not, so there is one engine', async () => {
+    const inProjects = (files: readonly { path: string }[]) =>
+      files.filter(({ path }) => !path.startsWith(`projects/${OLD_ENGINE}/`)).map(({ path }) => path)
+    const code = await textFiles(['projects'], CODE)
+    expect(inProjects(await textFiles(['projects'], /^projects\/[^/]+\/package\.json$/))).toEqual([])
+    expect(codeInFilm(code.filter(({ path }) => inProjects([{ path }]).length > 0))).toEqual([])
+    // The old engine is the mistake that this has to notice: copied under another name, it would be caught.
+    const copied = code.filter(({ path }) => path.startsWith(`projects/${OLD_ENGINE}/`))
+    expect(codeInFilm(copied.map((file) => ({ ...file, path: file.path.replace(OLD_ENGINE, 'tea') })))).not.toEqual([])
   })
 })
 
@@ -332,6 +357,17 @@ describe('these rules notice what they are for', () => {
     expect(mentions([{ path: 'extensions/pack-drinks/x.json', text }], ownedNames([film]), resources)).toEqual([])
     expect(mentions([{ path: 'extensions/pack-drinks-2/x.json', text }], ['tea'], resources)).toHaveLength(1)
     expect(mentions([{ path: 'docs/x.md', text }], ['tea'], resources)).toHaveLength(1)
+  })
+
+  test('a number that somebody liked, in code, in a style or in Python', () => {
+    const numbersIn = (path: string, text: string) => bareNumbers([{ path, text }])
+    expect(numbersIn('a.tsx', "const x = { textShadow: '0 0 18px red', opacity: 0.45 }")).toEqual([
+      'a.tsx has 18',
+      'a.tsx has 0.45',
+    ])
+    expect(numbersIn('a.py', 'def lathe(sides: int = 96, bevel=1e-2): ...')).toEqual(['a.py has 96', 'a.py has 1e-2'])
+    expect(numbersIn('a.tsx', '<svg height="100%" r={Math.max(0, x1 / 2)} /> // 7 times')).toEqual([])
+    expect(numbersIn('a.py', '"""Of 3 kinds."""\nx = 0.5 * y2  # about 9')).toEqual([])
   })
 
   test('a colour, or code in a film, where none belongs', () => {

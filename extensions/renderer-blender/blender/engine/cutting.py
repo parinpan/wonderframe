@@ -6,9 +6,7 @@ from collections.abc import Sequence
 import bpy
 
 from .geometry import Solid, link
-
-ON_THE_CUT = 1e-4
-FACING = 0.99
+from .values import Technical, Tuning
 
 
 def solid_from(curve: Solid, name: str) -> Solid:
@@ -32,11 +30,11 @@ def carve(solid: Solid, cutters: Sequence[Solid], keep: Solid | None = None) -> 
         bpy.data.objects.remove(tool)
 
 
-def dress_edges(solid: Solid, width: float = 0.006, angle: float = 30) -> None:
+def dress_edges(solid: Solid, width: float, angle: float) -> None:
     """Break edges sharper than `angle` degrees so they catch light, and keep flat faces flat."""
     sharpen(solid, angle)
     modifier = solid.modifiers.new("Edges", "BEVEL")
-    modifier.width, modifier.segments, modifier.harden_normals = width, 2, True
+    modifier.width, modifier.segments, modifier.harden_normals = width, Tuning.DRESSED_SEGMENTS, True
     modifier.limit_method, modifier.angle_limit = "ANGLE", math.radians(angle)
 
 
@@ -51,7 +49,7 @@ def paint_section(solid: Solid, material: bpy.types.Material, *, faces_viewer: b
     index = len(solid.data.materials) - 1
     towards = -1 if faces_viewer else 1
     for face in solid.data.polygons:
-        if abs(face.center.y) < ON_THE_CUT and face.normal.y * towards > FACING:
+        if abs(face.center.y) < Technical.ON_THE_CUT and face.normal.y * towards > Technical.FACING_THE_CUT:
             face.material_index = index
 
 

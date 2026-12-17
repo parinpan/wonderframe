@@ -12,8 +12,7 @@ from .publishing import Publisher
 from .rendering import Quality
 from .shot import Shot
 from .stage import Stage
-
-FRAMES_BETWEEN_REPORTS = 15
+from .values import Technical, Tuning
 
 
 def main(job: dict[str, Any], started: float) -> None:
@@ -51,5 +50,6 @@ def _render(scene: bpy.types.Scene, shot: Shot, quality: Quality, publisher: Pub
         draft = publisher.draft(name)
         rendering.render_still(scene, draft, frame)
         publisher.publish(draft, name)
-        if count % FRAMES_BETWEEN_REPORTS == 0 or count == len(frames) or quality.percent == 100:
+        is_final = quality.percent == Technical.FULL_PERCENT
+        if count % Tuning.FRAMES_BETWEEN_REPORTS == 0 or count == len(frames) or is_final:
             say(f"{shot.id} {count}/{len(frames)} {time.time() - began:.1f}s")

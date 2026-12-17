@@ -60,7 +60,7 @@ describe('alone with what it declares', () => {
     const copy = await IsolatedCopy.of(closure(quiet).map(placeOf))
     try {
       await writeFile(join(copy.path, placeOf(quiet), 'src/guilty.ts'), `export { default } from '${other.name}'\n`)
-      expect(await copy.check()).toContain(`Cannot find module '${other.name}'`)
+      expect(await copy.typeCheck()).toContain(`Cannot find module '${other.name}'`)
     } finally {
       await copy.remove()
     }
