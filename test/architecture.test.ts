@@ -6,6 +6,7 @@ import { describe, expect, test } from 'vitest'
 import { exists, LAYERS, livingProjects, movementFiles, packages, playerFiles, ROOT, textFiles } from './repository'
 import {
   bareNumbers,
+  borrowedMovements,
   codeInFilm,
   colours,
   escapingImports,
@@ -104,8 +105,12 @@ describe('dependencies point one way', () => {
 })
 
 test('the engine works out every value, and what draws only plays them', async () => {
-  const drawing = (await textFiles(['extensions', 'profiles'], DRAWING)).filter(({ path }) => !path.includes('/test/'))
+  const movements = (await movementFiles(all)).map(({ path }) => path)
+  const drawing = (await textFiles(['extensions', 'profiles'], DRAWING)).filter(
+    ({ path }) => !(path.includes('/test/') || movements.includes(path)),
+  )
   expect(drawing.length).toBeGreaterThan(8)
+  expect(borrowedMovements(drawing, movements)).toEqual([])
   expect(thinkingWhileDrawing([...drawing, ...(await playerFiles(all))])).toEqual([])
 })
 
@@ -296,6 +301,15 @@ describe('these rules notice what they are for', () => {
     }
     expect(thinkingWhileDrawing(file("import {\n  plateName,\n  type Style,\n} from '@wonderframe/core'"))).toEqual([])
     expect(thinkingWhileDrawing(file("import type { Captions } from '@wonderframe/core'"))).toEqual([])
+  })
+
+  test('a skin that borrows from a verb', () => {
+    const skin = (text: string) => [{ path: 'profiles/tea/remotion/skin.tsx', text }]
+    const verbs = ['profiles/tea/behaviours/stir.ts']
+    for (const guilty of ["import stir from '../behaviours/stir'", "await import('../behaviours/stir.ts')"]) {
+      expect(borrowedMovements(skin(guilty), verbs), guilty).toHaveLength(1)
+    }
+    expect(borrowedMovements(skin("import { cup } from './cup'"), verbs)).toEqual([])
   })
 
   test('a movement that looks at a clock, rolls dice, opens a file or loads something later', () => {

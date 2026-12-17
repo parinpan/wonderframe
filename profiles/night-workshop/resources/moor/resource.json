@@ -1,0 +1,26 @@
+{
+  "summary": "A mossy crest at night, above layered felt hills.",
+  "tags": ["exterior", "night", "establishing"],
+  "licence": "original",
+  "note": "The crest is at the origin, and the view opens towards +Y.",
+  "parts": { "crest": "The ground at the top", "hills": "The four ridges beyond it" },
+  "marks": { "crest": "Where somebody stands" },
+  "options": { "grass": { "values": ["full", "light"] }, "village": { "values": ["yes", "no"] } },
+  "surfaces": {
+    "moor-ground": "The ground under the moss",
+    "moss": "Short growth",
+    "straw": "Long dry stalks",
+    "stone": "Field stones, and chimneys",
+    "hill-a": "The nearest ridge",
+    "hill-b": "The second",
+    "hill-c": "The third",
+    "hill-d": "The farthest",
+    "pines-a": "Trees on the nearest ridge",
+    "pines-b": "Trees on the second",
+    "cottage-wall": "The walls in the village",
+    "cottage-roof": "Its roofs",
+    "lit-window": "Its windows"
+  },
+  "contains": { "sky": { "id": "night-workshop/sky", "on": "crest", "options": { "over": "land" } } },
+  "forms": { "blender": "./moor.py" }
+}

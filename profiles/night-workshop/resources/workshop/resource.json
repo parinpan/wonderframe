@@ -5,13 +5,19 @@
   "fits": ["staging/tabletop"],
   "parts": { "bench": "The bench top", "shelf": "The shelf on the far wall" },
   "marks": { "bench": "The middle of the bench top" },
-  "options": { "shelf": { "values": ["high", "low"] } },
+  "options": {
+    "shelf": { "values": ["high", "low", "under"] },
+    "wares": { "values": ["few", "many"] }
+  },
+  "note": "The shelf may hang under the bench top, where only a camera that looks down sees it. Few wares have three colours, and many have five.",
   "surfaces": {
     "timber": "The bench and the shelf",
     "wall": "The far wall",
-    "ware-a": "Jars",
-    "ware-b": "Bottles",
-    "ware-c": "Books",
+    "ware-a": "Things on the shelf",
+    "ware-b": "Others",
+    "ware-c": "Others, and books where wares are few",
+    "ware-d": "Others, where wares are many",
+    "ware-e": "Others, where wares are many",
     "mechanism": "Brass jars",
     "flame": "Small lamps on the shelf"
   },

@@ -231,6 +231,15 @@ def bands(rings: int, sides: int, *, is_closed: bool = False) -> list[tuple[int,
     ]
 
 
+def grid(rows: int, columns: int) -> list[tuple[int, ...]]:
+    """List the faces of a sheet, whose points were listed row by row."""
+    return [
+        (row * columns + k, row * columns + k + 1, (row + 1) * columns + k + 1, (row + 1) * columns + k)
+        for row in range(rows - 1)
+        for k in range(columns - 1)
+    ]
+
+
 def subdivide(solid: Solid, levels: int) -> Solid:
     """Round a coarse shape off by dividing its faces."""
     modifier = solid.modifiers.new("Subdivide", "SUBSURF")

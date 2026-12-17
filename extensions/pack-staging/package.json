@@ -3,8 +3,19 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "What the names that films use in any look mean: places to put things, lights, and ways to look.",
+  "description": "What the names that films use in any look mean, and movements that suit any thing, light or camera.",
   "wonderframe": {
-    "meanings": "./meanings.json"
+    "meanings": "./meanings.json",
+    "verbs": {
+      "arc": "./verbs/arc.ts",
+      "aside": "./verbs/aside.ts",
+      "flicker": "./verbs/flicker.ts",
+      "spin": "./verbs/spin.ts"
+    }
+  },
+  "dependencies": {
+    "@wonderframe/core": "*",
+    "@wonderframe/standard": "*",
+    "zod": "^4.6.7"
   }
 }

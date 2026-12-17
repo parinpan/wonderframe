@@ -13,7 +13,8 @@
             "fits": "staging/tabletop",
             "options": {
               "night-workshop/workshop": {
-                "shelf": "high"
+                "shelf": "high",
+                "wares": "few"
               }
             }
           },
@@ -124,7 +125,8 @@
             "fits": "staging/tabletop",
             "options": {
               "night-workshop/workshop": {
-                "shelf": "high"
+                "shelf": "high",
+                "wares": "few"
               }
             }
           },
@@ -225,7 +227,8 @@
             "fits": "staging/tabletop",
             "options": {
               "night-workshop/workshop": {
-                "shelf": "high"
+                "shelf": "high",
+                "wares": "few"
               }
             }
           },

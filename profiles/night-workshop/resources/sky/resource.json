@@ -1,0 +1,13 @@
+{
+  "summary": "A dome of stars: above land, or all around in space.",
+  "tags": ["sky", "night", "space"],
+  "licence": "original",
+  "parts": { "dome": "All of it" },
+  "options": { "over": { "values": ["land", "space"] } },
+  "surfaces": {
+    "night-sky": "The dome over land",
+    "deep-sky": "The dome in space",
+    "stars": "Every star"
+  },
+  "forms": { "blender": "./sky.py" }
+}

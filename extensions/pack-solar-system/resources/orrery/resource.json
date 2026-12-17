@@ -1,0 +1,62 @@
+{
+  "summary": "A bench machine that turns the Moon around Earth. Sizes and tilt are to scale, and the distance is not.",
+  "tags": ["earth", "moon", "orbit", "rotation", "explain", "mechanism"],
+  "sources": ["https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html"],
+  "licence": "original",
+  "note": "One tick on the dial is a day. Its arm keeps one side of the Moon towards Earth, as the real one does.",
+  "parts": {
+    "whole": "The machine, and both globes",
+    "machine": "The stand, the dial, the gear and the arm, without the globes",
+    "dial": "A ring with a tick for every day of one turn",
+    "arm": "What carries the Moon, and the Moon",
+    "gear": "The wheel under the dial",
+    "pointer": "What marks the side of the Moon that faces Earth"
+  },
+  "marks": {
+    "earth": "The middle of the Earth, turning with it",
+    "moon": "The middle of the Moon, turning with it"
+  },
+  "controls": {
+    "orbit": {
+      "summary": "Takes the Moon around Earth, anticlockwise from above, in degrees",
+      "positions": { "home": 0, "around": 360 },
+      "rest": "home",
+      "mix": "add"
+    },
+    "earth-spin": {
+      "summary": "Turns Earth on its axis, in degrees",
+      "positions": { "home": 0, "around": 360 },
+      "rest": "home",
+      "mix": "add"
+    },
+    "moon-slip": {
+      "summary": "Turns the Moon on its axis, besides what keeps one side of it towards Earth, in degrees",
+      "positions": { "locked": 0, "around": 360 },
+      "rest": "locked",
+      "mix": "add",
+      "declare": "The real Moon always keeps the same side towards Earth."
+    }
+  },
+  "surfaces": {
+    "stand": "The foot",
+    "instrument": "The gear and the arm",
+    "instrument-bright": "The column, the rings, the ticks and everything else that is polished",
+    "dial": "The plate",
+    "pointer": "The pointer"
+  },
+  "contains": {
+    "earth": {
+      "id": "solar-system/earth",
+      "on": "earth",
+      "size": 0.06271460152710055,
+      "options": { "clouds": "no", "air": "no", "coasts": "deep", "detail": "small" }
+    },
+    "moon": {
+      "id": "solar-system/moon",
+      "on": "moon",
+      "size": 0.06271460152710055,
+      "options": { "relief": "bold", "detail": "small" }
+    }
+  },
+  "forms": { "blender": "./orrery.py" }
+}

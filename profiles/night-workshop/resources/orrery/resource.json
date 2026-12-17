@@ -1,0 +1,13 @@
+{
+  "summary": "The orrery in brass and walnut, with a red pointer.",
+  "tags": ["earth", "moon", "explain", "mechanism"],
+  "licence": "original",
+  "from": "solar-system/orrery",
+  "surfaces": {
+    "stand": "turned-timber",
+    "instrument": "brass",
+    "instrument-bright": "brass-polished",
+    "dial": "dial-enamel",
+    "pointer": "pointer-enamel"
+  }
+}

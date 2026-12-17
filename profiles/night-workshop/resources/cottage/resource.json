@@ -1,0 +1,14 @@
+{
+  "summary": "A small crooked cottage with lit windows, for far hillsides.",
+  "tags": ["village", "night", "warm"],
+  "licence": "original",
+  "parts": { "whole": "All of it", "windows": "Every lit window" },
+  "options": { "shape": { "values": ["a", "b", "c", "d", "e"] } },
+  "surfaces": {
+    "cottage-wall": "The walls and gables",
+    "cottage-roof": "The roof",
+    "stone": "The chimney",
+    "lit-window": "The windows"
+  },
+  "forms": { "blender": "./cottage.py" }
+}

@@ -1,0 +1,29 @@
+{
+  "summary": "Earth, with its coasts and ice where they are.",
+  "tags": ["earth", "space", "measured"],
+  "sources": ["https://www.naturalearthdata.com/downloads/50m-physical-vectors/"],
+  "licence": "Natural Earth, public domain",
+  "note": "1 unit is 1,000 km. 0 degrees east is +X, and north is +Z. Where land is dry is drawn by hand, and clouds are decoration.",
+  "parts": { "whole": "All of it", "ground": "Land and sea, without what is above them" },
+  "options": {
+    "clouds": { "values": ["yes", "no"] },
+    "air": { "values": ["yes", "no"] },
+    "coasts": { "values": ["low", "deep"] },
+    "detail": { "values": ["small", "whole"] }
+  },
+  "surfaces": {
+    "land-and-sea": {
+      "summary": "Everything below the air",
+      "gives": {
+        "height": "0 is open sea, and land rises towards its middle",
+        "shallows": "How near the sea is to a coast",
+        "ice": "Where ice never melts",
+        "dryness": "Where little grows"
+      }
+    },
+    "clouds": "A shell of weather above the ground",
+    "air": "A shell of air around everything"
+  },
+  "data": ["./land.geojson", "./ice.geojson"],
+  "forms": { "blender": "./earth.py" }
+}

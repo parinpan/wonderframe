@@ -1,0 +1,11 @@
+{
+  "name": "@wonderframe/pack-solar-system",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Measured globes, and the machine that shows how they move. It has no look of its own.",
+  "wonderframe": {},
+  "dependencies": {
+    "@wonderframe/renderer-blender": "*"
+  }
+}

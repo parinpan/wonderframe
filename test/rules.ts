@@ -1,3 +1,4 @@
+import { dirname, join } from 'node:path'
 import type { Layer, Package, TextFile } from './repository'
 
 /*
@@ -84,6 +85,20 @@ export function thinkingWhileDrawing(files: readonly TextFile[]): string[] {
       })
     return guilty.map((statement) => `${path}: ${statement}`)
   })
+}
+
+/**
+ * What only draws may not borrow from a verb or a curve either. Those may think, because they have finished before
+ * anything is drawn.
+ */
+export function borrowedMovements(drawing: readonly TextFile[], movements: readonly string[]): string[] {
+  const names = movements.map((path) => path.replace(/\.tsx?$/, ''))
+  return drawing.flatMap(({ path, text }) =>
+    [...text.matchAll(/(?:from|import\()\s*['"](\.[^'"]*)['"]/g)]
+      .map(([, near = '']) => join(dirname(path), near).replace(/\.tsx?$/, ''))
+      .filter((file) => names.includes(file))
+      .map((file) => `${path} borrows from ${file}`),
+  )
 }
 
 /**

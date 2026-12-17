@@ -1,0 +1,14 @@
+{
+  "id": "showcase",
+  "summary": "Pip and his world: the orrery on the bench, moonrise on the moor, and Earth from behind the Moon.",
+  "keywords": ["Pip", "orrery", "moor", "Moon", "Earth"],
+  "profile": "night-workshop",
+  "format": "social/vertical",
+  "language": "en",
+  "renderers": ["blender"],
+  "compositor": "remotion",
+  "narrator": null,
+  "reviews": ["facts"],
+  "packs": [],
+  "note": "This shows what the profile has, and is what its speed is measured on. It is not for publishing."
+}

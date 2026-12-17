@@ -49,6 +49,17 @@ export async function livingProjects(all: readonly Package[]): Promise<string[]>
   return living
 }
 
+/** Films that a profile keeps to show and measure what it has, as `profile/film`. */
+export async function profileFilms(all: readonly Package[]): Promise<string[]> {
+  const found = all
+    .filter(({ layer }) => layer === 'profiles')
+    .map(async ({ folder }) => {
+      const films = await readdir(join(ROOT, 'profiles', folder, 'films')).catch(() => [])
+      return films.filter((film) => !film.startsWith('.')).map((film) => `${folder}/${film}`)
+    })
+  return (await Promise.all(found)).flat()
+}
+
 export function exists(path: string): Promise<boolean> {
   return access(path).then(
     () => true,

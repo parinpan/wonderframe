@@ -1,0 +1,52 @@
+{
+  "facts": [
+    {
+      "id": "one-turn-per-orbit",
+      "claim": "The Moon turns once per orbit, and both take 27.3217 days.",
+      "scenes": ["orrery"],
+      "sources": [
+        {
+          "title": "NASA NSSDC Moon Fact Sheet",
+          "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html",
+          "accessed": "2026-12-16"
+        }
+      ],
+      "note": "The words say twenty-seven, which leaves out a third of a day. The distance between the globes is shortened, and the dial has a tick for each day."
+    },
+    {
+      "id": "brightness",
+      "claim": "Seen from Earth, the full Moon has an apparent magnitude of -12.74.",
+      "scenes": ["moonrise"],
+      "sources": [
+        {
+          "title": "NASA NSSDC Moon Fact Sheet",
+          "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "note": "The line says only that it is bright tonight."
+    },
+    {
+      "id": "distance",
+      "claim": "The Moon's semi-major axis is 384,400 km.",
+      "scenes": ["behind"],
+      "sources": [
+        {
+          "title": "NASA NSSDC Moon Fact Sheet",
+          "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html",
+          "accessed": "2026-12-16"
+        }
+      ],
+      "note": "Both globes and the distance are true. The sky's brightness is not."
+    }
+  ],
+  "simplifications": [
+    "The orrery shortens the distance between Earth and the Moon about 20 times, and keeps their sizes to scale.",
+    "Its orbit is a flat circle. The real one is slightly oval and tilted by 5 degrees.",
+    "Earth turns slowly here, not twenty-seven times for each trip of the Moon.",
+    "The Moon over the moor is never seen directly. It is drawn 58 degrees wide, so that his eyes can catch it.",
+    "Coastlines and ice are measured. Drylands are placed by hand, and clouds and felt are decoration.",
+    "The Moon's relief is exaggerated.",
+    "The stars are decoration."
+  ]
+}

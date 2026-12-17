@@ -1,0 +1,334 @@
+{
+  "$schema": "../../../../.wonderframe/night-workshop/showcase/production.schema.json",
+  "id": "showcase",
+  "shots": [
+    {
+      "id": "orrery",
+      "say": "orrery",
+      "layers": [
+        {
+          "kind": "stage",
+          "set": {
+            "id": "night-workshop/workshop",
+            "options": {
+              "shelf": "under",
+              "wares": "many"
+            }
+          },
+          "cast": {
+            "orrery": {
+              "id": "night-workshop/orrery",
+              "on": "stage.bench"
+            },
+            "pip": {
+              "id": "night-workshop/pip",
+              "options": {
+                "coat": "light"
+              },
+              "on": "stage.bench",
+              "at": [-0.84, 1.34, -0.16],
+              "turn": [0, 0, 12],
+              "size": 1.2
+            }
+          },
+          "camera": {
+            "on": "orrery.whole",
+            "framing": "bench"
+          },
+          "light": "workshop",
+          "lightFor": "orrery.whole",
+          "guide": "none",
+          "creep": "none"
+        }
+      ],
+      "beats": [
+        {
+          "cue": "start",
+          "actions": [
+            {
+              "verb": "staging/arc",
+              "stage": "stage",
+              "degrees": 8,
+              "rise": -0.5,
+              "closer": 0.06,
+              "beyondSeconds": 1
+            },
+            {
+              "verb": "staging/spin",
+              "target": "orrery.earth-spin",
+              "from": -75,
+              "degreesPerSecond": 10.5
+            },
+            {
+              "verb": "night-workshop/alive",
+              "who": "pip",
+              "wind": 0.25,
+              "seed": 7
+            },
+            {
+              "verb": "night-workshop/watch",
+              "who": "pip",
+              "on": "orrery.moon.whole",
+              "nod": 9
+            },
+            {
+              "verb": "night-workshop/blink",
+              "who": "pip",
+              "beforeEndSeconds": 0.4667
+            }
+          ]
+        },
+        {
+          "cue": "start",
+          "plusSeconds": 0.7333,
+          "actions": [
+            {
+              "verb": "night-workshop/blink",
+              "who": "pip"
+            }
+          ]
+        },
+        {
+          "cue": "turns",
+          "actions": [
+            {
+              "verb": "staging/spin",
+              "target": "orrery.orbit",
+              "from": -38,
+              "degreesPerSecond": 1.5,
+              "fadesSeconds": 1
+            },
+            {
+              "verb": "run",
+              "target": "orrery.orbit",
+              "to": "around",
+              "seconds": 4.2,
+              "curve": "cruise"
+            }
+          ]
+        },
+        {
+          "cue": "turns",
+          "plusSeconds": 1.1,
+          "actions": [
+            {
+              "verb": "night-workshop/blink",
+              "who": "pip"
+            }
+          ]
+        },
+        {
+          "cue": "days",
+          "actions": [
+            {
+              "verb": "night-workshop/delight",
+              "who": "pip"
+            }
+          ]
+        },
+        {
+          "cue": "days",
+          "plusSeconds": 0.0667,
+          "actions": [
+            {
+              "verb": "night-workshop/blink",
+              "who": "pip"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "moonrise",
+      "say": "moonrise",
+      "layers": [
+        {
+          "kind": "stage",
+          "set": {
+            "id": "night-workshop/moor",
+            "options": {
+              "grass": "light",
+              "village": "no"
+            }
+          },
+          "cast": {
+            "pip": {
+              "id": "night-workshop/pip",
+              "options": {
+                "coat": "full"
+              },
+              "on": "stage.crest",
+              "turn": [0, 0, 14]
+            },
+            "lantern": {
+              "id": "night-workshop/lantern",
+              "options": {
+                "flame": "high"
+              },
+              "on": "stage.crest",
+              "at": [-0.5, -0.62, 0.02],
+              "size": 1.15
+            },
+            "moon": {
+              "id": "night-workshop/moon-in-sky",
+              "options": {
+                "lit": "full",
+                "detail": "distant"
+              },
+              "at": [12.45, -45.272, 37.35],
+              "turn": [0, 38.502, 105.376],
+              "size": 33.2585
+            }
+          },
+          "camera": {
+            "on": "pip.head",
+            "framing": "portrait"
+          },
+          "light": "moon-and-lamp",
+          "lightFor": "pip.head",
+          "guide": "none",
+          "creep": "none",
+          "note": "The Moon is behind the camera, where his eyes catch it. It is drawn 58 degrees wide, not half of one."
+        }
+      ],
+      "begin": {
+        "moon.shine": "clouded",
+        "stage.light.moonlight": "clouded"
+      },
+      "beats": [
+        {
+          "cue": "start",
+          "actions": [
+            {
+              "verb": "staging/arc",
+              "stage": "stage",
+              "degrees": -1,
+              "rise": 0.8,
+              "closer": 0.12,
+              "beyondSeconds": 0.6667
+            },
+            {
+              "verb": "staging/flicker",
+              "target": "lantern.glow",
+              "by": 0.1,
+              "seconds": 0.2333,
+              "seed": 2
+            },
+            {
+              "verb": "staging/flicker",
+              "target": "lantern.glow",
+              "by": 0.05,
+              "seconds": 0.1,
+              "seed": 6
+            },
+            {
+              "verb": "night-workshop/alive",
+              "who": "pip",
+              "wind": 0.8,
+              "seed": 0
+            }
+          ]
+        },
+        {
+          "cue": "up",
+          "actions": [
+            {
+              "verb": "night-workshop/notice",
+              "who": "pip",
+              "struckOn": "moon"
+            },
+            {
+              "verb": "run",
+              "target": "moon.shine",
+              "to": "full",
+              "seconds": 0.8667,
+              "curve": "settle"
+            },
+            {
+              "verb": "run",
+              "target": "stage.light.moonlight",
+              "to": "full",
+              "seconds": 0.8667,
+              "curve": "settle"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "behind",
+      "say": "behind",
+      "allow": [
+        {
+          "check": "stillness",
+          "because": "The camera moves slowly for the whole shot, and that is all it has to show."
+        }
+      ],
+      "layers": [
+        {
+          "kind": "stage",
+          "set": {
+            "id": "night-workshop/sky",
+            "options": {
+              "over": "space"
+            }
+          },
+          "cast": {
+            "moon": {
+              "id": "solar-system/moon",
+              "options": {
+                "relief": "raised",
+                "detail": "close"
+              },
+              "turn": [0, 0, 90]
+            },
+            "earth": {
+              "id": "night-workshop/earth",
+              "at": [0, 384.4, 0],
+              "turn": [0, 14, -120]
+            }
+          },
+          "camera": {
+            "on": "moon.whole",
+            "framing": "distant"
+          },
+          "light": "space",
+          "lightFor": "moon.whole",
+          "guide": "none",
+          "creep": "none",
+          "note": "Sizes and the distance are true."
+        }
+      ],
+      "beats": [
+        {
+          "cue": "start",
+          "actions": [
+            {
+              "verb": "staging/arc",
+              "stage": "stage",
+              "degrees": 0.8,
+              "rise": 0,
+              "closer": 0,
+              "beyondSeconds": 1
+            },
+            {
+              "verb": "staging/aside",
+              "stage": "stage",
+              "across": -0.08,
+              "up": -0.04
+            }
+          ]
+        },
+        {
+          "cue": "behind",
+          "actions": [
+            {
+              "verb": "attend",
+              "target": "earth.whole"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

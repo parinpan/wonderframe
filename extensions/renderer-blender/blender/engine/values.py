@@ -77,6 +77,8 @@ class Tuning:
     COIL_STEPS = 28
     COIL_SIDES = 10
     FIBRE_STEPS = 3
+    # Of a globe, when its map is looked up. More takes more memory, and is no faster.
+    POINTS_AT_ONCE = 250_000
     # How often a camera checks what its subject will do, and how long it looks for its place.
     FRAMES_BETWEEN_LOOKS = 5
     FITTING_STEPS = 24

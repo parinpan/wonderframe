@@ -1,14 +1,21 @@
 """A room for explaining things: a bench, a crowded shelf, and lamps falling out of focus."""
 
 import random
+from collections.abc import Callable
 
 from engine import geometry as g
 from engine.look import Wardrobe
 
+type Ware = tuple[str, bool]  # what it is made of, and whether it is a book
+
 ARRANGEMENT_SEED = 3
-SHELF_HEIGHTS = {"high": 1.28, "low": 0.18}
+SHELF_HEIGHTS = {"high": 1.28, "low": 0.18, "under": -1.0}
 SHELF_THICKNESS = 0.045
 WALL_Y, SHELF_Y, WARE_Y = 3.4, 3.1, 3.08
+# Each time something is put on the shelf, one of these is picked.
+FEW = ("ware-a", "ware-b", "ware-c", "mechanism")
+KINDS = ("jar", "jar", "book", "mechanism")
+MANY = ("ware-a", "ware-c", "ware-b", "ware-d", "ware-e")
 BENCH_BOARDS = 9
 # Where each lamp stands along the shelf, and how far above it.
 LAMPS = ((-1.15, 0.18), (0.95, 0.18), (1.75, 0.77), (-1.9, 0.97))
@@ -17,11 +24,11 @@ LAMPS = ((-1.15, 0.18), (0.95, 0.18), (1.75, 0.77), (-1.9, 0.97))
 class Workshop:
     """The bench top is z = 0 and centred on the origin."""
 
-    def __init__(self, look: Wardrobe, shelf: str) -> None:
+    def __init__(self, look: Wardrobe, shelf: str, wares: str) -> None:
         self.look = look
         self.shelf_z = SHELF_HEIGHTS[shelf]
         self.parts = {"bench": self._bench(), "shelf": [self._shelf()]}
-        self._fill_shelf(random.Random(ARRANGEMENT_SEED))
+        self._fill_shelf(random.Random(ARRANGEMENT_SEED), {"few": _one_of_few, "many": _one_of_many}[wares])
         self._lamps()
         self.marks = {"bench": g.empty("BenchMiddle")}
 
@@ -43,22 +50,22 @@ class Workshop:
             "Shelf", (2.8, 0.26, SHELF_THICKNESS), timber, location=(0, SHELF_Y, self.shelf_z), power=12
         )
 
-    def _fill_shelf(self, dice: random.Random) -> None:
+    def _fill_shelf(self, dice: random.Random, pick: Callable[[random.Random], Ware]) -> None:
         x = -2.2
         while x < 2.2:
             tall, wide = dice.uniform(0.2, 0.52), dice.uniform(0.07, 0.13)
-            role = dice.choice(("ware-a", "ware-b", "ware-c", "mechanism"))
-            if role == "ware-c":
-                self._book(x, tall, wide)
+            role, is_book = pick(dice)
+            if is_book:
+                self._book(x, tall, wide, role)
             else:
                 self._jar(x, tall, wide, role)
             x += wide * 2 + dice.uniform(0.03, 0.10)
 
-    def _book(self, x: float, tall: float, wide: float) -> None:
+    def _book(self, x: float, tall: float, wide: float, role: str) -> None:
         half = tall * 0.55
         place = (x, WARE_Y, self.shelf_z + SHELF_THICKNESS + half)
         size = (wide * 0.35, 0.14, half)
-        g.superellipsoid("ShelfBook", size, self.look.surface("ware-c"), location=place, power=9, columns=32, rows=16)
+        g.superellipsoid("ShelfBook", size, self.look.surface(role), location=place, power=9, columns=32, rows=16)
 
     def _jar(self, x: float, tall: float, wide: float, role: str) -> None:
         profile = [
@@ -83,6 +90,18 @@ class Workshop:
             self.look.lamp("shelf-lamps", (x, 2.65, z), power=4, radius=0.06)
 
 
-def build(look: Wardrobe, shelf: str) -> Workshop:
-    """Make the room, with its shelf where the film wants it."""
-    return Workshop(look, shelf)
+def _one_of_few(dice: random.Random) -> Ware:
+    """Books are all alike, and so are bottles and jars."""
+    role = dice.choice(FEW)
+    return role, role == "ware-c"
+
+
+def _one_of_many(dice: random.Random) -> Ware:
+    """Anything may have any colour, but brass is always a jar."""
+    kind = dice.choice(KINDS)
+    return (kind if kind == "mechanism" else dice.choice(MANY)), kind == "book"
+
+
+def build(look: Wardrobe, shelf: str, wares: str) -> Workshop:
+    """Make the room, with its shelf where the film wants it and as full of colour."""
+    return Workshop(look, shelf, wares)

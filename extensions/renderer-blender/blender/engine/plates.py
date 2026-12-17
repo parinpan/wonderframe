@@ -24,10 +24,18 @@ def main(job: dict[str, Any], started: float) -> None:
     say(f"{shot.id} built in {time.time() - started:.1f}s")
     if "save" in job:
         scene.frame_set(0)
-        bpy.ops.file.pack_all()  # the files it was built from are private copies, and will go
+        _pack()
         bpy.ops.wm.save_as_mainfile(filepath=job["save"])
     else:
         _render(scene, shot, quality, Publisher(job["folder"], job["work"]), job["frames"])
+
+
+def _pack() -> None:
+    """Put every picture into the scene: the files are private copies, and will go, and maps were never in one."""
+    bpy.ops.file.pack_all()
+    for image in bpy.data.images:
+        if image.is_dirty:
+            image.pack()
 
 
 def _build(shot: Shot, quality: Quality, job: dict[str, Any]) -> bpy.types.Scene:

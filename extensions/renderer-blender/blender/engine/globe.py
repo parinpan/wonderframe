@@ -10,7 +10,7 @@ import bpy
 import numpy as np
 
 from . import geometry as g
-from .values import Technical
+from .values import Technical, Tuning
 
 type Grid = np.ndarray
 type Solid = bpy.types.Object
@@ -35,26 +35,26 @@ class Globe:
         squares, caps = self._faces()
         data = bpy.data.meshes.new(name)
         corners = np.concatenate([squares.ravel(), caps.ravel()])
-        starts = np.concatenate([np.arange(len(faces)) * faces.shape[1] for faces in (squares, caps)])
+        starts = np.concatenate([np.arange(len(faces), dtype=np.int32) * faces.shape[1] for faces in (squares, caps)])
         starts[len(squares) :] += squares.size
         data.vertices.add(len(points))
         data.vertices.foreach_set("co", points.astype(np.float32).ravel())
         data.loops.add(len(corners))
-        data.loops.foreach_set("vertex_index", corners.astype(np.int32))
+        data.loops.foreach_set("vertex_index", corners)
         data.polygons.add(len(starts))
-        data.polygons.foreach_set("loop_start", starts.astype(np.int32))
+        data.polygons.foreach_set("loop_start", starts)
         data.update(calc_edges=True)
         return g.dress(name, data, material, parent)
 
     def _faces(self) -> tuple[Grid, Grid]:
-        side = np.arange(self.columns)
+        side = np.arange(self.columns, dtype=np.int32)
         following = (side + 1) % self.columns
-        ring = np.arange(self.rows - 2)[:, None] * self.columns
+        ring = np.arange(self.rows - 2, dtype=np.int32)[:, None] * self.columns
         above = ring + self.columns
         squares = np.stack([ring + side, ring + following, above + following, above + side], axis=-1)
         top, south = (self.rows - 2) * self.columns, (self.rows - 1) * self.columns
-        under = np.stack([np.full(self.columns, south), following, side], axis=-1)
-        over = np.stack([np.full(self.columns, south + 1), top + side, top + following], axis=-1)
+        under = np.stack([np.full_like(side, south), following, side], axis=-1)
+        over = np.stack([np.full_like(side, south + 1), top + side, top + following], axis=-1)
         return squares.reshape(-1, squares.shape[-1]), np.concatenate([under, over])
 
 
@@ -90,16 +90,20 @@ def draw(name: str, make: Callable[[], tuple[Grid, Grid, Grid]]) -> str:
         for index, channel in enumerate(channels):
             pixels[:, :, index] = channel
         image.pixels.foreach_set(pixels.ravel())
-        # Otherwise it would be blank in a scene that is saved and opened again.
-        image.pack()
     return name
 
 
 def sample(grid: Grid, globe: Globe) -> Grid:
     """Look a map up at every point of a ball, smoothly between its pixels."""
+    strips = range(0, len(globe.longitudes), Tuning.POINTS_AT_ONCE)
+    places = ((globe.longitudes[k : k + strips.step], globe.latitudes[k : k + strips.step]) for k in strips)
+    return np.concatenate([_look_up(grid, *place) for place in places])
+
+
+def _look_up(grid: Grid, longitudes: Grid, latitudes: Grid) -> Grid:
     height, width = grid.shape
-    x = (globe.longitudes + Technical.HALF_AROUND) / Technical.AROUND * width - 0.5
-    y = (globe.latitudes + Technical.QUARTER_AROUND) / Technical.HALF_AROUND * height - 0.5
+    x = (longitudes + Technical.HALF_AROUND) / Technical.AROUND * width - 0.5
+    y = (latitudes + Technical.QUARTER_AROUND) / Technical.HALF_AROUND * height - 0.5
     y = np.clip(y, 0, height - 1)
     west, south = np.floor(x).astype(int), np.floor(y).astype(int)
     east, north = west + 1, np.minimum(south + 1, height - 1)

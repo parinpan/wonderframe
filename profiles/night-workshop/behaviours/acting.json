@@ -1,0 +1,95 @@
+{
+  "note": "How Pip acts. Turns are in degrees and sizes are in units or shares, by control. The verbs beside this say when each applies.",
+  "alive": {
+    "breathSeconds": 2.6,
+    "breath": {
+      "body-breadth": 0.006,
+      "body-depth": 0.008,
+      "body-height": 0.01,
+      "head-nod": 0.5,
+      "arm-l-tilt": -1.2,
+      "arm-r-tilt": 1.2
+    },
+    "hangs": { "arm-l-tilt": -2, "arm-r-tilt": 2 },
+    "sways": {
+      "body-tilt": { "by": 0.7, "seconds": 2.3333, "seed": 0 },
+      "head-tilt": { "by": 0.9, "seconds": 1.8333, "seed": 3 },
+      "head-look": { "by": 0.9, "seconds": 2.6667, "seed": 5 }
+    },
+    "scarf": {
+      "laterSeconds": 0.1667,
+      "tilt": { "leans": 0, "by": 5, "seconds": 0.7333, "seed": 8 },
+      "nod": { "leans": 2.5, "by": 3, "seconds": 0.8667, "seed": 9 }
+    }
+  },
+  "blink": { "shutSeconds": 0.0667, "openSeconds": 0.2, "by": 1.05 },
+  "notice": {
+    "liftSeconds": 0.3667,
+    "liftBounce": 0.25,
+    "strikeSeconds": 0.2667,
+    "strikeBounce": 0.4,
+    "dipSeconds": 0.3,
+    "blinkBeforeSeconds": 0.0333,
+    "blinkAfterSeconds": 0.8667,
+    "blinkBy": 0.9,
+    "widen": -0.05,
+    "share": 0.72,
+    "elsewhere": {
+      "head-nod": -7,
+      "head-tilt": -3,
+      "head-look": -9,
+      "lid-l-shut": 0.22,
+      "lid-r-shut": 0.22,
+      "brow-l-lift": -0.004,
+      "brow-r-lift": -0.004
+    },
+    "dip": { "head-nod": -5, "body-nod": -2, "body-breadth": 0.02, "body-depth": 0.02, "body-height": -0.03 },
+    "awe": {
+      "head-nod": 15,
+      "head-tilt": 4,
+      "head-look": 4,
+      "body-nod": 3,
+      "brow-l-lift": 0.013,
+      "brow-l-tilt": -8,
+      "brow-r-lift": 0.013,
+      "brow-r-tilt": 8,
+      "arm-l-tilt": -7,
+      "arm-r-tilt": 7,
+      "scarf1-nod": 3,
+      "scarf2-nod": 3
+    },
+    "mouth": {
+      "widest": 1.1,
+      "mouth-width": { "from": 0.35, "by": 0.5 },
+      "mouth-height": { "from": 0.2, "by": 0.7 }
+    }
+  },
+  "watch": {
+    "headLateSeconds": 0.1333,
+    "bodyLateSeconds": 0.3,
+    "farthestDegrees": 48,
+    "head": { "head-look": 0.75, "head-tilt": 0.1 },
+    "body": { "body-look": 0.22 },
+    "brows": { "brow-l-lift": 0.00012, "brow-r-lift": -0.00012 },
+    "leans": {
+      "body-nod": -5,
+      "brow-l-lift": 0.004,
+      "brow-r-lift": 0.004,
+      "lid-l-shut": -0.16,
+      "lid-r-shut": -0.16
+    }
+  },
+  "delight": {
+    "seconds": 0.3333,
+    "bounce": 0.4,
+    "pose": {
+      "head-nod": 6,
+      "head-tilt": 8,
+      "brow-l-lift": 0.008,
+      "brow-r-lift": 0.008,
+      "lid-l-shut": 0.14,
+      "lid-r-shut": 0.14,
+      "smile-size": 0.35
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "summary": "The Moon, from laser altimetry: every mountain and crater in its place.",
+  "tags": ["moon", "space", "measured"],
+  "sources": ["https://svs.gsfc.nasa.gov/4720"],
+  "licence": "NASA, public domain",
+  "note": "1 unit is 1,000 km. The side that faces Earth looks along +X, and north is +Z.",
+  "parts": { "whole": "All of it" },
+  "options": {
+    "relief": { "values": ["true", "raised", "bold"] },
+    "detail": { "values": ["distant", "small", "whole", "close"] }
+  },
+  "surfaces": {
+    "regolith": {
+      "summary": "Its ground",
+      "gives": {
+        "brightness": "How light the ground is, as a camera in orbit saw it",
+        "height": "From the deepest crater to the highest mountain"
+      }
+    }
+  },
+  "data": ["./elevation.tif", "./colour.tif"],
+  "forms": { "blender": "./moon.py" }
+}

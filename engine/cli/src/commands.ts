@@ -195,7 +195,8 @@ export async function runCommand(
   if (command.isExport && options.profile) {
     throw new Error('--profile is for looking; to export in another look, choose that profile in the project')
   }
-  const folder = new ProjectFolder(id, where.projects)
+  const { folder: shelf, name: film } = where.shelfOf(id)
+  const folder = new ProjectFolder(film, shelf)
   if (await isFinished(folder.path))
     throw new Error(`${id} is finished, so nothing is made from it: try wf verify ${id}`)
   const project = await new Installed(where).open(folder, options.profile)

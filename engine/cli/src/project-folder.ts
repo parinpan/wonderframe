@@ -36,16 +36,15 @@ export class ProjectFolder {
   /** What the project chose, by name. Anything it left out is an error, never a default. */
   async choices(): Promise<ProjectChoices> {
     const file = join(this.path, 'project.json')
-    if (!(await exists(file)))
-      throw new Error(`projects/${this.id} has no project.json, so nothing says how to make it`)
+    if (!(await exists(file))) throw new Error(`${this.path} has no project.json, so nothing says how to make it`)
     const choices = await readData(file, ProjectSchema)
-    if (choices.id !== this.id) throw new Error(`projects/${this.id} calls itself "${choices.id}"`)
+    if (choices.id !== this.id) throw new Error(`${this.path} calls itself "${choices.id}"`)
     return choices
   }
 
   async production(): Promise<Production> {
     const production = await readData(join(this.path, 'production.json'), ProductionSchema)
-    if (production.id !== this.id) throw new Error(`projects/${this.id} declares a film called "${production.id}"`)
+    if (production.id !== this.id) throw new Error(`${this.path} declares a film called "${production.id}"`)
     return production
   }
 
@@ -83,7 +82,7 @@ export class ProjectFolder {
     const read = paths.map(async (name) => {
       const path = join(this.path, name)
       const bytes = await readFile(path).catch(() => undefined)
-      if (!bytes) throw new Error(`projects/${this.id} has no file "${name}"`)
+      if (!bytes) throw new Error(`${this.path} has no file "${name}"`)
       return [name, { path, bytes }] as const
     })
     return Object.fromEntries(await Promise.all(read))

@@ -1,0 +1,18 @@
+{
+  "summary": "A brass storm lantern with a live flame that lights what is near.",
+  "tags": ["light", "night", "warm"],
+  "licence": "original",
+  "parts": { "whole": "All of it", "flame": "The flame" },
+  "controls": {
+    "glow": {
+      "summary": "How brightly it burns, as a share of its usual light",
+      "positions": { "out": 0, "steady": 1 },
+      "rest": "steady",
+      "mix": "multiply"
+    }
+  },
+  "options": { "flame": { "values": ["low", "high"] } },
+  "surfaces": { "lantern-metal": "The base, cap, ribs and handle", "lantern-flame": "The flame" },
+  "lamps": { "lantern": "The light of the flame" },
+  "forms": { "blender": "./lantern.py" }
+}

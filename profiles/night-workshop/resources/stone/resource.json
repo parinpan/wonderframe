@@ -1,0 +1,9 @@
+{
+  "summary": "A weathered field stone, in five shapes. About 2.4 units across, so make it small.",
+  "tags": ["nature", "ground"],
+  "licence": "original",
+  "parts": { "whole": "All of it" },
+  "options": { "shape": { "values": ["a", "b", "c", "d", "e"] } },
+  "surfaces": { "stone": "All of it" },
+  "forms": { "blender": "./stone.py" }
+}

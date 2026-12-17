@@ -1,0 +1,7 @@
+{
+  "summary": "Earth in enamel and felt, under weather and a thin line of air.",
+  "tags": ["earth", "space"],
+  "licence": "original, over public-domain data",
+  "from": "solar-system/earth",
+  "options": { "clouds": "yes", "air": "yes", "coasts": "low", "detail": "whole" }
+}

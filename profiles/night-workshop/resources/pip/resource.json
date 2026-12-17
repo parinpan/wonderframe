@@ -1,0 +1,264 @@
+{
+  "summary": "Pip, a small wool creature in an enamel viewfinder, with lids, brows and a scarf that act.",
+  "tags": ["character", "puppet", "guide"],
+  "licence": "original",
+  "note": "About 1 unit tall, standing at the origin and facing -Y. His left is +X. The verbs in ../../behaviours know how to play him.",
+  "parts": {
+    "whole": "All of him",
+    "head": "His head, with the viewfinder",
+    "face": "His wool face",
+    "eyes": "Both eyes",
+    "mouth": "His mouth, or his smile",
+    "viewfinder": "The enamel hood and its brass",
+    "body": "What is under the poncho",
+    "poncho": "The poncho and its braids",
+    "scarf": "The scarf and its tail",
+    "arms": "Both arms and mittens",
+    "boots": "Both boots"
+  },
+  "controls": {
+    "body-nod": {
+      "summary": "Tips his body back, in degrees",
+      "positions": {
+        "rest": 0
+      },
+      "rest": "rest",
+      "mix": "add"
+    },
+    "body-tilt": {
+      "summary": "Leans his body to his left, in degrees",
+      "positions": {
+        "rest": 0
+      },
+      "rest": "rest",
+      "mix": "add"
+    },
+    "body-look": {
+      "summary": "Turns his body to his left, in degrees",
+      "positions": {
+        "rest": 0
+      },
+      "rest": "rest",
+      "mix": "add"
+    },
+    "head-nod": {
+      "summary": "Tips his head back, in degrees",
+      "positions": {
+        "rest": 0
+      },
+      "rest": "rest",
+      "mix": "add"
+    },
+    "head-tilt": {
+      "summary": "Leans his head to his left, in degrees",
+      "positions": {
+        "rest": 0
+      },
+      "rest": "rest",
+      "mix": "add"
+    },
+    "head-look": {
+      "summary": "Turns his head to his left, in degrees",
+      "positions": {
+        "rest": 0
+      },
+      "rest": "rest",
+      "mix": "add"
+    },
+    "arm-l-tilt": {
+      "summary": "Swings his left arm to his left, in degrees",
+      "positions": {
+        "rest": 0
+      },
+      "rest": "rest",
+      "mix": "add"
+    },
+    "arm-r-tilt": {
+      "summary": "Swings his right arm to his left, in degrees",
+      "positions": {
+        "rest": 0
+      },
+      "rest": "rest",
+      "mix": "add"
+    },
+    "brow-l-tilt": {
+      "summary": "Turns his left brow, clockwise as seen, in degrees",
+      "positions": {
+        "rest": 0
+      },
+      "rest": "rest",
+      "mix": "add"
+    },
+    "brow-r-tilt": {
+      "summary": "Turns his right brow, clockwise as seen, in degrees",
+      "positions": {
+        "rest": 0
+      },
+      "rest": "rest",
+      "mix": "add"
+    },
+    "brow-l-lift": {
+      "summary": "Raises his left brow, in units",
+      "positions": {
+        "rest": 0
+      },
+      "rest": "rest",
+      "mix": "add"
+    },
+    "brow-r-lift": {
+      "summary": "Raises his right brow, in units",
+      "positions": {
+        "rest": 0
+      },
+      "rest": "rest",
+      "mix": "add"
+    },
+    "lid-l-shut": {
+      "summary": "Closes his left eye",
+      "positions": {
+        "open": 0,
+        "shut": 1
+      },
+      "rest": "open",
+      "mix": "add"
+    },
+    "lid-r-shut": {
+      "summary": "Closes his right eye",
+      "positions": {
+        "open": 0,
+        "shut": 1
+      },
+      "rest": "open",
+      "mix": "add"
+    },
+    "scarf1-nod": {
+      "summary": "Blows the top of his scarf back, in degrees",
+      "positions": {
+        "rest": 0
+      },
+      "rest": "rest",
+      "mix": "add"
+    },
+    "scarf1-tilt": {
+      "summary": "Blows the top of his scarf to his left, in degrees",
+      "positions": {
+        "rest": 0
+      },
+      "rest": "rest",
+      "mix": "add"
+    },
+    "scarf2-nod": {
+      "summary": "Blows the middle of his scarf back, in degrees",
+      "positions": {
+        "rest": 0
+      },
+      "rest": "rest",
+      "mix": "add"
+    },
+    "scarf2-tilt": {
+      "summary": "Blows the middle of his scarf to his left, in degrees",
+      "positions": {
+        "rest": 0
+      },
+      "rest": "rest",
+      "mix": "add"
+    },
+    "scarf3-nod": {
+      "summary": "Blows the end of his scarf back, in degrees",
+      "positions": {
+        "rest": 0
+      },
+      "rest": "rest",
+      "mix": "add"
+    },
+    "scarf3-tilt": {
+      "summary": "Blows the end of his scarf to his left, in degrees",
+      "positions": {
+        "rest": 0
+      },
+      "rest": "rest",
+      "mix": "add"
+    },
+    "body-breadth": {
+      "summary": "Swells his body across",
+      "positions": {
+        "rest": 1
+      },
+      "rest": "rest",
+      "mix": "multiply"
+    },
+    "body-depth": {
+      "summary": "Swells his body from front to back",
+      "positions": {
+        "rest": 1
+      },
+      "rest": "rest",
+      "mix": "multiply"
+    },
+    "body-height": {
+      "summary": "Swells his body upwards",
+      "positions": {
+        "rest": 1
+      },
+      "rest": "rest",
+      "mix": "multiply"
+    },
+    "mouth-width": {
+      "summary": "Opens his mouth this wide, as a share of its largest. It hides his smile",
+      "positions": {
+        "shut": 0,
+        "agape": 1
+      },
+      "rest": "shut",
+      "mix": "add"
+    },
+    "mouth-height": {
+      "summary": "And this tall",
+      "positions": {
+        "shut": 0,
+        "agape": 1
+      },
+      "rest": "shut",
+      "mix": "add"
+    },
+    "smile-size": {
+      "summary": "Widens his smile",
+      "positions": {
+        "rest": 1
+      },
+      "rest": "rest",
+      "mix": "multiply"
+    }
+  },
+  "options": {
+    "coat": {
+      "values": ["full", "light"]
+    }
+  },
+  "surfaces": {
+    "pip-face": {
+      "summary": "The wool of his face",
+      "gives": {
+        "cheeks": "The middle of each cheek"
+      }
+    },
+    "pip-down": "The fine fibres on his face",
+    "pip-lids": "His eyelids",
+    "pip-brows": "His brows",
+    "pip-nose": "His nose",
+    "pip-mouth": "The inside of his mouth",
+    "pip-smile": "The line of his smile",
+    "pip-eyes": "His eyes, which catch what he looks at",
+    "pip-hood": "The viewfinder",
+    "pip-fittings": "Its bezel, rivets, dial, button and handle",
+    "pip-poncho": "His poncho, sleeves and body",
+    "pip-nap": "The fibres on his poncho",
+    "pip-knit": "His scarf, cuffs and braids",
+    "pip-mittens": "His mittens",
+    "pip-boots": "His boots",
+    "pip-soles": "Their soles"
+  },
+  "forms": {
+    "blender": "./pip.py"
+  }
+}

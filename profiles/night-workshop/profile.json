@@ -3,7 +3,7 @@
   "version": "2.0.0",
   "status": "provisional",
   "note": "A puppet film shot by lamplight. docs/art-direction.md says why.",
-  "packs": ["staging"],
+  "packs": ["staging", "solar-system"],
   "bindings": {
     "staging/tabletop": "night-workshop/workshop"
   },
@@ -92,10 +92,44 @@
           "focal": 85,
           "fstop": 5.6,
           "fill": 0.98
+        },
+        "portrait": {
+          "around": 5.1,
+          "above": -3.0,
+          "focal": 85,
+          "fstop": 2.2,
+          "fill": 0.94
+        },
+        "bench": {
+          "around": 3.1,
+          "above": 37.8,
+          "focal": 70,
+          "fstop": 2.4,
+          "fill": 0.92
+        },
+        "distant": {
+          "around": 3.7,
+          "above": 7.0,
+          "focal": 70,
+          "fstop": 22,
+          "fill": 0.9
         }
       },
       "creeps": {
         "slow": 0.045
+      },
+      "lights": {
+        "moon-and-lamp": {
+          "moonlight": {
+            "summary": "How much moonlight gets through",
+            "positions": {
+              "clouded": 0.12,
+              "full": 1
+            },
+            "rest": "full",
+            "mix": "multiply"
+          }
+        }
       }
     }
   },
@@ -213,6 +247,325 @@
           "recipe": "glow",
           "colour": [1.0, 0.42, 0.12],
           "strength": 30
+        },
+        "turned-timber": {
+          "recipe": "walnut",
+          "colour": "walnut",
+          "scale": 2.0
+        },
+        "brass": {
+          "recipe": "metal",
+          "colour": "brass",
+          "polish": 0.32
+        },
+        "brass-polished": {
+          "recipe": "metal",
+          "colour": "brass",
+          "polish": 0.18
+        },
+        "dial-enamel": {
+          "recipe": "enamel",
+          "colour": "indigo",
+          "dim": 0.75,
+          "wear": 0.15
+        },
+        "pointer-enamel": {
+          "recipe": "enamel",
+          "colour": "vermilion",
+          "wear": 0.2
+        },
+        "regolith": {
+          "recipe": "plaster",
+          "light": {
+            "colour": "plaster"
+          },
+          "dark": {
+            "colour": "plaster-dark"
+          }
+        },
+        "land-and-sea": {
+          "recipe": "painted-globe",
+          "sea": {
+            "colour": "sea"
+          },
+          "shore": {
+            "colour": "shoal"
+          },
+          "land": {
+            "low": {
+              "colour": "moss-deep"
+            },
+            "high": {
+              "colour": "moss"
+            }
+          },
+          "sand": {
+            "low": {
+              "colour": [0.5, 0.3, 0.13]
+            },
+            "high": {
+              "colour": [0.78, 0.55, 0.3]
+            }
+          },
+          "ice": {
+            "colour": "ice"
+          }
+        },
+        "clouds": {
+          "recipe": "weather",
+          "colour": [0.94, 0.95, 0.97],
+          "cover": 0.47,
+          "drift": 0.4
+        },
+        "air": {
+          "recipe": "air",
+          "colour": [0.35, 0.62, 1.0],
+          "strength": 0.7
+        },
+        "night-sky": {
+          "recipe": "night-sky",
+          "strength": 0.85,
+          "heights": [
+            {
+              "at": 0.0,
+              "colour": [0.2, 0.13, 0.22]
+            },
+            {
+              "at": 0.05,
+              "colour": [0.155, 0.135, 0.27]
+            },
+            {
+              "at": 0.16,
+              "colour": [0.05, 0.065, 0.19]
+            },
+            {
+              "at": 0.36,
+              "colour": [0.014, 0.022, 0.085]
+            },
+            {
+              "at": 0.75,
+              "colour": [0.005, 0.008, 0.032]
+            }
+          ]
+        },
+        "deep-sky": {
+          "recipe": "deep-sky",
+          "dark": {
+            "colour": [0.004, 0.006, 0.02]
+          },
+          "dust": {
+            "colour": [0.06, 0.055, 0.135]
+          }
+        },
+        "stars": {
+          "recipe": "glow",
+          "colour": [0.85, 0.88, 1.0],
+          "strength": 5
+        },
+        "halo": {
+          "recipe": "halo",
+          "colour": [0.62, 0.66, 1.0],
+          "strength": 0.14
+        },
+        "stone": {
+          "recipe": "stone",
+          "low": {
+            "colour": [0.1, 0.11, 0.15]
+          },
+          "high": {
+            "colour": [0.34, 0.34, 0.38]
+          },
+          "lichen": {
+            "colour": "moss",
+            "dim": 0.9
+          }
+        },
+        "cottage-wall": {
+          "recipe": "felt",
+          "colour": [0.5, 0.42, 0.4],
+          "scale": 20
+        },
+        "cottage-roof": {
+          "recipe": "enamel",
+          "colour": [0.2, 0.07, 0.07],
+          "wear": 0.4
+        },
+        "lit-window": {
+          "recipe": "glow",
+          "colour": [1.0, 0.56, 0.2],
+          "strength": 9
+        },
+        "lantern-metal": {
+          "recipe": "metal",
+          "colour": "brass",
+          "polish": 0.35
+        },
+        "lantern-flame": {
+          "recipe": "glow",
+          "colour": [1.0, 0.45, 0.12],
+          "strength": 26
+        },
+        "moor-ground": {
+          "recipe": "felt",
+          "colour": "moss-deep",
+          "dim": 0.5,
+          "scale": 18,
+          "sheen": 0
+        },
+        "moss": {
+          "recipe": "fibre",
+          "root": {
+            "colour": "moss-deep",
+            "dim": 0.5
+          },
+          "tip": {
+            "colour": "moss",
+            "dim": 1.15
+          }
+        },
+        "straw": {
+          "recipe": "fibre",
+          "root": {
+            "colour": [0.16, 0.13, 0.05]
+          },
+          "tip": {
+            "colour": [0.62, 0.48, 0.22]
+          }
+        },
+        "hill-a": {
+          "recipe": "felt",
+          "colour": [0.035, 0.06, 0.085],
+          "scale": 6
+        },
+        "hill-b": {
+          "recipe": "felt",
+          "colour": [0.055, 0.075, 0.14],
+          "scale": 6
+        },
+        "hill-c": {
+          "recipe": "felt",
+          "colour": [0.095, 0.105, 0.21],
+          "scale": 6
+        },
+        "hill-d": {
+          "recipe": "felt",
+          "colour": [0.145, 0.135, 0.27],
+          "scale": 6
+        },
+        "pines-a": {
+          "recipe": "felt",
+          "colour": [0.035, 0.06, 0.085],
+          "dim": 0.6,
+          "scale": 8
+        },
+        "pines-b": {
+          "recipe": "felt",
+          "colour": [0.055, 0.075, 0.14],
+          "dim": 0.6,
+          "scale": 8
+        },
+        "pip-face": {
+          "recipe": "felt",
+          "colour": "oat",
+          "scale": 46,
+          "blush": {
+            "where": "cheeks",
+            "colour": [0.85, 0.24, 0.16],
+            "strong": 0.6
+          }
+        },
+        "pip-down": {
+          "recipe": "fibre",
+          "root": {
+            "colour": "oat",
+            "dim": 1.02
+          },
+          "tip": {
+            "colour": "oat",
+            "dim": 1.25
+          }
+        },
+        "pip-lids": {
+          "recipe": "felt",
+          "colour": "oat",
+          "dim": 0.86
+        },
+        "pip-brows": {
+          "recipe": "felt",
+          "colour": "walnut",
+          "scale": 80
+        },
+        "pip-nose": {
+          "recipe": "felt",
+          "colour": [0.72, 0.22, 0.13],
+          "scale": 90
+        },
+        "pip-mouth": {
+          "recipe": "felt",
+          "colour": [0.1, 0.02, 0.02]
+        },
+        "pip-smile": {
+          "recipe": "felt",
+          "colour": [0.16, 0.04, 0.03],
+          "scale": 90
+        },
+        "pip-eyes": {
+          "recipe": "bead",
+          "colour": [0.012, 0.009, 0.012]
+        },
+        "pip-hood": {
+          "recipe": "enamel",
+          "colour": "vermilion",
+          "wear": 0.35
+        },
+        "pip-fittings": {
+          "recipe": "metal",
+          "colour": "brass",
+          "polish": 0.28
+        },
+        "pip-poncho": {
+          "recipe": "felt",
+          "colour": "teal",
+          "scale": 34
+        },
+        "pip-nap": {
+          "recipe": "fibre",
+          "root": {
+            "colour": "teal",
+            "dim": 1.2
+          },
+          "tip": {
+            "colour": [0.0432, 0.234, 0.2857]
+          }
+        },
+        "pip-knit": {
+          "recipe": "felt",
+          "colour": "mustard",
+          "scale": 26
+        },
+        "pip-mittens": {
+          "recipe": "felt",
+          "colour": "oat",
+          "dim": 0.85
+        },
+        "pip-boots": {
+          "recipe": "leather",
+          "colour": "walnut",
+          "dim": 1.2
+        },
+        "pip-soles": {
+          "recipe": "leather",
+          "colour": [0.03, 0.02, 0.015]
+        },
+        "ware-d": {
+          "recipe": "enamel",
+          "colour": "indigo",
+          "wear": 0.4
+        },
+        "ware-e": {
+          "recipe": "enamel",
+          "colour": "moss",
+          "wear": 0.4
         }
       },
       "lights": {
@@ -248,6 +601,101 @@
               "isMirrored": true
             }
           }
+        },
+        "workshop": {
+          "recipe": "lamps-in-air",
+          "air": {
+            "colour": "indigo",
+            "strength": 0.1
+          },
+          "lamps": {
+            "key": {
+              "at": [-1.86, -1.49, 2.17],
+              "size": 0.56,
+              "power": 127,
+              "colour": [1.0, 0.8, 0.58],
+              "isSeen": false,
+              "isMirrored": true,
+              "aim": [0.0, 0.0, -0.12]
+            },
+            "window": {
+              "at": [2.61, 0.75, 1.68],
+              "size": 0.99,
+              "power": 127,
+              "colour": [0.45, 0.6, 1.0],
+              "isSeen": false,
+              "isMirrored": true,
+              "aim": [0.0, 0.0, -0.12]
+            },
+            "watcher": {
+              "at": [-0.75, -0.37, 1.06],
+              "aim": [-0.5, 0.84, -0.06],
+              "size": 0.43,
+              "power": 31,
+              "colour": [1.0, 0.82, 0.62],
+              "isSeen": false,
+              "isMirrored": true
+            }
+          }
+        },
+        "moon-and-lamp": {
+          "recipe": "lamps-in-air",
+          "air": {
+            "colour": "indigo",
+            "strength": 0.25
+          },
+          "lamps": {
+            "moonlight": {
+              "at": [2.41, -6.26, 5.92],
+              "size": 2.96,
+              "power": 267,
+              "colour": [0.76, 0.85, 1.0],
+              "isSeen": false,
+              "isMirrored": false,
+              "aim": [0.01, 0.03, 0.01]
+            },
+            "lamplight": {
+              "at": [-2.02, -3.48, -0.45],
+              "size": 1.29,
+              "power": 75,
+              "colour": "lamp",
+              "isSeen": false,
+              "isMirrored": false,
+              "aim": [0.01, 0.03, 0.01]
+            },
+            "rim": {
+              "at": [-2.95, 4.84, 2.23],
+              "size": 2.96,
+              "power": 581,
+              "colour": [0.46, 0.58, 1.0],
+              "isSeen": false,
+              "isMirrored": true,
+              "aim": [0.01, 0.03, 0.01]
+            },
+            "valley": {
+              "at": [-6, -2, 12],
+              "isFixed": true,
+              "aim": [-1, 20, -1],
+              "size": 5.5,
+              "power": 3200,
+              "colour": [0.52, 0.62, 1.0],
+              "isSeen": false,
+              "isMirrored": true
+            }
+          }
+        },
+        "space": {
+          "recipe": "one-sun",
+          "air": {
+            "colour": "indigo",
+            "strength": 0.1
+          },
+          "sun": {
+            "towards": [0.74, 0.6, -0.3],
+            "power": 4.6,
+            "width": 0.02,
+            "colour": [1.0, 0.93, 0.82]
+          }
         }
       },
       "guides": {
@@ -260,7 +708,15 @@
         }
       },
       "lamps": {
-        "shelf-lamps": { "colour": "lamp" }
+        "shelf-lamps": {
+          "colour": "lamp"
+        },
+        "lantern": {
+          "colour": "lamp"
+        },
+        "moon-sun": {
+          "colour": [1.0, 0.95, 0.86]
+        }
       }
     },
     "compositor-remotion": {

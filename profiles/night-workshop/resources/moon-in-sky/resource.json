@@ -1,0 +1,28 @@
+{
+  "summary": "The Moon hung in a night sky, with sunlight of its own and a halo.",
+  "tags": ["moon", "night", "sky"],
+  "licence": "original",
+  "note": "The Moon has a radius of 1 and faces +X, with +Z up in the sky. Turn it towards the viewer, put it where it is seen, and size it to be as wide as it should look. The real one is half a degree wide.",
+  "parts": { "whole": "The Moon and its halo", "disc": "The halo" },
+  "marks": { "middle": "The middle of the Moon, leaning as it does in the sky" },
+  "controls": {
+    "shine": {
+      "summary": "How much sunlight reaches it, as a share of its usual light",
+      "positions": { "dark": 0, "clouded": 0.12, "full": 1 },
+      "rest": "full",
+      "mix": "multiply"
+    }
+  },
+  "options": { "lit": { "values": ["full", "raking"] }, "detail": { "values": ["distant", "small", "whole"] } },
+  "surfaces": { "halo": "Moonlight caught in damp air" },
+  "lamps": { "moon-sun": "Sunlight, for the Moon alone" },
+  "contains": {
+    "moon": {
+      "id": "solar-system/moon",
+      "on": "middle",
+      "size": 0.5755727,
+      "options": { "relief": "bold", "detail": "{detail}" }
+    }
+  },
+  "forms": { "blender": "./moon_in_sky.py" }
+}
