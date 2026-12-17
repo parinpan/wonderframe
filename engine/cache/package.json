@@ -1,0 +1,8 @@
+{
+  "name": "@wonderframe/cache",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Keeps what took long to make, and never hands back the wrong thing. For any renderer.",
+  "exports": "./src/index.ts"
+}

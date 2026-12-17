@@ -16,7 +16,6 @@ const FILES = {
 const catalogue = new Catalogue([] as Resource[])
 
 let copy = ''
-let renderer: BlenderRenderer
 
 const scene = {
   id: 'one',
@@ -31,20 +30,23 @@ beforeEach(async () => {
     await mkdir(dirname(join(copy, name)), { recursive: true })
     await writeFile(join(copy, name), text)
   }
-  renderer = new BlenderRenderer({
+})
+afterEach(() => rm(copy, { recursive: true }))
+
+/** A new one each time, as each command has: within one command, nothing it has read can change. */
+const renderer = () =>
+  new BlenderRenderer({
     // `echo` stands in for Blender: only its version line is asked for.
     blenderPath: '/bin/echo',
     root: copy,
     enginePath: join(copy, 'renderer'),
     assets: [{ id: 'shapes', path: join(copy, 'pack') }],
     look: { path: join(copy, 'look'), package: 'a_look' },
-    cacheFolder: copy,
+    cacheFolder: join(copy, 'cache'),
   })
-})
-afterEach(() => rm(copy, { recursive: true }))
 
 const key = async (shot = scene, quality: Quality = 'final') =>
-  (await renderer.identify('plates', shot, catalogue, quality)).key
+  (await renderer().identify('plates', shot, catalogue, quality)).key
 const edit = async (file: string) =>
   writeFile(join(copy, file), `${await readFile(join(copy, file), 'utf8')}\n# touched\n`)
 

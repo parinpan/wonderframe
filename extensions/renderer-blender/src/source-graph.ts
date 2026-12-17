@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 /** `from x import a, b` in either form, or `import x, y`. */
@@ -13,7 +12,11 @@ interface PythonModule {
 
 /** Follows Python imports, so a shot's cache key covers exactly the code that can change it. */
 export class SourceGraph {
-  constructor(private readonly roots: readonly string[]) {}
+  constructor(
+    private readonly roots: readonly string[],
+    /** Nothing, if there is no such file. */
+    private readonly read: (file: string) => Promise<string | undefined>,
+  ) {}
 
   /** Every file reached from these modules, sorted. Blender's own and standard modules are not ours to track. */
   async filesFor(modules: readonly string[]): Promise<string[]> {
@@ -47,7 +50,7 @@ export class SourceGraph {
         { file: join(path, '__init__.py'), isPackage: true },
       ]
       for (const { file, isPackage } of candidates) {
-        const text = await readFile(file, 'utf8').catch(() => undefined)
+        const text = await this.read(file)
         if (text !== undefined) return { name, file, text, isPackage }
       }
     }

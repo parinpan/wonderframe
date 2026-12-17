@@ -12,6 +12,7 @@
   "dependencies": {
     "@remotion/cli": "4.0.550",
     "@remotion/media": "4.0.550",
+    "@wonderframe/cache": "*",
     "@wonderframe/core": "*",
     "react": "19.3.1",
     "react-dom": "19.3.1",

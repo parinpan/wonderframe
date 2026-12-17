@@ -108,8 +108,8 @@ export function compositor(received: FilmIngredients[] = []): Compositor {
       boardFrames: () => [0, 1],
       prepare: async (ingredients) => {
         received.push(ingredients)
-        const nothing = async () => undefined
-        return { video: nothing, still: nothing, storyboard: nothing }
+        const write = (file: string) => writeFile(file, 'a picture')
+        return { video: write, still: write, storyboard: write }
       },
     }),
   }

@@ -1,11 +1,11 @@
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import type { Resource, ScenePlan } from '@wonderframe/core'
 import { Catalogue } from '@wonderframe/core'
 import { BlenderRenderer } from '@wonderframe/renderer-blender'
 import { ROOT } from '../../repository'
-import { type Picture, readPicture } from './picture'
+import { likeness, type Picture, readPicture } from './picture'
 
 export const BLENDER = process.env.BLENDER_PATH || '/Applications/Blender.app/Contents/MacOS/Blender'
 
@@ -37,9 +37,27 @@ export const FURRY_SHOT: ScenePlan = {
   watch: ['ball.whole'],
 }
 
+/** The worst match over every frame, in decibels. */
+export function worst(expected: ReadonlyMap<number, Picture>, drawn: ReadonlyMap<number, Picture>): number {
+  return Math.min(
+    ...[...expected].map(([frame, picture]) => {
+      const other = drawn.get(frame)
+      return other ? likeness(picture, other) : 0
+    }),
+  )
+}
+
+/** GPU renders never repeat exactly. Two runs of one command differ by about this much. */
+export const SAME_DB = 60
+
 /** The real renderer, on a copy of its sources that a test may damage, with a cache of its own. */
 export class FurryStudio {
-  private constructor(private readonly folder: string) {}
+  private constructor(readonly folder: string) {}
+
+  /** A studio that another process opened. */
+  static at(folder: string): FurryStudio {
+    return new FurryStudio(folder)
+  }
 
   static async open(): Promise<FurryStudio> {
     const folder = await mkdtemp(join(tmpdir(), 'wonderframe-furry-'))
@@ -48,7 +66,7 @@ export class FurryStudio {
     return new FurryStudio(folder)
   }
 
-  /** Draws these frames, in this order, in one new process, and reads them back by number. */
+  /** Draws these frames, in this order, in one new Blender, and reads them back by number. `cache` is a name or a path. */
   async draw(cache: string, frames: readonly number[]): Promise<Map<number, Picture>> {
     const plates = await this.renderer(cache).plates(FURRY_SHOT, new Catalogue([] as Resource[]), 'final', frames)
     const pictures = frames.map(
@@ -77,7 +95,7 @@ export class FurryStudio {
       enginePath: join(this.folder, 'renderer'),
       assets: [{ id: 'fuzzy', path: parts }],
       look: { path: join(parts, 'blender'), package: 'daylight' },
-      cacheFolder: join(this.folder, 'caches', cache),
+      cacheFolder: resolve(this.folder, 'caches', cache),
     })
   }
 }

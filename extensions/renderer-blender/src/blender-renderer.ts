@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
-import { access, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, relative } from 'node:path'
+import { join } from 'node:path'
+import { InputSnapshot, RenderCache, type SnapshotFile } from '@wonderframe/cache'
 import {
   type AssetPack,
   type Catalogue,
@@ -36,37 +37,47 @@ export interface RendererSettings {
 
 interface ShotIdentity {
   readonly key: string
-  readonly dependencies: readonly string[]
+  /** Everything the shot is made of, as private copies. */
+  readonly dependencies: readonly SnapshotFile[]
+}
+
+/** Opened by the first job that needs it. */
+interface Workshop {
+  readonly cache: RenderCache
+  readonly inputs: InputSnapshot
+  readonly sources: SourceGraph
 }
 
 const KEY_LENGTH = 16
+const SURVEY = 'survey.json'
 
 /** Plays resolved shots in headless Blender. The only part of Wonderframe that knows Blender exists. */
 export class BlenderRenderer implements RenderSession {
   private readonly process: BlenderProcess
   private readonly pythonPath: readonly string[]
-  private readonly sources: SourceGraph
+  private opened: Promise<Workshop> | undefined
 
   constructor(private readonly settings: RendererSettings) {
     const { enginePath, assets, look } = settings
     this.pythonPath = [enginePath, ...assets.map(sourcesOf), look.path]
     this.process = new BlenderProcess(settings.blenderPath, join(settings.enginePath, 'run.py'))
-    this.sources = new SourceGraph(this.pythonPath)
   }
 
   async describe(pack: AssetPack): Promise<Resource[]> {
     return this.ask('catalogue', { pack: pack.id }, z.array(ResourceSchema))
   }
 
-  /** Renders the missing frames of a shot and returns their folder. */
+  /** Renders the missing frames of a shot and returns a folder with every frame asked for. */
   async plates(shot: ScenePlan, catalogue: Catalogue, quality: Quality, frames: readonly number[]): Promise<string> {
+    const { cache } = await this.workshop()
     const { key, dependencies } = await this.identify('plates', shot, catalogue, quality)
-    const folder = join(this.settings.cacheFolder, 'plates', shot.id, `${quality}-${key}`)
-    const missing = await missingFrom(folder, frames)
-    if (missing.length > 0) {
-      await this.run('plates', { shot, quality: QUALITY[quality], folder, frames: missing, dependencies })
-    }
-    return folder
+    const frameOf = new Map(frames.map((frame) => [plateName(frame), frame]))
+    return cache.fill({ name: `${shot.id}-${quality}`, key }, [...frameOf.keys()], async (missing, folder) => {
+      const work = await cache.work.folder('plates')
+      const numbers = missing.map((name) => frameOf.get(name))
+      const details = { shot, quality: QUALITY[quality], folder, work, frames: numbers }
+      await this.runOnCopies('plates', dependencies, details)
+    })
   }
 
   async survey(
@@ -74,15 +85,14 @@ export class BlenderRenderer implements RenderSession {
     catalogue: Catalogue,
     { isCalibrated }: { readonly isCalibrated: boolean },
   ): Promise<Survey> {
+    const { cache } = await this.workshop()
     const variant = isCalibrated ? 'calibrated' : 'plain'
     const { key, dependencies } = await this.identify('survey', shot, catalogue, variant)
-    const folder = join(this.settings.cacheFolder, 'surveys')
-    const out = join(folder, `${shot.id}-${key}.json`)
-    if (!(await exists(out))) {
-      await mkdir(folder, { recursive: true })
-      await this.run('survey', { shot, out, calibrate: isCalibrated, dependencies })
-    }
-    return SurveySchema.parse(JSON.parse(await readFile(out, 'utf8')))
+    const found = await cache.fill({ name: `${shot.id}-survey`, key }, [SURVEY], async (_, folder) => {
+      const work = await cache.work.folder('survey')
+      await this.runOnCopies('survey', dependencies, { shot, folder, work, name: SURVEY, calibrate: isCalibrated })
+    })
+    return SurveySchema.parse(JSON.parse(await readFile(join(found, SURVEY), 'utf8')))
   }
 
   /** Saves the shot as a .blend, to open and look around in. */
@@ -91,7 +101,7 @@ export class BlenderRenderer implements RenderSession {
     const file = join(folder, `${shot.id}.blend`)
     const { dependencies } = await this.identify('plates', shot, catalogue, 'final')
     await mkdir(folder, { recursive: true })
-    await this.run('plates', { shot, quality: QUALITY.final, save: file, dependencies })
+    await this.runOnCopies('plates', dependencies, { shot, quality: QUALITY.final, save: file })
     return file
   }
 
@@ -113,23 +123,60 @@ export class BlenderRenderer implements RenderSession {
     const dependencies = await this.dependenciesOf(command, shot, catalogue)
     const settings = variant in QUALITY ? QUALITY[variant as Quality] : null
     const hash = createHash('sha256').update(JSON.stringify([variant, settings, shot, await this.process.version()]))
-    for (const file of dependencies) hash.update(relative(this.settings.root, file)).update(await readFile(file))
+    for (const { name, sha256 } of dependencies) hash.update(`${name} ${sha256}\n`)
     return { key: hash.digest('hex').slice(0, KEY_LENGTH), dependencies }
   }
 
-  private async dependenciesOf(command: EngineCommand, shot: ScenePlan, catalogue: Catalogue): Promise<string[]> {
+  private async dependenciesOf(
+    command: EngineCommand,
+    shot: ScenePlan,
+    catalogue: Catalogue,
+  ): Promise<readonly SnapshotFile[]> {
+    const { sources, inputs } = await this.workshop()
     const parts = [shot.set, ...Object.values(shot.cast)]
     const modules = [`engine.${command}`, this.settings.look.package, ...parts.map(({ module }) => module)]
-    const files = new Set([this.process.entryPoint, ...(await this.sources.filesFor(modules))])
+    const files = new Set([this.process.entryPoint, ...(await sources.filesFor(modules))])
     for (const { id, module } of parts) {
-      for (const name of catalogue.find(id)?.data ?? []) files.add(await this.sources.besideModule(module, name))
+      for (const name of catalogue.find(id)?.data ?? []) files.add(await sources.besideModule(module, name))
     }
-    return [...files].sort()
+    return Promise.all(
+      [...files].sort().map(async (file) => {
+        const copy = await inputs.take(file)
+        if (!copy) throw new Error(`${file} is declared but not there`)
+        return copy
+      }),
+    )
   }
 
-  private run(command: EngineCommand, details: object): Promise<void> {
-    const { root, look } = this.settings
-    return this.process.run(command, { root, pythonPath: this.pythonPath, look: look.package, ...details })
+  private workshop(): Promise<Workshop> {
+    this.opened ??= this.openWorkshop()
+    return this.opened
+  }
+
+  private async openWorkshop(): Promise<Workshop> {
+    const cache = await RenderCache.open(this.settings.cacheFolder)
+    const inputs = new InputSnapshot(this.settings.root, await cache.work.folder('inputs'))
+    const read = async (file: string) => {
+      const copy = (await inputs.take(file))?.copy
+      return copy === undefined ? undefined : readFile(copy, 'utf8')
+    }
+    return { cache, inputs, sources: new SourceGraph(this.pythonPath, read) }
+  }
+
+  /** Runs a command whose result is kept. Blender sees the private copies its key was worked out from, nothing else. */
+  private async runOnCopies(
+    command: EngineCommand,
+    dependencies: readonly SnapshotFile[],
+    details: object,
+  ): Promise<void> {
+    const { inputs } = await this.workshop()
+    const job = {
+      look: this.settings.look.package,
+      pythonPath: this.pythonPath.map((path) => inputs.placeOf(path)),
+      dependencies: dependencies.map(({ copy }) => copy),
+      ...details,
+    }
+    return this.process.run(command, job, inputs.placeOf(this.process.entryPoint))
   }
 
   /** Runs a command that answers with a file. `folder` is for anything else it needs to write. */
@@ -137,7 +184,8 @@ export class BlenderRenderer implements RenderSession {
     const folder = await mkdtemp(join(tmpdir(), 'wonderframe-'))
     try {
       const out = join(folder, 'answer.json')
-      await this.run(command, { ...details, folder, out })
+      const { pythonPath, settings } = this
+      await this.process.run(command, { pythonPath, look: settings.look.package, ...details, folder, out })
       return answer.parse(JSON.parse(await readFile(out, 'utf8')))
     } finally {
       await rm(folder, { recursive: true })
@@ -148,16 +196,4 @@ export class BlenderRenderer implements RenderSession {
 /** Python in an asset pack lives in `blender/<pack id>/`. */
 function sourcesOf({ path }: AssetPack): string {
   return join(path, 'blender')
-}
-
-async function missingFrom(folder: string, frames: readonly number[]): Promise<number[]> {
-  const isThere = await Promise.all(frames.map((frame) => exists(join(folder, plateName(frame)))))
-  return frames.filter((_, index) => !isThere[index])
-}
-
-function exists(file: string): Promise<boolean> {
-  return access(file).then(
-    () => true,
-    () => false,
-  )
 }

@@ -15,7 +15,7 @@ export function remotion(): Compositor {
     start({ cacheFolder, profile }) {
       const look = LookSchema.safeParse(profile.looks[ID])
       if (!look.success) throw new Error(`the profile "${profile.id}" does not say how it looks in ${ID}`)
-      return new RemotionSession(join(cacheFolder, 'stage'), look.data.skin)
+      return new RemotionSession(join(cacheFolder, 'stages'), look.data.skin)
     },
   }
 }

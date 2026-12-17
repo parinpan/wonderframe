@@ -70,7 +70,7 @@ Permanent, in `test/proofs/`. Each also catches a mistake planted for it. Files 
 | 6   | Profiles side by side                 | deferred to step 4                                              |
 | 7   | Switch between projects               | deferred to step 3                                              |
 | 8   | Any order of drawing                  | partly verified: Blender frames, not yet finished frames        |
-| 9   | A cache that breaks                   | deferred to step 3                                              |
+| 9   | A cache that breaks                   | passed; a final checked against its lock: step 6                |
 | 10  | Only what changed                     | deferred to step 4                                              |
 | 11  | Films with no code                    | deferred to steps 4 and 7                                       |
 | 12  | Change a shared default               | deferred to step 4                                              |

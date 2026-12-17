@@ -1,0 +1,142 @@
+import { randomUUID } from 'node:crypto'
+import { mkdir, readdir, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { join, parse } from 'node:path'
+import { hashOf, isMissing, linkOrCopy } from './files'
+import { ProcessLock } from './process-lock'
+import { WorkFolder } from './work-folder'
+
+/** What was made, for people, and a hash of everything it was made from. */
+export interface EntryId {
+  readonly name: string
+  readonly key: string
+}
+
+/** Makes these files and publishes each in the entry's folder under its `storedName`. */
+export type Make = (missing: readonly string[], folder: string) => Promise<void>
+
+const STORED = /^(?<stem>.+)-(?<sha256>[0-9a-f]{64})(?<ext>\.[^.]*)?$/
+const FILES_AT_ONCE = 16
+
+/**
+ * Files that took long to make, by what went into them. Always safe to delete.
+ *
+ * A stored file carries its own hash in its name: `0012-<sha256>.png`. One rename therefore publishes the file
+ * and its proof together, so a half-written or damaged file can be told from a good one, and is made again.
+ * Nothing here relies on the lock to be right. The lock only saves making something twice.
+ */
+export class RenderCache {
+  private constructor(
+    private readonly path: string,
+    readonly work: WorkFolder,
+  ) {}
+
+  static async open(path: string): Promise<RenderCache> {
+    await Promise.all(['entries', 'locks'].map((name) => mkdir(join(path, name), { recursive: true })))
+    return new RenderCache(path, await WorkFolder.create(join(path, 'work')))
+  }
+
+  /**
+   * Returns a private folder holding each wanted file under its own name, making only what is missing.
+   * The folder stays whole even if the cache is emptied meanwhile.
+   */
+  async fill(id: EntryId, wanted: readonly string[], make: Make): Promise<string> {
+    const view = await this.work.folder('view')
+    let missing = await this.collect(id, wanted, view)
+    if (missing.length === 0) return view
+
+    const lock = await ProcessLock.take(join(this.path, 'locks', `${fileName(id)}.lock`), () =>
+      console.log(`waiting: another command is making ${id.name}`),
+    )
+    try {
+      missing = await this.collect(id, missing, view)
+      if (missing.length === 0) return view
+      const folder = this.folderOf(id)
+      await mkdir(folder, { recursive: true })
+      await make(missing, folder)
+      const stillMissing = await this.collect(id, missing, view)
+      if (stillMissing.length > 0) throw new Error(`${id.name} was made without ${stillMissing.join(', ')}`)
+      return view
+    } finally {
+      lock.release()
+    }
+  }
+
+  /** Publishes one file in an entry's folder, all at once. For makers written in TypeScript. */
+  async publish(folder: string, name: string, contents: Uint8Array | string): Promise<void> {
+    const partial = join(this.work.path, randomUUID())
+    await writeFile(partial, contents)
+    await rename(partial, join(folder, storedName(name, await hashOf(partial))))
+  }
+
+  /** Drops what was used longest ago until this many bytes are left. Never what is being made. */
+  async trim(keepBytes: number): Promise<void> {
+    const entries = await Promise.all((await readdir(join(this.path, 'entries'))).map((name) => this.weigh(name)))
+    let total = entries.reduce((sum, { bytes }) => sum + bytes, 0)
+    for (const { name, bytes } of entries.sort((one, other) => one.usedMs - other.usedMs)) {
+      if (total <= keepBytes) return
+      const lock = ProcessLock.try(join(this.path, 'locks', `${name}.lock`))
+      if (!lock) continue
+      await rm(join(this.path, 'entries', name), { recursive: true })
+      lock.release()
+      total -= bytes
+    }
+  }
+
+  /** Links every wanted file that is here and intact into the view. Returns the rest. */
+  private async collect(id: EntryId, wanted: readonly string[], view: string): Promise<string[]> {
+    const folder = this.folderOf(id)
+    const stored = new Map<string, string[]>()
+    for (const file of await readdir(folder).catch(() => [])) {
+      const { stem, ext = '' } = STORED.exec(file)?.groups ?? {}
+      if (stem) stored.set(stem + ext, [...(stored.get(stem + ext) ?? []), file])
+    }
+    if (stored.size > 0) await utimes(folder, new Date(), new Date()).catch(() => undefined)
+
+    const missing: string[] = []
+    for (let start = 0; start < wanted.length; start += FILES_AT_ONCE) {
+      const some = wanted.slice(start, start + FILES_AT_ONCE)
+      const found = await Promise.all(
+        some.map((name) => this.linkIntact(folder, stored.get(name) ?? [], join(view, name))),
+      )
+      missing.push(...some.filter((_, index) => !found[index]))
+    }
+    return missing
+  }
+
+  private async linkIntact(folder: string, candidates: readonly string[], to: string): Promise<boolean> {
+    for (const file of candidates) {
+      const from = join(folder, file)
+      try {
+        // Linked first and checked after, so it cannot be swept away or swapped in between.
+        await linkOrCopy(from, to)
+      } catch (error) {
+        if (isMissing(error)) continue
+        throw error
+      }
+      if ((await hashOf(to)) === STORED.exec(file)?.groups?.sha256) return true
+      console.log(`damaged, so it will be made again: ${from}`)
+      await Promise.all([rm(to), rm(from, { force: true })])
+    }
+    return false
+  }
+
+  private async weigh(name: string): Promise<{ name: string; bytes: number; usedMs: number }> {
+    const folder = join(this.path, 'entries', name)
+    const files = await readdir(folder)
+    const sizes = await Promise.all(files.map(async (file) => (await stat(join(folder, file))).size))
+    return { name, bytes: sizes.reduce((sum, size) => sum + size, 0), usedMs: (await stat(folder)).mtimeMs }
+  }
+
+  private folderOf(id: EntryId): string {
+    return join(this.path, 'entries', fileName(id))
+  }
+}
+
+function storedName(name: string, sha256: string): string {
+  const { name: stem, ext } = parse(name)
+  return `${stem}-${sha256}${ext}`
+}
+
+function fileName({ name, key }: EntryId): string {
+  return `${name}-${key}`
+}

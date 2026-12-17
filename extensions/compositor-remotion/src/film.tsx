@@ -1,15 +1,13 @@
 import type { ComponentType } from 'react'
-import { Composition } from 'remotion'
+import { Composition, getInputProps } from 'remotion'
 import { type FilmProps, FilmVideo } from './film-video'
 import type { Skin } from './skin'
 import { Storyboard, storyboardSize } from './storyboard'
 
-/** Props as JSON gives them back: TypeScript cannot see that its tuples and unions survived. */
-type SavedProps = { readonly [Name in keyof FilmProps]: unknown }
-
-/** A Remotion root with one film, in one skin, and its storyboard. */
-export function filmRoot(skin: Skin, saved: SavedProps): ComponentType {
-  const props = saved as FilmProps
+/** A Remotion root with one film, in one skin, and its storyboard. The film itself arrives as input props. */
+export function filmRoot(skin: Skin): ComponentType {
+  // Written by our own compositor in the same command, so it is what it says.
+  const props = getInputProps() as unknown as FilmProps
   const { cut, style } = props
   const { width, height, fps } = style.format
   // Called once, as the entry file loads, so these never change identity.

@@ -26,12 +26,13 @@ export class BlenderProcess {
     return this.knownVersion
   }
 
-  async run(command: EngineCommand, details: object): Promise<void> {
+  /** `entryPoint` may be a private copy of the usual one. */
+  async run(command: EngineCommand, details: object, entryPoint = this.entryPoint): Promise<void> {
     const folder = await mkdtemp(join(tmpdir(), 'wonderframe-'))
     const job = join(folder, 'job.json')
     try {
       await writeFile(job, JSON.stringify({ command, ...details }))
-      await this.start([...HEADLESS, this.entryPoint, '--', job], (line) => {
+      await this.start([...HEADLESS, entryPoint, '--', job], (line) => {
         if (line.startsWith(PROGRESS_MARK)) console.log(line.slice(PROGRESS_MARK.length))
       })
     } finally {

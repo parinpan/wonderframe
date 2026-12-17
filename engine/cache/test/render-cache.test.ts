@@ -1,0 +1,148 @@
+import { type ChildProcess, spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtemp, readdir, readFile, rm, truncate, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as pause } from 'node:timers/promises'
+import { afterEach, beforeEach, expect, test } from 'vitest'
+import { InputSnapshot, RenderCache } from '../src'
+
+const MAKER = join(import.meta.dirname, 'support/make-numbers.ts')
+const ID = { name: 'numbers', key: 'one' }
+const NAMES = ['0.txt', '1.txt', '2.txt']
+const PROCESS_TIMEOUT_MS = 60_000
+
+let folder: string
+let path: string
+let log: string
+beforeEach(async () => {
+  folder = await mkdtemp(join(tmpdir(), 'wonderframe-cache-'))
+  path = join(folder, 'cache')
+  log = join(folder, 'made.txt')
+  await writeFile(log, '')
+})
+afterEach(() => rm(folder, { recursive: true }))
+
+/** Asks for files in this process. Returns what they say, and which had to be made. */
+async function ask(names: readonly string[], id = ID) {
+  const cache = await RenderCache.open(path)
+  const made: string[] = []
+  const view = await cache.fill(id, names, async (missing, into) => {
+    made.push(...missing)
+    for (const name of missing) await cache.publish(into, name, `this is ${name}`)
+  })
+  const read = () => Promise.all(names.map((name) => readFile(join(view, name), 'utf8')))
+  return { made, read, texts: await read() }
+}
+
+const right = (names: readonly string[]) => names.map((name) => `this is ${name}`)
+const entry = () => join(path, 'entries', 'numbers-one')
+const stored = async (name: string) =>
+  join(entry(), (await readdir(entry())).find((file) => file.startsWith(name.replace('.txt', '-'))) ?? 'none')
+
+function inAnotherProcess(count: number, milliseconds: number): ChildProcess {
+  const args = ['--import', 'tsx', MAKER, path, String(count), String(milliseconds), log]
+  return spawn(process.execPath, args, { stdio: 'ignore' })
+}
+const madeElsewhere = async () => (await readFile(log, 'utf8')).split('\n').filter((line) => line !== '')
+
+test('nothing is made twice', async () => {
+  expect((await ask(NAMES)).made).toEqual(NAMES)
+  expect((await ask(NAMES)).made).toEqual([])
+  expect((await ask([...NAMES, '3.txt'])).made).toEqual(['3.txt'])
+})
+
+test.each([
+  ['changed', (file: string) => writeFile(file, 'this is wrong')],
+  ['cut short', (file: string) => truncate(file, 4)],
+  ['empty', (file: string) => truncate(file, 0)],
+  ['gone', (file: string) => rm(file)],
+])('a file that is %s is made again, and only that one', async (_, harm) => {
+  await ask(NAMES)
+  await harm(await stored('1.txt'))
+  const { made, texts } = await ask(NAMES)
+  expect(made).toEqual(['1.txt'])
+  expect(texts).toEqual(right(NAMES))
+  expect((await ask(NAMES)).made).toEqual([])
+})
+
+test('a maker that leaves something out is an error, not a gap', async () => {
+  const cache = await RenderCache.open(path)
+  await expect(cache.fill(ID, NAMES, async () => undefined)).rejects.toThrow('made without 0.txt, 1.txt, 2.txt')
+})
+
+test('what a command holds stays whole when the cache is trimmed or deleted', async () => {
+  const held = await ask(NAMES)
+  await (await RenderCache.open(path)).trim(0)
+  expect(await readdir(join(path, 'entries'))).toEqual([])
+  expect(await held.read()).toEqual(right(NAMES))
+  await rm(join(path, 'entries'), { recursive: true })
+  expect((await ask(NAMES)).texts).toEqual(right(NAMES))
+})
+
+test('trimming drops what was used longest ago, and never what is being made', async () => {
+  for (const key of ['old', 'used', 'new']) {
+    await ask(NAMES, { name: 'numbers', key })
+    await pause(20)
+  }
+  await ask(NAMES, { name: 'numbers', key: 'used' })
+  const cache = await RenderCache.open(path)
+  const bytes = right(NAMES).join('').length
+  await cache.trim(2 * bytes)
+  expect((await readdir(join(path, 'entries'))).sort()).toEqual(['numbers-new', 'numbers-used'])
+
+  await cache.fill(ID, ['0.txt'], async (_, into) => {
+    await cache.publish(into, '0.txt', 'kept')
+    await cache.trim(0)
+    expect(await readdir(join(path, 'entries'))).toEqual(['numbers-one'])
+  })
+})
+
+test(
+  'when two commands want the same thing, one makes it and the other waits',
+  async () => {
+    const both = [inAnotherProcess(20, 20), inAnotherProcess(20, 20)]
+    const codes = await Promise.all(both.map((child) => once(child, 'close')))
+    expect(codes.map(([code]) => code)).toEqual([0, 0])
+    expect((await madeElsewhere()).length).toBe(20)
+  },
+  PROCESS_TIMEOUT_MS,
+)
+
+test(
+  'a command killed at any moment leaves no lock and nothing wrong, and its work is kept',
+  async () => {
+    const count = 60
+    const names = Array.from({ length: count }, (_, index) => `${index}.txt`)
+    const endings: unknown[] = []
+    for (const milliseconds of [150, 250, 300, 350, 400]) {
+      const child = inAnotherProcess(count, 10)
+      const closed = once(child, 'close')
+      await pause(milliseconds)
+      child.kill('SIGKILL')
+      endings.push((await closed)[1])
+    }
+    expect(endings).toContain('SIGKILL')
+    const before = await madeElsewhere()
+    expect(before.length).toBeGreaterThan(0)
+    expect(new Set(before).size).toBeGreaterThanOrEqual(before.length - 6)
+    const { made, texts } = await ask(names)
+    expect(texts).toEqual(right(names))
+    expect(made.filter((name) => before.includes(name))).toEqual([])
+  },
+  PROCESS_TIMEOUT_MS,
+)
+
+test('inputs are read once, so an edit afterwards changes nothing', async () => {
+  const source = join(folder, 'part.py')
+  await writeFile(source, 'red')
+  const inputs = new InputSnapshot(folder, join(folder, 'copies'))
+  const first = await inputs.take(source)
+  await writeFile(source, 'blue')
+  expect(await inputs.take(source)).toEqual(first)
+  expect(first?.name).toBe('part.py')
+  expect(await readFile(first?.copy ?? '', 'utf8')).toBe('red')
+  await expect(writeFile(first?.copy ?? '', 'blue')).rejects.toThrow()
+  expect(await inputs.take(join(folder, 'nothing.py'))).toBeUndefined()
+  await expect(inputs.take('/etc/hosts')).rejects.toThrow('outside')
+})

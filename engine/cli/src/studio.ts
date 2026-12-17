@@ -1,4 +1,5 @@
-import { mkdir } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { mkdir, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   type Catalogue,
@@ -92,16 +93,12 @@ export class Studio {
     const surveyed = await this.examine()
     for (const problem of surveyed.problems) console.log(`! ${problem}`)
     const film = await this.prepare(surveyed, 'board', ({ scene }) => this.compositor.boardFrames(scene))
-    const file = await this.outputFile('storyboard.png')
-    await film.storyboard(file)
-    return file
+    return this.deliver('storyboard.png', (file) => film.storyboard(file))
   }
 
   async film(quality: FilmQuality): Promise<string> {
     const film = await this.wholeFilm(quality)
-    const file = await this.outputFile(`${this.folder.id}-${quality}.mp4`)
-    await film.video(file)
-    return file
+    return this.deliver(`${this.folder.id}-${quality}.mp4`, (file) => film.video(file))
   }
 
   /** Opens the draft in the compositor's own interactive preview. */
@@ -126,9 +123,7 @@ export class Studio {
     )
     const files: string[] = []
     for (const frame of frames) {
-      const file = await this.outputFile(`${quality}-${plateName(frame)}`)
-      await film.still(file, frame)
-      files.push(file)
+      files.push(await this.deliver(`${quality}-${plateName(frame)}`, (file) => film.still(file, frame)))
     }
     return files
   }
@@ -213,9 +208,20 @@ export class Studio {
     return this.compositor.prepare({ name, cut, surveys, style, plateFolders, projectPath: folder.path })
   }
 
-  private async outputFile(name: string): Promise<string> {
-    await mkdir(this.places.outputFolder, { recursive: true })
-    return join(this.places.outputFolder, name)
+  /** Written under another name first, so that a finished file is never replaced by half of one. */
+  private async deliver(name: string, write: (file: string) => Promise<void>): Promise<string> {
+    const { outputFolder } = this.places
+    await mkdir(outputFolder, { recursive: true })
+    const unfinished = join(outputFolder, `unfinished-${randomUUID()}-${name}`)
+    const file = join(outputFolder, name)
+    try {
+      await write(unfinished)
+      await rename(unfinished, file)
+    } catch (error) {
+      await rm(unfinished, { force: true })
+      throw error
+    }
+    return file
   }
 }
 
