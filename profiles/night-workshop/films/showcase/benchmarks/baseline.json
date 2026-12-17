@@ -1,0 +1,38 @@
+{
+  "night-workshop/orrery/draft": {
+    "seconds": 0.704,
+    "peakMemoryGb": 3.86,
+    "because": "First measurement, within the safeguards against the scenes these came from.",
+    "accepted": "2026-12-17"
+  },
+  "night-workshop/moonrise/draft": {
+    "seconds": 1.064,
+    "peakMemoryGb": 2.79,
+    "because": "First measurement, within the safeguards against the scenes these came from.",
+    "accepted": "2026-12-17"
+  },
+  "night-workshop/behind/draft": {
+    "seconds": 0.293,
+    "peakMemoryGb": 4.41,
+    "because": "First measurement, within the safeguards against the scenes these came from.",
+    "accepted": "2026-12-17"
+  },
+  "night-workshop/orrery/final": {
+    "seconds": 6.286,
+    "peakMemoryGb": 3.91,
+    "because": "First measurement, within the safeguards against the scenes these came from.",
+    "accepted": "2026-12-17"
+  },
+  "night-workshop/moonrise/final": {
+    "seconds": 12.538,
+    "peakMemoryGb": 2.96,
+    "because": "First measurement, within the safeguards against the scenes these came from.",
+    "accepted": "2026-12-17"
+  },
+  "night-workshop/behind/final": {
+    "seconds": 2.53,
+    "peakMemoryGb": 4.54,
+    "because": "First measurement, within the safeguards against the scenes these came from.",
+    "accepted": "2026-12-17"
+  }
+}

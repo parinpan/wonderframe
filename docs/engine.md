@@ -38,6 +38,8 @@ projects/<id>/
 
 Names are folders: the renderer `"blender"` is `extensions/renderer-blender`, and `"social/landscape"` is `landscape.json` in `extensions/formats-social`.
 
+A profile may have films of its own, to show and measure what it has. They are the same, in `profiles/<profile>/films/<film>/`, and commands call one `<profile>/<film>`. They are always in that profile's look.
+
 ## Declare shots
 
 ```json

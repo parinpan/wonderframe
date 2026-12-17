@@ -24,6 +24,15 @@ test('a film cannot be exported in a look its project did not choose', async () 
   await expect(wf('survey tea', { profile: 'another' })).rejects.toThrow('no project.json')
 })
 
+test("a profile's own film is found beside it, and keeps its work to itself", async () => {
+  const film = join(where.profiles, 'porcelain/films/tea')
+  await mkdir(film, { recursive: true })
+  // It is looked for there, and not among the projects, where another film has the same name.
+  await expect(wf('survey porcelain/tea')).rejects.toThrow(`${film}`)
+  expect(where.shelfOf('tea')).toEqual({ folder: where.projects, name: 'tea' })
+  expect(where.cacheOf('porcelain/tea')).not.toBe(where.cacheOf('tea'))
+})
+
 test('nothing is made from a finished project, and losing its work is an error', async () => {
   const declaration = { list: 'references.sha256', sha256: 'of a list that is gone' }
   await writeFile(join(where.projects, 'tea', 'protected.json'), JSON.stringify(declaration))

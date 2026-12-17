@@ -2,9 +2,10 @@ import { execFile } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import { workspace } from '@wonderframe/cli'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { z } from 'zod'
-import { exists, livingProjects, packages, ROOT } from '../repository'
+import { exists, livingProjects, packages, profileFilms } from '../repository'
 import { FEW, libraryOf, MANY, MEASURED, productionOf } from './support/generated-library'
 import type { InventedWorkspace } from './support/invented-workspace'
 
@@ -164,16 +165,22 @@ test('a film that became slower, or heavier, is caught', () => {
   expect(worsened(before, { frame: 6, peakMemoryGb: 3.1 })).toHaveLength(1)
 })
 
+function benchmarksOf(id: string): string {
+  const { folder, name } = workspace.shelfOf(id)
+  return join(folder, name, 'benchmarks')
+}
+
 /** What `wf bench` kept beside each film. It is measured by hand, plugged in, because it takes minutes of quiet. */
 describe('each film in production', async () => {
-  const films = await livingProjects(await packages())
+  const all = await packages()
+  const films = [...(await livingProjects(all)), ...(await profileFilms(all))]
   const measured: string[] = []
-  for (const id of films) if (await exists(join(ROOT, 'projects', id, 'benchmarks/history.jsonl'))) measured.push(id)
+  for (const id of films) if (await exists(join(benchmarksOf(id), 'history.jsonl'))) measured.push(id)
 
   test('was measured', () => expect(measured).toEqual(films))
 
   test.each(measured)('%s is as fast as it was, and has a value for each objective', async (id) => {
-    const folder = join(ROOT, 'projects', id, 'benchmarks')
+    const folder = benchmarksOf(id)
     const lines = (await readFile(join(folder, 'history.jsonl'), 'utf8')).trim().split('\n')
     const history = lines.map((line) => EntrySchema.parse(JSON.parse(line))).flatMap((entry) => entry.measured)
     const baseline = BaselineSchema.parse(JSON.parse(await readFile(join(folder, 'baseline.json'), 'utf8')))

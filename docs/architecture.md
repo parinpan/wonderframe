@@ -72,7 +72,7 @@ So a planet may be three things: its measured shape in a pack, its enamel in a p
 | Finished films never change                                                                                       | `npm run check:productions`, `engine/cli/test/protected-files.test.ts`, read-only folders                                                   |
 | The core names no verb, curve or kind of layer, not even the engine's own                                         | `test/architecture.test.ts`                                                                                                                 |
 | A movement or a player depends only on its frame                                                                  | Every shot is worked out twice, in opposite orders; a test reads the source for clocks, files, dice and memory; proof 8, on finished frames |
-| A film is data                                                                                                    | `test/architecture.test.ts`, for finished ones too. It finds code anywhere but in its own resources, verbs and curves                       |
+| A film is data, also one that a profile keeps to show itself                                                      | `test/architecture.test.ts`, for finished ones too. It finds code anywhere but in its own resources, verbs and curves                       |
 | A film is exported only in its own look                                                                           | `engine/cli/test/commands.test.ts`                                                                                                          |
 | What a resource promises is what is built                                                                         | Every renderer, each time it builds one                                                                                                     |
 | A claim to mean something is measured                                                                             | Storyboards, surveys, drafts, finals and the preview build it alone. `wf check` draws nothing: it says what was found, or "not measured"    |
@@ -101,7 +101,7 @@ Permanent, in `test/proofs/`. Each also catches a mistake planted for it. Files 
 | 11  | Films with no code                    | partly verified: words and a drawing, on finished frames. With a profile's character: step 7 |
 | 12  | Change a shared default               | passed                                                                                       |
 | 13  | Finished films are safe               | partly verified: restored from this computer. From independent storage: step 10              |
-| 14  | Budgets                               | partly verified: no fur yet, step 5. The owner has not confirmed the objectives              |
+| 14  | Budgets                               | partly verified: the owner has not confirmed the objectives                                  |
 | 15  | Films that share a profile            | passed                                                                                       |
 
 A test cannot recognise every stylistic habit. The question in `CLAUDE.md`, "Where does this belong?", covers the rest.

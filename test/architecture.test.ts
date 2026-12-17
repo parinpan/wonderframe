@@ -210,6 +210,10 @@ describe('every project', () => {
     expect(inProjects(await textFiles(['projects'], /^projects\/[^/]+\/package\.json$/))).toEqual([])
     expect(codeInFilm(code.filter(({ path }) => inProjects([{ path }]).length > 0))).toEqual([])
     // The old engine is the mistake that this has to notice: copied under another name, it would be caught.
+    // A profile's own films are films too.
+    const shown = await textFiles(['profiles'], /^profiles\/[^/]+\/films\/.*\.([cm]?[jt]sx?|py|sh)$/)
+    expect(codeInFilm(shown.map((file) => ({ ...file, path: file.path.split('/').slice(2).join('/') })))).toEqual([])
+
     const copied = code.filter(({ path }) => path.startsWith(`projects/${OLD_ENGINE}/`))
     expect(codeInFilm(copied.map((file) => ({ ...file, path: file.path.replace(OLD_ENGINE, 'tea') })))).not.toEqual([])
   })
