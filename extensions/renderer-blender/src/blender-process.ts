@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 
 /** A module in the Python `engine` package with a `main(job, started)`. */
-export type EngineCommand = 'plates' | 'survey' | 'catalogue' | 'measure'
+export type EngineCommand = 'plates' | 'survey' | 'catalogue' | 'measure' | 'endurance'
 
 /** How our Python marks a line meant for people. */
 const PROGRESS_MARK = 'WF '

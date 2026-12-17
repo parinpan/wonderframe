@@ -43,13 +43,17 @@ export class ProtectedFiles {
   }
 }
 
+export function isFinished(projectPath: string): Promise<boolean> {
+  return exists(join(projectPath, DECLARATION))
+}
+
 /** Projects that declare finished work. */
 export async function finishedProjects(projects: string): Promise<string[]> {
   const entries = await readdir(projects, { withFileTypes: true })
   const declared = await Promise.all(
-    entries.map(async ({ name }) => ({ name, isFinished: await exists(join(projects, name, DECLARATION)) })),
+    entries.map(async ({ name }) => ({ name, finished: await isFinished(join(projects, name)) })),
   )
-  return declared.filter(({ isFinished }) => isFinished).map(({ name }) => name)
+  return declared.filter(({ finished }) => finished).map(({ name }) => name)
 }
 
 async function hashOf(file: string): Promise<string | undefined> {

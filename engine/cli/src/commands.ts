@@ -1,16 +1,19 @@
 import { join } from 'node:path'
 import type { Profile, Project } from '@wonderframe/core'
 import { Benchmark } from './benchmark'
+import { timeJobs } from './job-times'
 import { ProjectFolder, spokenLines } from './project-folder'
-import { finishedProjects, ProtectedFiles } from './protected-files'
+import { finishedProjects, isFinished, ProtectedFiles } from './protected-files'
 import { RecordingSession } from './recording-session'
-import { Studio } from './studio'
-import { workspace } from './workspace'
+import { Studio, type StudioPlaces } from './studio'
+import { type Workspace, workspace } from './workspace'
 
 export interface CommandOptions {
   readonly profile?: string | undefined
   readonly frames?: string | undefined
   readonly accept?: string | undefined
+  readonly long?: string | undefined
+  readonly jobs: boolean
   readonly calibrate: boolean
   readonly refresh: boolean
   readonly record: boolean
@@ -20,12 +23,15 @@ interface CommandRequest {
   readonly folder: ProjectFolder
   readonly project: Project
   readonly studio: Studio
+  readonly places: StudioPlaces
   /** Everything typed after the project's name. */
   readonly details: readonly string[]
   readonly options: CommandOptions
 }
 
 interface Command {
+  /** Set when the result leaves the studio. A film leaves it only in the look its project chose. */
+  readonly isExport?: true
   readonly usage: string
   readonly summary: string
   run(request: CommandRequest): Promise<void>
@@ -95,8 +101,8 @@ const COMMANDS: Readonly<Record<string, Command>> = {
   final: {
     usage: '',
     summary: 'full-quality film',
-    async run({ studio, options }) {
-      refuseExperiments(options)
+    isExport: true,
+    async run({ studio }) {
       console.log(await studio.film('final'))
     },
   },
@@ -116,10 +122,17 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     },
   },
   bench: {
-    usage: '[--accept="why"]',
-    summary: 'time every phase; fail if slower than the accepted baseline',
-    async run({ studio, folder, project, options }) {
+    usage: '[--accept="why"] [--long=300] [--jobs]',
+    summary:
+      'time frames, and fail if slower than the baseline; --long draws one shot on and on; --jobs times commands',
+    async run({ studio, folder, project, places, options }) {
+      if (options.jobs) return console.table(await timeJobs(folder, project, places))
       const benchmark = new Benchmark(join(folder.path, 'benchmarks'), project.profile.id)
+      if (options.long) {
+        const run = await studio.endure('draft', countFrom(options.long))
+        console.log(JSON.stringify(run))
+        return benchmark.record([run])
+      }
       const measured = [...(await studio.measure('draft')), ...(await studio.measure('final'))]
       console.table(measured.map(({ shot, quality, cost }) => ({ shot, quality, ...cost })))
       await benchmark.record(measured)
@@ -134,12 +147,6 @@ const COMMANDS: Readonly<Record<string, Command>> = {
 const VERIFY = { name: 'verify', usage: '[project]', summary: 'check that finished films are exactly as they were' }
 const USAGE_COLUMN = 42
 
-/** A film leaves the studio only in the look its project chose. */
-export function refuseExperiments({ profile }: Pick<CommandOptions, 'profile'>): void {
-  if (!profile) return
-  throw new Error('--profile is for looking; to export in another look, choose that profile in the project')
-}
-
 export function usage(): string {
   const line = (command: string, summary: string) => `${command.padEnd(USAGE_COLUMN)} ${summary}`
   return [
@@ -153,33 +160,45 @@ export function usage(): string {
 export async function runCommand(
   [name = '', id, ...details]: readonly string[],
   options: CommandOptions,
+  where: Workspace = workspace,
 ): Promise<void> {
   // Finished films have no choices left to load, so this is the one command that opens no studio.
-  if (name === VERIFY.name) return verify(id ? [id] : await finishedProjects(workspace.projects))
+  if (name === VERIFY.name) return verify(id ? [id] : await finishedProjects(where.projects), where)
   const command = COMMANDS[name]
   if (!command) throw new Error(name ? `there is no command "${name}"\n${usage()}` : usage())
   if (!id) throw new Error(`name a project: wf ${name} <project> ${command.usage}`)
-  const folder = new ProjectFolder(id)
+  if (command.isExport && options.profile) {
+    throw new Error('--profile is for looking; to export in another look, choose that profile in the project')
+  }
+  const folder = new ProjectFolder(id, where.projects)
+  if (await isFinished(folder.path))
+    throw new Error(`${id} is finished, so nothing is made from it: try wf verify ${id}`)
   const chosen = await folder.project()
   const project = options.profile ? { ...chosen, profile: await profileNamed(options.profile) } : chosen
-  const studio = new Studio(folder, project, {
-    root: workspace.root,
-    cacheFolder: workspace.cacheOf(id),
-    outputFolder: options.profile ? join(workspace.outputOf(id), `as-${project.profile.id}`) : workspace.outputOf(id),
-  })
-  return command.run({ folder, project, studio, details, options })
+  const places = {
+    root: where.root,
+    cacheFolder: where.cacheOf(id),
+    outputFolder: options.profile ? join(where.outputOf(id), `as-${project.profile.id}`) : where.outputOf(id),
+  }
+  return command.run({ folder, project, places, studio: new Studio(folder, project, places), details, options })
 }
 
-async function verify(ids: readonly string[]): Promise<void> {
+async function verify(ids: readonly string[], where: Workspace): Promise<void> {
   if (ids.length === 0) throw new Error('no project here declares finished work')
   for (const id of ids) {
-    const problems = await new ProtectedFiles(workspace.root, new ProjectFolder(id).path).problems()
+    const problems = await new ProtectedFiles(where.root, new ProjectFolder(id, where.projects).path).problems()
     if (problems.length > 0) {
       const more = problems.length > PROBLEMS_SHOWN ? `\n  and ${problems.length - PROBLEMS_SHOWN} more` : ''
       throw new Error(`${id} is not as it was:\n  ${problems.slice(0, PROBLEMS_SHOWN).join('\n  ')}${more}`)
     }
     console.log(`${id}: exactly as it was`)
   }
+}
+
+function countFrom(text: string): number {
+  const count = Number(text)
+  if (Number.isInteger(count) && count > 0) return count
+  throw new Error(`"${text}" is not a number of frames`)
 }
 
 async function profileNamed(name: string): Promise<Profile> {

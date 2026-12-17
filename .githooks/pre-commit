@@ -3,6 +3,9 @@
 npm run --silent check || exit 1
 # A machine that keeps the finished films says so once: git config wonderframe.keepsFinishedFilms true
 # There a missing film is an error. Elsewhere it is only a film that machine never had.
-if [ "$(git config --bool wonderframe.keepsFinishedFilms)" = true ]; then
+keeps=$(git config --bool --default false wonderframe.keepsFinishedFilms) || exit 1
+if [ "$keeps" = true ]; then
   npm run --silent check:productions
+else
+  echo "finished films: not checked, because this machine does not say it keeps them"
 fi

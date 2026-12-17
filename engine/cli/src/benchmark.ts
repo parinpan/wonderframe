@@ -1,12 +1,18 @@
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { FrameCost } from '@wonderframe/core'
+import type { Endurance, FrameCost } from '@wonderframe/core'
 import { z } from 'zod'
 
 export interface Measurement {
   readonly shot: string
   readonly quality: 'draft' | 'final'
   readonly cost: FrameCost
+}
+
+export interface LongRun {
+  readonly shot: string
+  readonly quality: 'draft' | 'final'
+  readonly endurance: Endurance
 }
 
 const BaselineSchema = z.record(
@@ -33,7 +39,7 @@ export class Benchmark {
     this.baselineFile = join(folder, 'baseline.json')
   }
 
-  async record(measured: readonly Measurement[]): Promise<void> {
+  async record(measured: readonly (Measurement | LongRun)[]): Promise<void> {
     await mkdir(this.folder, { recursive: true })
     const entry = { profile: this.profile, when: new Date().toISOString(), measured }
     await appendFile(this.historyFile, `${JSON.stringify(entry)}\n`)

@@ -4,6 +4,7 @@ export type {
   AssetPack,
   Compositor,
   CompositorSession,
+  Endurance,
   ExtensionContext,
   FilmIngredients,
   FrameCost,

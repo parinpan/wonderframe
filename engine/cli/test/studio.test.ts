@@ -1,10 +1,11 @@
 import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { FilmIngredients, Narrator, Project } from '@wonderframe/core'
+import type { ExtensionContext, FilmIngredients, Narrator, Project } from '@wonderframe/core'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { Benchmark, type Measurement } from '../src/benchmark'
 import { concurrently } from '../src/concurrently'
+import { timeJobs } from '../src/job-times'
 import { ProjectFolder } from '../src/project-folder'
 import { RecordingSession } from '../src/recording-session'
 import { Studio } from '../src/studio'
@@ -147,6 +148,33 @@ test('work is shared out a few at a time, and answers keep their order', async (
   })
   expect(doubled).toEqual([10, 2, 8, 4, 6])
   expect(most).toBe(2)
+})
+
+test('jobs are timed in a cache of their own, and one changed word reaches the picture', async () => {
+  const received: FilmIngredients[] = []
+  const folders = new Set<string>()
+  const standIn = compositor(received)
+  const watched = {
+    ...standIn,
+    start: (context: ExtensionContext) => {
+      folders.add(context.cacheFolder)
+      return standIn.start(context)
+    },
+  }
+  const project = await makeProject(scratch, { compositor: watched })
+  await (await studioFor()).refreshCatalogue()
+  const cacheFolder = join(scratch, 'cache')
+  const places = { root: scratch, cacheFolder, outputFolder: join(scratch, 'out') }
+  const times = await timeJobs(new ProjectFolder('tea', scratch), project, places)
+  expect(times.map(({ job }) => job)).toContain('storyboard, one more word')
+  expect(received.at(-1)?.cut.shots[0]?.speech?.text).toBe('Lift the lid. Again.')
+  expect(await readFile(join(scratch, 'tea/words/en.json'), 'utf8')).not.toContain('Again')
+  // A second empty folder, or a "cold" storyboard would find its survey already made.
+  expect(folders.size).toBe(2)
+  for (const folder of folders) {
+    expect(folder).toContain(join(cacheFolder, 'timing-'))
+    await expect(access(folder)).rejects.toThrow()
+  }
 })
 
 describe('a benchmark', () => {

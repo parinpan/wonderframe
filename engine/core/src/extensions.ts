@@ -35,6 +35,17 @@ export interface FrameCost {
   readonly [phase: string]: number
 }
 
+/** What a long render does to speed and memory. */
+export interface Endurance {
+  readonly frames: number
+  /** Seconds, on average. */
+  readonly frame: number
+  /** The first frames drawn again at the end, against their first time. 1 is no slower. */
+  readonly slowdown: number
+  /** Gigabytes held after some frames: frame count, then memory. */
+  readonly memoryGb: readonly (readonly [number, number])[]
+}
+
 export interface RenderContext extends ExtensionContext {
   readonly assets: readonly AssetPack[]
 }
@@ -54,6 +65,8 @@ export interface RenderSession {
   plates(scene: ScenePlan, catalogue: Catalogue, quality: Quality, frames: readonly number[]): Promise<string>
   /** Optional: what a frame costs. */
   measure?(scene: ScenePlan, quality: Quality, frames: readonly number[]): Promise<FrameCost>
+  /** Optional: draws this many frames without stopping, and says whether it slowed or swelled. */
+  endure?(scene: ScenePlan, quality: Quality, frames: number): Promise<Endurance>
   /** Optional: saves the shot in the renderer's own format and returns the file. */
   save?(scene: ScenePlan, catalogue: Catalogue): Promise<string>
 }

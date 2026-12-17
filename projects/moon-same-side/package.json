@@ -22,7 +22,7 @@
   },
   "scripts": {
     "studio": "remotion studio",
-    "verify": "cd ../.. && shasum -a 256 -c --quiet projects/moon-same-side/references.sha256"
+    "verify": "cd ../.. && npm run --silent wf verify moon-same-side"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "5.3.2",

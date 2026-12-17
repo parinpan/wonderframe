@@ -5,6 +5,7 @@ import { join, relative } from 'node:path'
 import {
   type AssetPack,
   type Catalogue,
+  type Endurance,
   type FrameCost,
   plateName,
   type Quality,
@@ -17,7 +18,7 @@ import {
 } from '@wonderframe/core'
 import { z } from 'zod'
 import { BlenderProcess, type EngineCommand } from './blender-process'
-import { PhaseTimesSchema } from './phase-times'
+import { EnduranceSchema, PhaseTimesSchema } from './phase-times'
 import { QUALITY } from './quality'
 import { SourceGraph } from './source-graph'
 
@@ -96,6 +97,10 @@ export class BlenderRenderer implements RenderSession {
 
   async measure(shot: ScenePlan, quality: Quality, frames: readonly number[]): Promise<FrameCost> {
     return this.ask('measure', { shot, quality: QUALITY[quality], frames }, PhaseTimesSchema)
+  }
+
+  async endure(shot: ScenePlan, quality: Quality, count: number): Promise<Endurance> {
+    return this.ask('endurance', { shot, quality: QUALITY[quality], count }, EnduranceSchema)
   }
 
   /** What a shot is made of. Change any of it and the key changes; change anything else and it does not. */

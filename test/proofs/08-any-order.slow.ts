@@ -29,7 +29,10 @@ function worst(expected: ReadonlyMap<number, Picture>, drawn: ReadonlyMap<number
   )
 }
 
-describe.skipIf(!(await exists(BLENDER)))('in Blender', () => {
+// Never skipped: a proof that did not run must not look like one that passed.
+if (!(await exists(BLENDER))) throw new Error(`there is no Blender at ${BLENDER}; set BLENDER_PATH`)
+
+describe('in Blender', () => {
   test('frames match in any order, split between processes, alone, and from the cache', async () => {
     const inOrder = await studio.draw('in-order', FRAMES)
     const shuffled = await studio.draw('shuffled', SHUFFLED)

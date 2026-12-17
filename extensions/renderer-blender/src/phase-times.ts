@@ -11,4 +11,11 @@ export const PhaseTimesSchema = z.strictObject({
   peakMemoryGb: z.number(),
 })
 
+export const EnduranceSchema = z.strictObject({
+  frames: z.number(),
+  frame: z.number(),
+  slowdown: z.number(),
+  memoryGb: z.array(z.tuple([z.number(), z.number()])),
+})
+
 export type PhaseTimes = z.infer<typeof PhaseTimesSchema>

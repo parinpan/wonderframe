@@ -8,7 +8,8 @@ import { IsolatedCopy } from './support/isolated-copy'
 
 const TIMEOUT_MS = 60_000
 
-const engine = (await packages()).filter(({ layer }) => layer === 'engine').map(({ folder }) => `engine/${folder}`)
+const all = await packages()
+const engine = all.filter(({ layer }) => layer === 'engine').map(({ folder }) => `engine/${folder}`)
 let copy: IsolatedCopy
 afterEach(() => copy.remove())
 
@@ -22,12 +23,14 @@ test(
 )
 
 test(
-  'and an engine that reaches for a look is caught',
+  'and an engine that reaches for a look that exists is caught',
   async () => {
+    const look = all.find(({ layer }) => layer === 'profiles')?.name
+    const guilty = `import look from '${look}'\nexport const id: string = look.id\n`
     copy = await IsolatedCopy.of(engine)
-    const guilty = "import look from '@wonderframe/profile-plain'\nexport const id: string = look.id\n"
+    expect(look).toBeDefined()
     await writeFile(join(copy.path, 'engine/core/src/guilty.ts'), guilty)
-    expect(await copy.check()).toContain("Cannot find module '@wonderframe/profile-plain'")
+    expect(await copy.check()).toContain(`Cannot find module '${look}'`)
   },
   TIMEOUT_MS,
 )

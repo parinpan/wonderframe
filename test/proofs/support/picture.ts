@@ -1,5 +1,5 @@
-import { readFile, writeFile } from 'node:fs/promises'
-import { crc32, deflateSync, inflateSync } from 'node:zlib'
+import { readFile } from 'node:fs/promises'
+import { inflateSync } from 'node:zlib'
 
 /** Pixels, row by row. Three channels are opaque; a fourth is straight alpha. */
 export interface Picture {
@@ -31,36 +31,11 @@ export async function readPicture(file: string): Promise<Picture> {
   return { width, height, channels, pixels: unfilter(inflateSync(Buffer.concat(data)), width * channels, channels) }
 }
 
-export function writePicture(file: string, picture: Picture): Promise<void> {
-  return writeFile(file, encode(picture))
-}
-
 /** Peak signal-to-noise ratio in decibels. Identical pictures are infinitely alike. */
 export function likeness(a: Picture, b: Picture): number {
   if (a.width !== b.width || a.height !== b.height || a.channels !== b.channels) return 0
   const squares = a.pixels.reduce((sum, value, index) => sum + (value - (b.pixels[index] ?? 0)) ** 2, 0)
   return 10 * Math.log10(BRIGHTEST ** 2 / (squares / a.pixels.length))
-}
-
-function encode({ width, height, channels, pixels }: Picture): Buffer {
-  const header = Buffer.alloc(13)
-  header.writeUInt32BE(width, 0)
-  header.writeUInt32BE(height, 4)
-  header.set([8, channels === 4 ? 6 : 2], 8)
-  const stride = width * channels
-  const rows = Buffer.alloc(height * (stride + 1))
-  for (let row = 0; row < height; row += 1) {
-    rows.set(pixels.subarray(row * stride, (row + 1) * stride), row * (stride + 1) + 1)
-  }
-  return Buffer.concat([SIGNATURE, chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND')])
-}
-
-function chunk(type: string, data: Buffer = Buffer.alloc(0)): Buffer {
-  const body = Buffer.concat([Buffer.from(type, 'latin1'), data])
-  const ends = Buffer.alloc(8)
-  ends.writeUInt32BE(data.length, 0)
-  ends.writeUInt32BE(crc32(body), 4)
-  return Buffer.concat([ends.subarray(0, 4), body, ends.subarray(4)])
 }
 
 /** Undoes the PNG row filters: each byte was stored as its difference from its neighbours. */

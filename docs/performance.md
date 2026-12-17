@@ -19,7 +19,7 @@ The 1 s and 10 s limits are the [usual ones](https://www.nngroup.com/articles/we
 
 ## How each kind of film is measured
 
-Cold (empty cache), warm (nothing changed), after an edit (a word, a control, a colour, an asset), seconds a frame, peak memory and its growth, and response. `wf bench <project>` times frames and keeps the results with the film. Results from different machines, or on battery and plugged in, are not comparable.
+Cold (empty cache), warm (nothing changed), after an edit (a word, a control, a colour, an asset), seconds a frame, peak memory and its growth, and response. `wf bench <project>` times frames and keeps the results with the film, `--long=300` draws without stopping, and `--jobs` times whole commands. Results from different machines, or on battery and plugged in, are not comparable.
 
 ## An open Blender could be interactive
 

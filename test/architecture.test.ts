@@ -1,6 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { AssetLibrary, ProjectFolder } from '@wonderframe/cli'
+import { AssetLibrary, finishedProjects, ProjectFolder } from '@wonderframe/cli'
 import { type Profile, ProfileSchema } from '@wonderframe/core'
 import { describe, expect, test } from 'vitest'
 import { exists, LAYERS, livingProjects, packages, ROOT, textFiles } from './repository'
@@ -32,6 +32,9 @@ const SHARED_WORDS = [
   'ruff.toml',
   'tsconfig.json',
   'vitest.config.ts',
+  'vitest.full.config.ts',
+  'test/proofs',
+  'test/health.ts',
   '.env.example',
 ]
 /** Remotion wrote these skills, not us. */
@@ -70,6 +73,12 @@ describe('shared code and documents belong to no film and no look', () => {
   test('they choose no colour', async () => {
     const sources = (await textFiles(SHARED_CODE, CODE)).filter(({ path }) => !path.includes('/test/'))
     expect(colours(sources)).toEqual([])
+  })
+
+  test('every project is in production or declares its finished work', async () => {
+    const projects = all.filter(({ layer }) => layer === 'projects').map(({ folder }) => folder)
+    const finished = await finishedProjects(join(ROOT, 'projects'))
+    expect(projects.filter((id) => living.includes(id) === finished.includes(id))).toEqual([])
   })
 
   test('nothing lives outside the four layers', async () => {

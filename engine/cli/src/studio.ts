@@ -17,7 +17,7 @@ import {
   SurveyReview,
 } from '@wonderframe/core'
 import { AssetLibrary } from './asset-library'
-import type { Measurement } from './benchmark'
+import type { LongRun, Measurement } from './benchmark'
 import { concurrently } from './concurrently'
 import type { ProjectFolder } from './project-folder'
 
@@ -155,6 +155,17 @@ export class Studio {
       measured.push({ shot: scene.id, quality, cost: await renderer.measure(scene, quality, frames) })
     }
     return measured
+  }
+
+  /** Draws the longest shot for many frames, to see whether a long render slows or swells. */
+  async endure(quality: FilmQuality, frames: number): Promise<LongRun> {
+    const { renderer } = this
+    if (!renderer.endure) throw new Error(`${this.project.renderer.id} cannot time a long render`)
+    const [longest] = (await this.compile()).shots
+      .map(({ scene }) => scene)
+      .sort((one, other) => other.durationInFrames - one.durationInFrames)
+    if (!longest) throw new Error(`${this.folder.id} has no shots`)
+    return { shot: longest.id, quality, endurance: await renderer.endure(longest, quality, frames) }
   }
 
   private async examine(isCalibrated = false): Promise<SurveyedCut> {

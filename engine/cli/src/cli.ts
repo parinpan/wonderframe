@@ -20,6 +20,8 @@ async function main(): Promise<void> {
       profile: { type: 'string' },
       frames: { type: 'string' },
       accept: { type: 'string' },
+      long: { type: 'string' },
+      jobs: { type: 'boolean', default: false },
       calibrate: { type: 'boolean', default: false },
       refresh: { type: 'boolean', default: false },
       record: { type: 'boolean', default: false },
