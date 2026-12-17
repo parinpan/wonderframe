@@ -1,0 +1,15 @@
+{
+  "facts": [
+    { "id": "pins-block", "claim": "With no key in a pin-tumbler lock, sprung pins straddle the edge of the barrel (the shear line) and stop it turning.", "scenes": ["inside"], "sources": [{ "title": "Pin tumbler lock, Wikipedia", "url": "https://en.wikipedia.org/wiki/Pin_tumbler_lock", "accessed": "2026-12-17" }] },
+    { "id": "wrong-key", "claim": "A wrong key leaves the pins misaligned with the shear line, so the barrel still cannot turn.", "scenes": ["wrong-key"], "sources": [{ "title": "Pin tumbler lock, Wikipedia", "url": "https://en.wikipedia.org/wiki/Pin_tumbler_lock", "accessed": "2026-12-17" }], "note": "That some pins sit too far and others not far enough follows from the geometry; the page does not say it." },
+    { "id": "right-key", "claim": "The right key brings the gap between every key pin and driver pin to the shear line, which frees the barrel. Five or six pins are typical.", "scenes": ["right-key"], "sources": [{ "title": "Pin tumbler lock, Wikipedia", "url": "https://en.wikipedia.org/wiki/Pin_tumbler_lock", "accessed": "2026-12-17" }] },
+    { "id": "ball-latch", "claim": "In some padlocks, turning the barrel lets two balls drop out of notches in the shackle legs, which frees the shackle.", "scenes": ["right-key"], "sources": [{ "title": "US7036344, padlock with a rotating ball retainer", "url": "https://patentimages.storage.googleapis.com/39/fa/cc/5b7d367f3140b7/US7036344.pdf", "accessed": "2026-12-17" }, { "title": "US5363678A, Padlock with ball-locked shackle", "url": "https://patents.google.com/patent/US5363678", "accessed": "2026-12-17" }], "note": "Read only as search extracts so far. Open both in full before this is used in a published video." }
+  ],
+  "simplifications": [
+    "The lock is cut in half and its front swings away, so the pins are whole but their holes are half open.",
+    "The shackle springs up and swings aside by itself. Many padlocks do this, but no source read so far says so.",
+    "The blocked barrel rocks about 7 degrees, more than a real lock would, so the jam can be seen.",
+    "The red line is painted on. A real lock has only a hairline gap there.",
+    "Sizes are chosen to be clear and are not taken from one real lock. A rod stands in for the hand on the key."
+  ]
+}

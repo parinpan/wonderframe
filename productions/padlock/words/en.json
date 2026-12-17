@@ -1,0 +1,8 @@
+{
+  "inside": "Inside a lock, {pins}little pins {jam}jam the barrel in place.",
+  "wrong-key": "The wrong {push}key pushes them to the {wrong}wrong places. {stuck}Nothing turns.",
+  "right-key": "The right {push}key brings every {gap}gap into line. {turn}Now the barrel turns, and the lock {open}opens.",
+  "pins-cross": "In the way",
+  "still-crossing": "Stuck",
+  "gaps-line-up": "In line"
+}

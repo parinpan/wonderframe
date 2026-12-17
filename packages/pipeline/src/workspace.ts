@@ -13,6 +13,10 @@ export const workspace = {
   film: join(root, 'packages/film'),
   studio: join(root, 'studio'),
   episodes: join(root, 'episodes'),
+  productions: join(root, 'productions'),
+  library: join(root, 'packages/library'),
+  /** Plates, surveys and other things that can be made again. */
+  cache: join(root, '.wonderframe'),
   output: join(root, 'out'),
 } as const
 

@@ -8,12 +8,16 @@ import { ElevenLabsProvider } from './narration/elevenlabs'
 import { EstimateProvider } from './narration/estimate'
 import { Narrator } from './narration/narrator'
 import type { NarrationProvider } from './narration/provider'
+import { PRODUCTION_USAGE, runProductionCommand } from './production/commands'
 import { EpisodeFolder, workspace } from './workspace'
 
 const DEFAULT_BLENDER = '/Applications/Blender.app/Contents/MacOS/Blender'
 const NARRATION_TIMEOUT_MS = 120_000
 
-const USAGE = `wf assets [id...] [--inspect-only]     build GLBs in Blender, check them, update the registry
+const USAGE = `${PRODUCTION_USAGE}
+
+The first two videos, kept until the new engine has replaced them:
+wf assets [id...] [--inspect-only]     build GLBs in Blender, check them, update the registry
 wf narrate <episode> [--provider=estimate|elevenlabs]
 wf check <episode>                      prove facts, cues, timing and assets
 wf stills <episode> [--frames=10,200]   render review frames
@@ -96,10 +100,13 @@ async function main(): Promise<void> {
       frames: { type: 'string' },
       draft: { type: 'boolean', default: false },
       refresh: { type: 'boolean', default: false },
+      accept: { type: 'string' },
+      calibrate: { type: 'boolean', default: false },
       'inspect-only': { type: 'boolean', default: false },
     },
   })
   const [command, ...targets] = positionals
+  if (await runProductionCommand(command, targets, { frames: values.frames, calibrate: values.calibrate, accept: values.accept }, settings.blenderPath)) return
   if (command === 'assets') return assets(targets, values['inspect-only'])
   if (command === 'library') return library(targets, values.refresh)
 

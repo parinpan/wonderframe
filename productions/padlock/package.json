@@ -1,0 +1,7 @@
+{
+  "name": "@wonderframe/production-padlock",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@wonderframe/library": "*" }
+}

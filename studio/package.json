@@ -13,6 +13,8 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "remotion": "4.0.550",
-    "@wonderframe/film": "*"
+    "@wonderframe/film": "*",
+    "@wonderframe/compositor": "*",
+    "@wonderframe/profile-night-workshop": "*"
   }
 }

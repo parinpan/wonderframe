@@ -43,3 +43,12 @@ Claude Code skills in `.claude/skills/` cover each production step (`wf-*`), nex
 - Typeface: Bricolage Grotesque, SIL Open Font License 1.1.
 - **Remotion** is free for individuals and companies of up to 3 people. Larger companies need a [paid licence](https://www.remotion.dev/docs/license).
 - **ElevenLabs:** check that your plan allows publishing before you release a video.
+
+## The production engine
+
+New videos are declared, not programmed. See [docs/engine.md](docs/engine.md) and the first example, [productions/padlock](productions/padlock/production.ts).
+
+```bash
+npm run wf board padlock
+npm run wf draft padlock
+```

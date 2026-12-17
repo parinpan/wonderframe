@@ -9,3 +9,4 @@ __pycache__/
 packages/film/cache/
 packages/film/renders/
 episodes/*/plates/
+.wonderframe/

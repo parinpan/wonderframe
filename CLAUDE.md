@@ -4,12 +4,22 @@ Educational animation films for TikTok, Reels and Shorts. *The world, one frame 
 
 **Artistic quality outranks speed. A successful render is not a successful film.** The benchmark is a professionally produced animated film, never a Three.js demo, an animated slide or generic AI video.
 
+## Two engines, for now
+
+**New videos use the production engine: read `docs/engine.md` and the `wf-produce` skill.** Videos are declared in `productions/`, never programmed. `packages/film`, `stage`, `assets`, `style` and `episodes/` made the two Moon videos; leave them alone. Moon plates and MP4s are read-only: `shasum -a 256 -c --quiet references/moon.sha256` must pass.
+
+- Engine, library, profiles and productions stay separate. `boundaries.test.ts` enforces it.
+- An asset names what a surface is for; only a profile chooses how it looks.
+- When something goes wrong, fix the engine, add the check that would have caught it, and record it in `docs/lessons.md`.
+- Record a design choice with its measurements in `docs/decisions/`.
+- After changing rendering code or an asset, run `npm run wf bench <production>`.
+
 ## Before you make anything
 
 1. Read `docs/art-direction.md`. It is the creative specification.
 2. Search the creative library, then read the source of anything close:
    `npm run wf library -- moon night`
-   Reuse or extend what you find. Create something new only when nothing fits, and say why.
+   For the new library: `npm run wf resources -- lock`. Reuse or extend what you find. Create something new only when nothing fits, and say why.
 3. Check `status`. `provisional` means the owner has not approved it. Only the owner's own words in chat can make something `approved`.
 
 ## Order of work

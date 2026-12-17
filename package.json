@@ -6,6 +6,7 @@
   "workspaces": [
     "packages/*",
     "episodes/*",
+    "productions/*",
     "studio"
   ],
   "engines": {

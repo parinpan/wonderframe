@@ -1,0 +1,177 @@
+{
+  "roles": [
+    "structure",
+    "structure-cut",
+    "mechanism",
+    "mechanism-cut",
+    "pair-a",
+    "pair-b",
+    "attention",
+    "metal-bright",
+    "metal-fine",
+    "timber",
+    "wall",
+    "ware-a",
+    "ware-b",
+    "ware-c",
+    "flame"
+  ],
+  "resources": [
+    {
+      "id": "instrument.padlock",
+      "kind": "instrument",
+      "version": "1.0.0",
+      "status": "provisional",
+      "summary": "Pin-tumbler padlock cut in half: key, five pin pairs, shear line, ball latch and sprung shackle.",
+      "tags": [
+        "lock",
+        "key",
+        "security",
+        "mechanism",
+        "engineering",
+        "explain"
+      ],
+      "module": "library.instrument.padlock",
+      "anchors": {
+        "whole": "The lock, shackle and key",
+        "case": "The whole body, with its front half",
+        "body": "The lock itself: back half and shackle",
+        "works": "The barrel and every pin: frame this to explain",
+        "pins": "All five pin pairs",
+        "key-pins": "The pins that touch the key",
+        "driver-pins": "The sprung pins behind them",
+        "shear-line": "The edge of the barrel, marked in red",
+        "key": "The key",
+        "latch": "The cam and balls that hold the shackle",
+        "shackle": "The steel loop"
+      },
+      "drivers": {
+        "open-case": {
+          "summary": "Swings the front half away on its hinge",
+          "positions": {
+            "shut": 0,
+            "open": 1
+          },
+          "start": "shut",
+          "seconds": 1.3,
+          "ease": "settle",
+          "declare": ""
+        },
+        "key": {
+          "summary": "Slides the key in from below",
+          "positions": {
+            "out": 0,
+            "waiting": 0.12,
+            "in": 1
+          },
+          "start": "waiting",
+          "seconds": 1.3,
+          "ease": "cruise",
+          "declare": ""
+        },
+        "turn": {
+          "summary": "Turns the barrel",
+          "positions": {
+            "home": 0,
+            "blocked": 0.075,
+            "open": 1
+          },
+          "start": "home",
+          "seconds": 0.9,
+          "ease": "settle",
+          "declare": ""
+        },
+        "shackle": {
+          "summary": "Springs the shackle up",
+          "positions": {
+            "shut": 0,
+            "open": 1
+          },
+          "start": "shut",
+          "seconds": 0.35,
+          "ease": "settle",
+          "declare": ""
+        },
+        "swing": {
+          "summary": "Swings the freed shackle aside",
+          "positions": {
+            "home": 0,
+            "aside": 1
+          },
+          "start": "home",
+          "seconds": 0.8,
+          "ease": "settle",
+          "declare": ""
+        }
+      },
+      "options": {
+        "key": [
+          "right",
+          "wrong"
+        ]
+      },
+      "reveals": {
+        "case": {
+          "cutaway": [
+            "open-case",
+            "open"
+          ]
+        }
+      },
+      "slots": {
+        "case": "structure",
+        "section": "structure-cut",
+        "barrel": "mechanism",
+        "barrel section": "mechanism-cut",
+        "key": "metal-bright",
+        "key pins": "pair-a",
+        "driver pins": "pair-b",
+        "springs": "metal-fine",
+        "shackle": "metal-bright",
+        "shear line": "attention",
+        "stand": "timber"
+      },
+      "data": [],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Pin_tumbler_lock",
+        "https://en.wikipedia.org/wiki/Padlock"
+      ]
+    },
+    {
+      "id": "set.workshop",
+      "kind": "set",
+      "version": "2.0.0",
+      "status": "provisional",
+      "summary": "Workshop interior: timber bench, crowded shelf, small lamps far behind.",
+      "tags": [
+        "interior",
+        "explain",
+        "bench"
+      ],
+      "module": "library.set.workshop",
+      "anchors": {
+        "bench": "The bench top",
+        "shelf": "The shelf on the far wall"
+      },
+      "drivers": {},
+      "options": {
+        "shelf": [
+          "high",
+          "low"
+        ]
+      },
+      "reveals": {},
+      "slots": {
+        "bench": "timber",
+        "shelf": "timber",
+        "wall": "wall",
+        "jars": "ware-a",
+        "bottles": "ware-b",
+        "books": "ware-c",
+        "lamps": "flame"
+      },
+      "data": [],
+      "sources": []
+    }
+  ]
+}
