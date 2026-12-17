@@ -62,7 +62,7 @@ export class ShotCompiler {
     this.report = (problem) => context.report(`${shot.id}: ${problem}`)
     this.clock = new FrameClock(style.format.fps)
     this.layers = new ShotLayers(shot, context, this.report)
-    this.controls = new ControlTracks(this.layers.controls, shot.begin ?? {}, this.report)
+    this.controls = new ControlTracks(this.layers.controls, shot.begin ?? {}, this.report, context.assume)
     this.places = new FollowedPlaces(places, this.report)
     this.speechFrame = this.clock.at(style.pacing.leadSeconds)
     this.cues = this.placeCues()

@@ -9,6 +9,6 @@
   "compositor": "remotion",
   "narrator": null,
   "reviews": ["facts"],
-  "packs": [],
+  "packs": ["mechanisms"],
   "note": "No voice has been chosen yet, so the film is silent and its timing is estimated."
 }

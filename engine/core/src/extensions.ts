@@ -1,9 +1,10 @@
 import type { Captions } from './captions'
-import type { Catalogue, Resource } from './catalogue'
-import type { Cut, LayerPlan, Source, Speech } from './cut'
+import type { Cut, LayerPlan, ResourceUse, Source, Speech } from './cut'
 import type { LabelBox, TitleBox } from './labels'
+import type { Inspection, Level } from './meaning'
 import type { MeasuredPlaces } from './places'
 import type { Profile } from './profile'
+import type { Catalogue, Resource, Shaped } from './resource'
 import type { Style } from './style'
 import type { Survey } from './survey'
 
@@ -12,11 +13,17 @@ import type { Survey } from './survey'
  * The engine never names one, and has no default.
  */
 
-/** A folder of reusable resources. `id` is also the name its sources are imported by. */
-export interface AssetPack {
-  readonly id: string
-  /** Absolute. Subfolders hold the sources; generated files sit beside them. */
-  readonly path: string
+/** Whoever has resources: a pack, a profile or a film. They are in `resources`, in its folder. */
+export interface ResourceOwner {
+  readonly name: string
+  /** Absolute. */
+  readonly folder: string
+}
+
+/** A resource, and the form of it that a renderer reads best. */
+export interface Asset {
+  readonly resource: Resource<Shaped>
+  readonly form: string
 }
 
 /** What every extension is told when a project starts it. */
@@ -52,13 +59,16 @@ export interface Endurance {
 }
 
 export interface RenderContext extends ExtensionContext {
-  readonly assets: readonly AssetPack[]
+  /** Everyone whose resources this film may use. */
+  readonly owners: readonly ResourceOwner[]
 }
 
 /** One layer for a renderer to draw. `plan` is whatever its kind makes, and every value in it is worked out. */
 export interface Drawing {
   readonly kind: string
   readonly plan: unknown
+  /** Every resource that the plan names, by id. */
+  readonly assets: Readonly<Record<string, Asset>>
 }
 
 /** Draws layers that cannot draw themselves. */
@@ -66,6 +76,8 @@ export interface Renderer {
   readonly id: string
   /** The kinds of layer it draws. */
   readonly draws: readonly string[]
+  /** The forms of resource it can build, best first. */
+  readonly reads: readonly string[]
   /** The player that shows what it makes. */
   readonly player: string
   start(context: RenderContext): RenderSession
@@ -86,10 +98,10 @@ export interface KeptPictures {
 
 /** What a renderer made before. Asking starts nothing. */
 export interface KeptWork {
-  survey(drawing: Drawing, catalogue: Catalogue): Promise<Survey | undefined>
-  places(drawing: Drawing, catalogue: Catalogue, targets: readonly string[]): Promise<MeasuredPlaces | undefined>
+  survey(drawing: Drawing): Promise<Survey | undefined>
+  places(drawing: Drawing, targets: readonly string[]): Promise<MeasuredPlaces | undefined>
   /** The best picture there is for each of this many frames. */
-  pictures(drawing: Drawing, catalogue: Catalogue, frames: number): Promise<KeptPictures>
+  pictures(drawing: Drawing, frames: number): Promise<KeptPictures>
 }
 
 export interface SurveyOptions {
@@ -99,35 +111,27 @@ export interface SurveyOptions {
 }
 
 export interface RenderSession {
-  /** Reads what a pack's resources promise. */
-  describe(pack: AssetPack): Promise<Resource[]>
   /** Optional: what a layer asks for that this film's look does not have, in plain words. Starts nothing. */
   lacks?(drawing: Drawing): readonly string[]
   /** Measures what would be seen, without rendering. Names are the film's own, and pixels are the layer's. */
-  survey(drawing: Drawing, catalogue: Catalogue, options: SurveyOptions): Promise<Survey>
+  survey(drawing: Drawing, options: SurveyOptions): Promise<Survey>
+  /**
+   * Optional: builds one resource by itself, compares it with its definition, and measures how high it is on a grid over
+   * this place. Needed only where something is asked for by what it means.
+   */
+  inspect?(asset: Asset, use: ResourceUse, level: Level): Promise<Inspection>
   /** Optional: where the middle of each of these parts is, for every key of the layer. Needed only to follow something. */
-  places?(
-    drawing: Drawing,
-    catalogue: Catalogue,
-    targets: readonly string[],
-    stop?: AbortSignal,
-  ): Promise<MeasuredPlaces>
+  places?(drawing: Drawing, targets: readonly string[], stop?: AbortSignal): Promise<MeasuredPlaces>
   /** Optional: without it, checks cannot know what was measured, and a preview shows a shot only once all of it is drawn. */
   readonly kept?: KeptWork
   /** Makes whichever of these frames are missing. When it is told to stop, what it finished stays. */
-  draw(
-    drawing: Drawing,
-    catalogue: Catalogue,
-    quality: Quality,
-    frames: readonly number[],
-    stop?: AbortSignal,
-  ): Promise<Source>
+  draw(drawing: Drawing, quality: Quality, frames: readonly number[], stop?: AbortSignal): Promise<Source>
   /** Optional: what a frame costs. */
   measure?(drawing: Drawing, quality: Quality, frames: readonly number[]): Promise<FrameCost>
   /** Optional: draws this many frames without stopping, and says whether it slowed or swelled. */
   endure?(drawing: Drawing, quality: Quality, frames: number): Promise<Endurance>
   /** Optional: saves the layer in the renderer's own format and returns the file. */
-  save?(drawing: Drawing, catalogue: Catalogue): Promise<string>
+  save?(drawing: Drawing): Promise<string>
 }
 
 /** A layer with its pictures. */

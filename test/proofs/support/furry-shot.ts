@@ -1,7 +1,8 @@
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { Catalogue, plateName, type Resource } from '@wonderframe/core'
+import { ResourceLibrary } from '@wonderframe/cli'
+import { type Asset, isDressed, plateName, type Resource, type Shaped } from '@wonderframe/core'
 import { BlenderLook, BlenderLookSchema, BlenderRenderer } from '@wonderframe/renderer-blender'
 import { STAGE, type StagePlan } from '@wonderframe/standard'
 import { ROOT } from '../../repository'
@@ -12,7 +13,6 @@ export const BLENDER = process.env.BLENDER_PATH || '/Applications/Blender.app/Co
 
 const RENDERER = join(ROOT, 'extensions/renderer-blender/blender')
 const PARTS = join(ROOT, 'test/proofs/parts')
-const version = '1.0.0'
 const { near, far } = daylight.layers.stage.framings
 
 const DRAWN = BlenderLookSchema.parse(daylight.extensions['renderer-blender'])
@@ -35,8 +35,10 @@ export const FURRY_SHOT: StagePlan = {
   durationInFrames: FRAMES,
   size: { width: 540, height: 960 },
   pictureArea: { left: 40, top: 200, width: 460, height: 560 },
-  set: { id: 'set.table', version, module: 'fuzzy.table', options: {}, surfaces: ['timber'] },
-  cast: { ball: { id: 'thing.ball', version, module: 'fuzzy.ball', options: {}, surfaces: ['structure'] } },
+  cast: {
+    stage: { id: 'fuzzy/table', options: {}, surfaces: { timber: 'timber' }, stand: null },
+    ball: { id: 'fuzzy/ball', options: {}, surfaces: { structure: 'structure' }, stand: null },
+  },
   light: 'interior',
   lightFor: 'ball.whole',
   guide: null,
@@ -84,9 +86,8 @@ export class FurryStudio {
 
   /** Draws these frames, in this order, in one new Blender, and reads them back by number. `cache` is a name or a path. */
   async draw(cache: string, frames: readonly number[]): Promise<Map<number, Picture>> {
-    const drawing = { kind: STAGE, plan: FURRY_SHOT }
-    const catalogue = new Catalogue([] as Resource[])
-    const { files } = await this.renderer(cache).draw(drawing, catalogue, 'final', frames)
+    const drawing = { kind: STAGE, plan: FURRY_SHOT, assets: await this.assets() }
+    const { files } = await this.renderer(cache).draw(drawing, 'final', frames)
     const pictures = frames.map(async (frame) => [frame, await readPicture(files[plateName(frame)] ?? '')] as const)
     return new Map(await Promise.all(pictures))
   }
@@ -103,13 +104,23 @@ export class FurryStudio {
     return rm(this.folder, { recursive: true })
   }
 
+  private get owners() {
+    return [{ name: 'fuzzy', folder: join(this.folder, 'parts') }]
+  }
+
+  private async assets(): Promise<Record<string, Asset>> {
+    const { catalogue } = await new ResourceLibrary(this.owners).load(['fuzzy/table', 'fuzzy/ball'])
+    const shapes = catalogue.all.filter((resource): resource is Resource<Shaped> => !isDressed(resource))
+    return Object.fromEntries(shapes.map((resource) => [resource.id, { resource, form: 'blender' }]))
+  }
+
   private renderer(cache: string): BlenderRenderer {
     const parts = join(this.folder, 'parts')
     return new BlenderRenderer({
       blenderPath: BLENDER,
       root: this.folder,
       enginePath: join(this.folder, 'renderer'),
-      assets: [{ id: 'fuzzy', path: parts }],
+      owners: this.owners,
       look: new BlenderLook('daylight', DRAWN, join(parts, 'profiles/daylight')),
       cacheFolder: resolve(this.folder, 'caches', cache),
     })

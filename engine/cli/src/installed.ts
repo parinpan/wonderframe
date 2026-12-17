@@ -3,7 +3,6 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import {
   AdditionsSchema,
-  type AssetPack,
   adjusted,
   type Compositor,
   type Format,
@@ -14,6 +13,7 @@ import {
   ProfileSchema,
   type Project,
   type Renderer,
+  type ResourceOwner,
   type Review,
 } from '@wonderframe/core'
 import { z } from 'zod'
@@ -30,7 +30,12 @@ const ManifestSchema = z.looseObject({
   exports: z.union([z.string(), z.looseObject({ '.': z.string() }).transform((paths) => paths['.'])]),
 })
 
-const AddingSchema = z.looseObject({ wonderframe: AdditionsSchema.optional() })
+const AddingSchema = z.looseObject({
+  wonderframe: AdditionsSchema.optional(),
+  dependencies: z.record(z.string(), z.string()).optional(),
+})
+
+const PACK = /^@wonderframe\/pack-(.+)$/
 
 /**
  * What a project may choose, found by name: `blender` as a renderer is `extensions/renderer-blender`, and what that
@@ -45,17 +50,18 @@ export class Installed {
     const { id, language, narrator, reviews, packs, adds = {}, overrides = [] } = choices
     const profileName = triedProfile ?? choices.profile
     const profileFolder = await found(this.where.profiles, '', profileName, 'profile')
-    const shelves = [
-      await shelfIn(join(this.where.engine, 'standard'), null),
+    const profile = await profileIn(profileFolder, profileName, overrides)
+    const owners = [
       await shelfIn(profileFolder, profileName),
-      ...(await Promise.all(packs.map((name) => this.pack(name)))),
+      ...(await this.packs([...(profile.packs ?? []), ...packs])),
       { owner: id, folder: folder.path, adds },
     ]
+    const shelves = [await shelfIn(join(this.where.engine, 'standard'), null), ...owners]
     const library = await InstalledLibrary.open(shelves, choices.compositor)
     return {
       id,
       language,
-      profile: await profileIn(profileFolder, profileName, overrides),
+      profile,
       profileFolder,
       format: await this.format(choices.format),
       renderers: await Promise.all(
@@ -63,7 +69,9 @@ export class Installed {
       ),
       compositor: await this.part<Compositor>('compositor', choices.compositor),
       narrator: narrator === null ? null : await this.part<Narrator>('narrator', narrator),
-      assets: await ownAssets(folder),
+      owners: owners.map(({ owner, folder: its }): ResourceOwner => ({ name: owner, folder: its })),
+      meanings: library.meanings,
+      vocabulary: library.vocabulary,
       reviews: await Promise.all(reviews.map((name) => this.part<Review>('review', name))),
       library,
       players: library.players,
@@ -83,8 +91,18 @@ export class Installed {
     throw new Error(`${folder} must export by default an object that can "${does}", as every ${kind} does`)
   }
 
-  private async pack(name: string): Promise<Shelf> {
-    return shelfIn(await found(this.where.extensions, 'pack-', name, 'pack'), name)
+  /** These packs, and those they are built on, each once. */
+  private async packs(names: readonly string[]): Promise<OwnShelf[]> {
+    const shelves = new Map<string, OwnShelf>()
+    const waiting = names.toReversed()
+    for (let name = waiting.pop(); name !== undefined; name = waiting.pop()) {
+      if (shelves.has(name)) continue
+      const folder = await found(this.where.extensions, 'pack-', name, 'pack')
+      shelves.set(name, await shelfIn(folder, name))
+      const { dependencies = {} } = await readData(join(folder, 'package.json'), AddingSchema)
+      waiting.push(...Object.keys(dependencies).flatMap((dependency) => PACK.exec(dependency)?.[1] ?? []))
+    }
+    return [...shelves.values()]
   }
 
   /** `social/vertical` is `vertical.json` in `extensions/formats-social`. */
@@ -100,8 +118,11 @@ export class Installed {
   }
 }
 
+/** Somebody's, so not the engine's. */
+type OwnShelf = Shelf & { readonly owner: string }
+
 /** What a package says it adds, without running any of it. */
-async function shelfIn(folder: string, owner: string | null): Promise<Shelf> {
+async function shelfIn<Owner extends string | null>(folder: string, owner: Owner): Promise<Shelf & { owner: Owner }> {
   const { wonderframe: adds = {} } = await readData(join(folder, 'package.json'), AddingSchema)
   return { owner, folder, adds }
 }
@@ -115,12 +136,6 @@ async function profileIn(folder: string, name: string, overrides: readonly Overr
   const { data, error } = ProfileSchema.safeParse(adjusted(await readData(file, z.json()), its))
   if (data) return data
   throw new Error(`the overrides of ${name} make it wrong:\n${z.prettifyError(error)}`)
-}
-
-/** The film's own models and sets, where it has any. */
-async function ownAssets({ id, path: projectPath }: ProjectFolder): Promise<AssetPack[]> {
-  const path = join(projectPath, 'assets')
-  return (await exists(path)) ? [{ id: `${id.replaceAll('-', '_')}_assets`, path }] : []
 }
 
 async function found(parent: string, prefix: string, name: string, what: string): Promise<string> {

@@ -3,6 +3,10 @@
   "version": "1.0.0",
   "status": "provisional",
   "note": "A reference for writing profiles, and a way to see a film without its style. Not a look to ship.",
+  "packs": ["staging"],
+  "bindings": {
+    "staging/tabletop": "plain/table"
+  },
   "pacing": {
     "leadSeconds": 0.3,
     "tailSeconds": 0.5,

@@ -1,4 +1,3 @@
-import type { Catalogue } from './catalogue'
 import type { Cut, CutShot } from './cut'
 import type { GivenFile } from './layer-kind'
 import type { Loaded } from './loaded'
@@ -6,6 +5,8 @@ import { lookUp } from './names'
 import type { SceneSpeechData } from './narration-track'
 import type { MeasuredPlaces } from './places'
 import { type Production, ProductionSchema, type Shot, type Words, WordsSchema } from './production'
+import type { Catalogue } from './resource'
+import type { Assumption } from './shared-default'
 import { type CompilingContext, ShotCompiler } from './shot-compiler'
 import type { Style } from './style'
 
@@ -66,12 +67,14 @@ export class ProductionCompiler {
 
   private cut(production: Production, words: Words, given: Given, isBackwards: boolean): Attempt {
     const problems = new Set<string>()
+    const assumed = new Map<string, Assumption>()
     const maximumSeconds = production.maximumSeconds ?? this.style.pacing.maximumSeconds
     const loaded = isBackwards ? this.loadedAfresh : this.loaded
     const { files = {} } = given
     const { catalogue, style } = this
     const report = (problem: string) => problems.add(problem)
-    const shared = { catalogue, style, words, loaded, files, isBackwards, maximumSeconds, report }
+    const assume = (assumption: Assumption) => assumed.set(assumption.what, assumption)
+    const shared = { catalogue, style, words, loaded, files, isBackwards, maximumSeconds, report, assume }
 
     for (const id of repeated(production.shots.map((shot) => shot.id))) report(`two shots are called "${id}"`)
     const inOrder = isBackwards ? production.shots.toReversed() : production.shots
@@ -82,7 +85,10 @@ export class ProductionCompiler {
     const durationInFrames = shots.reduce((sum, shot) => sum + shot.durationInFrames, 0)
     const seconds = durationInFrames / fps
     if (seconds > maximumSeconds) report(`runs ${seconds.toFixed(1)} s; the limit is ${maximumSeconds} s`)
-    return { cut: { id: production.id, fps, durationInFrames, shots }, problems: [...problems] }
+    return {
+      cut: { id: production.id, fps, durationInFrames, shots, assumed: inOrderOf([...assumed.values()]) },
+      problems: [...problems],
+    }
   }
 }
 
@@ -131,6 +137,10 @@ function namesIn(value: unknown): Readonly<Record<string, unknown>> | undefined 
   if (!Array.isArray(value)) return { ...value }
   const named = value.every((item) => typeof item === 'object' && item !== null && 'name' in item)
   return named ? Object.fromEntries(value.map((item) => [item.name, item])) : undefined
+}
+
+function inOrderOf(assumed: readonly Assumption[]): Assumption[] {
+  return assumed.toSorted((one, other) => one.what.localeCompare(other.what))
 }
 
 function repeated(names: readonly string[]): Set<string> {

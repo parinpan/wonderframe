@@ -1,43 +1,44 @@
 import {
-  type Catalogue,
   dataOf,
-  type GivenFile,
+  type LayerContext,
   type Library,
   type Loaded,
   type Production,
   ProductionSchema,
   ShotLayers,
-  type Style,
   type Words,
 } from '@wonderframe/core'
 import { z } from 'zod'
 
 /** What a production could name, so that an editor can offer it. */
-export interface KnownNames {
+export interface KnownNames extends Omit<LayerContext, 'assume'> {
   readonly production: Production
-  readonly catalogue: Catalogue
   readonly words: Words
-  readonly style: Style
   /** Everything it may use, and what of that it does use, which alone is loaded. */
   readonly library: Library
   readonly loaded: Loaded
-  readonly files: Readonly<Record<string, GivenFile>>
+  /** Every resource it could use, by id. */
+  readonly resourceIds: readonly string[]
+  /** Names that mean the same in any look, for those that this look does not list. */
+  readonly vocabulary: Readonly<Record<string, readonly string[]>>
 }
 
 type Shape = z.core.JSONSchema.BaseSchema
 
 /** The shape of a production for an editor, with the names that exist in this one project. */
 export function productionSchemaFor(names: KnownNames): object {
-  const { production, catalogue, words, library, loaded } = names
+  const { production, resourceIds, vocabulary, words, library, loaded } = names
   // What is wrong with a layer is for `wf check` to say. Here it only offers fewer names.
-  const layers = production.shots.flatMap((shot) => new ShotLayers(shot, names, () => undefined))
+  const layers = production.shots.flatMap(
+    (shot) => new ShotLayers(shot, { ...names, assume: () => undefined }, () => undefined),
+  )
   const controls = layers.flatMap((layer) => layer.controls)
   const known: Readonly<Record<string, readonly string[]>> = {
-    Anchor: layers.flatMap(({ all }) => all.flatMap(({ open }) => open.parts)),
+    Part: layers.flatMap(({ all }) => all.flatMap(({ open }) => open.parts)),
     Control: controls.map(({ target }) => target),
-    Position: controls.flatMap(({ driver }) => Object.keys(driver.positions)),
+    Position: controls.flatMap(({ positions }) => Object.keys(positions)),
     WordsKey: Object.keys(words),
-    ResourceId: catalogue.all.map(({ id }) => id),
+    ResourceId: resourceIds,
     CurveName: library.curveNames,
   }
 
@@ -54,7 +55,8 @@ export function productionSchemaFor(names: KnownNames): object {
     definitions,
     layerShape,
   )
-  for (const [id, offered] of [...Object.entries(known), ...byName(named)]) {
+  const meant = Object.entries(vocabulary)
+  for (const [id, offered] of [...meant, ...Object.entries(known), ...byName(named)]) {
     if (offered.length > 0 && definitions[id]) definitions[id] = { enum: [...new Set(offered)].sort() }
   }
   return { ...schema, $defs: definitions }

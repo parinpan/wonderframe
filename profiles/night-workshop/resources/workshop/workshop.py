@@ -3,8 +3,7 @@
 import random
 
 from engine import geometry as g
-from engine.contract import Contract, resource
-from engine.look import Look
+from engine.look import Wardrobe
 
 ARRANGEMENT_SEED = 3
 SHELF_HEIGHTS = {"high": 1.28, "low": 0.18}
@@ -15,35 +14,16 @@ BENCH_BOARDS = 9
 LAMPS = ((-1.15, 0.18), (0.95, 0.18), (1.75, 0.77), (-1.9, 0.97))
 
 
-@resource(
-    Contract(
-        id="set.workshop",
-        version="2.0.0",
-        summary="Workshop interior: timber bench, crowded shelf, small lamps far behind.",
-        tags=("interior", "explain", "bench"),
-        anchors={"bench": "The bench top", "shelf": "The shelf on the far wall"},
-        options={"shelf": ("high", "low")},
-        slots={
-            "bench": "timber",
-            "shelf": "timber",
-            "wall": "wall",
-            "jars": "ware-a",
-            "bottles": "ware-b",
-            "brass-jars": "mechanism",
-            "books": "ware-c",
-            "lamps": "flame",
-        },
-    )
-)
 class Workshop:
     """The bench top is z = 0 and centred on the origin."""
 
-    def __init__(self, look: Look, shelf: str = "high") -> None:
+    def __init__(self, look: Wardrobe, shelf: str) -> None:
         self.look = look
         self.shelf_z = SHELF_HEIGHTS[shelf]
-        self.anchors = {"bench": self._bench(), "shelf": [self._shelf()]}
+        self.parts = {"bench": self._bench(), "shelf": [self._shelf()]}
         self._fill_shelf(random.Random(ARRANGEMENT_SEED))
         self._lamps()
+        self.marks = {"bench": g.empty("BenchMiddle")}
 
     def _bench(self) -> list[g.Solid]:
         boards = []
@@ -101,3 +81,8 @@ class Workshop:
                 "ShelfLamp", (0.028, 0.028, 0.036), flame, location=(x, 2.75, z), power=2, columns=20, rows=10
             )
             self.look.lamp((x, 2.65, z), power=4, radius=0.06)
+
+
+def build(look: Wardrobe, shelf: str) -> Workshop:
+    """Make the room, with its shelf where the film wants it."""
+    return Workshop(look, shelf)

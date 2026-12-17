@@ -1,0 +1,10 @@
+{
+  "name": "@wonderframe/pack-staging",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "What the names that films use in any look mean: places to put things, lights, and ways to look.",
+  "wonderframe": {
+    "meanings": "./meanings.json"
+  }
+}

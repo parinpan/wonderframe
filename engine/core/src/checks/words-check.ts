@@ -83,7 +83,7 @@ function mostCovered({ label, ...given }: LabelBox, { layers }: CutShot, sight: 
   for (const { views = [] } of layers.map(({ content }) => content)) {
     for (let frame = label.startFrame; frame < label.endFrame; frame += 1) {
       const view = views.findLast((move) => move.frame <= frame)
-      const subject = sight.anchors[view?.on ?? '']?.[frame]
+      const subject = sight.parts[view?.on ?? '']?.[frame]
       if (subject) most = Math.max(most, box.shareInside(ScreenBox.fromEdges(subject)))
     }
   }

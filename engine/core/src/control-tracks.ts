@@ -1,14 +1,16 @@
 import type { ControlPen, ValueAt } from './action'
-import type { Driver } from './catalogue'
 import type { Moment, Track as Values } from './cut'
 import type { KeyedFrames } from './keyed-frames'
 import { MomentTrack, type Movement, progressOf, type Report } from './moment-track'
 import { lookUp } from './names'
+import type { ControlDefinition } from './resource'
+import type { Assume } from './shared-default'
 
 /** A control, and what it is called in this shot: `gate.slide`. */
-export interface Control {
+export interface Control extends ControlDefinition {
   readonly target: string
-  readonly driver: Driver
+  /** The position that changes nothing, where it has one. It is nobody's taste, so it needs no reason. */
+  readonly rest?: string
 }
 
 interface Move extends Movement {
@@ -17,16 +19,18 @@ interface Move extends Movement {
 }
 
 interface Track {
-  readonly driver: Driver
+  readonly control: Control
   readonly start: number
   readonly moves: MomentTrack<Move>
   readonly layers: ValueAt[]
 }
 
+const USUAL = { start: 'the start', seconds: 'the usual time', curve: 'the usual curve' }
+
 /** For a control that cannot be written to, which has been reported already. */
 export const NOWHERE: ControlPen = {
   seconds: undefined,
-  ease: undefined,
+  curve: undefined,
   at: () => 0,
   move: () => undefined,
   layer: () => undefined,
@@ -41,14 +45,19 @@ export class ControlTracks {
     controls: readonly Control[],
     begin: Readonly<Record<string, string>>,
     private readonly report: Report,
+    private readonly assume: Assume,
   ) {
+    const names = controls.map(({ target }) => target)
+    for (const target of new Set(names.filter((name, index) => names.indexOf(name) !== index))) {
+      report(`two controls are called "${target}"`)
+    }
     this.tracks = new Map(
-      controls.map(({ target, driver }) => [
-        target,
+      controls.map((control) => [
+        control.target,
         {
-          driver,
-          start: this.positionOf(target, driver, begin[target] ?? driver.start),
-          moves: new MomentTrack<Move>(`"${target}"`, report),
+          control,
+          start: this.startOf(control, begin[control.target]),
+          moves: new MomentTrack<Move>(`"${control.target}"`, report),
           layers: [],
         },
       ]),
@@ -70,14 +79,20 @@ export class ControlTracks {
   pen(target: string): ControlPen {
     const track = this.find(target)
     if (!track) return NOWHERE
-    const { driver, start, moves, layers } = track
+    const { control, start, moves, layers } = track
+    const usual = <Name extends 'seconds' | 'curve'>(name: Name) => this.usual(control, name)
     return {
-      seconds: driver.seconds,
-      ease: driver.ease,
-      at: (position) => this.positionOf(target, driver, position),
+      // Looked up only when somebody asks, because asking is leaning on it.
+      get seconds() {
+        return usual('seconds')
+      },
+      get curve() {
+        return usual('curve')
+      },
+      at: (position) => this.positionOf(control, position),
       move: (move) => moves.add({ ...move, from: moves.last?.to ?? start }),
       layer: (valueAt, happens) => {
-        if (driver.mix === 'exclusive')
+        if (control.mix === 'exclusive')
           this.report(`"${target}" does one thing at a time, so nothing can be layered on it`)
         layers.push(valueAt)
         if (happens) this.happenings.push(happens)
@@ -89,11 +104,11 @@ export class ControlTracks {
   play(frames: KeyedFrames, durationInFrames: number): Map<string, Values> {
     const shot = { durationInFrames }
     const played = new Map<string, Values>()
-    for (const [target, { driver, start, moves, layers }] of this.tracks) {
+    for (const [target, { control, start, moves, layers }] of this.tracks) {
       const values = frames.track(target, (frame) => {
         const moved = moves.all.reduce((sum, move) => sum + distanceAt(move, frame), 0)
         return layers.reduce(
-          (value, layer) => (driver.mix === 'multiply' ? value * layer(frame, shot) : value + layer(frame, shot)),
+          (value, layer) => (control.mix === 'multiply' ? value * layer(frame, shot) : value + layer(frame, shot)),
           start + moved,
         )
       })
@@ -114,7 +129,24 @@ export class ControlTracks {
     return track
   }
 
-  private positionOf(target: string, { positions }: Driver, position: string): number {
+  private startOf(control: Control, told: string | undefined): number {
+    const start = told ?? control.rest ?? this.usual(control, 'start')
+    if (start !== undefined) return this.positionOf(control, start)
+    this.report(`nothing says where "${control.target}" begins; add it to the shot's "begin"`)
+    return 0
+  }
+
+  /** What it does for a film that says nothing, if it has a default. */
+  private usual<Name extends 'start' | 'seconds' | 'curve'>(
+    { target, default: shared }: Control,
+    name: Name,
+  ): NonNullable<Control['default']>[Name] {
+    const value = shared?.[name]
+    if (shared && value !== undefined) this.assume({ what: `${USUAL[name]} of "${target}"`, approved: shared.approved })
+    return value
+  }
+
+  private positionOf({ target, positions }: Control, position: string): number {
     const value = lookUp(positions, position)
     if (value !== undefined) return value
     this.report(`"${target}" has no position "${position}"; it has ${Object.keys(positions).join(', ')}`)

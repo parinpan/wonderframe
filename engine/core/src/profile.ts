@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { OwnedNameSchema } from './action'
 import { lookUp, NameSchema } from './names'
+import { MeaningIdSchema, ResourceIdSchema } from './resource'
 
 const ColourSchema = z.string().regex(/^#[0-9a-f]{6}$/)
 const ShareSchema = z.number().min(0).max(1)
@@ -28,6 +29,10 @@ export const ProfileSchema = z.strictObject({
     readingSeconds: z.number(),
     maximumSeconds: z.number().positive(),
   }),
+  /** Packs that every film of this look may use. */
+  packs: z.array(NameSchema).optional(),
+  /** What this look answers a meaning with, such as `staging/tabletop`, when a film asks for that and not for a thing. */
+  bindings: z.record(MeaningIdSchema, ResourceIdSchema).optional(),
   /** Used to time words that have not been recorded. */
   speech: z
     .strictObject({

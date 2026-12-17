@@ -2,15 +2,18 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { RenderCache } from '@wonderframe/cache'
-import { Catalogue, type FramesShown, plateName, type Quality, type Resource } from '@wonderframe/core'
-import { STAGE, type StagePlan } from '@wonderframe/standard'
+import type { Asset, Drawing, FramesShown, Quality } from '@wonderframe/core'
+import { plateName } from '@wonderframe/core'
+import { STAGE } from '@wonderframe/standard'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { BlenderLook, BlenderLookSchema, BlenderRenderer } from '../src'
 
 const FILES = {
-  'pack/blender/shapes/__init__.py': '',
-  'pack/blender/shapes/ball.py': 'from engine import geometry\n',
-  'pack/blender/shapes/room.py': 'from engine import geometry\n',
+  'pack/resources/ball/ball.py': 'from engine import geometry\nfrom .knot import tie\n',
+  'pack/resources/ball/knot.py': '',
+  'pack/resources/ball/seams.png': 'a map',
+  'pack/resources/ball/unread.py': '',
+  'pack/resources/old-room/room.py': 'from engine import geometry\nfrom assets.shapes.ball import knot\n',
   'look/look/__init__.py': '',
   'look/look/paint.py': 'from engine.shader import Shader\n',
   'look/look/surfaces/__init__.py': '',
@@ -30,18 +33,35 @@ const LOOK = {
   guides: { lamp: null },
   lamps: null,
 }
-const catalogue = new Catalogue([] as Resource[])
-
 let copy = ''
 
 const scene = {
   id: 'one',
   name: 'stage',
-  set: { id: 'set.room', version: '1.0.0', module: 'shapes.room', options: {}, surfaces: [] },
-  cast: { ball: { id: 'thing.ball', version: '1.0.0', module: 'shapes.ball', options: {}, surfaces: ['coat'] } },
+  cast: {
+    stage: { id: 'shapes/old-room', options: {}, surfaces: {}, stand: null },
+    ball: { id: 'shapes/ball', options: {}, surfaces: { skin: 'coat' }, stand: null },
+  },
   light: 'evening',
   guide: 'lamp',
-} as unknown as StagePlan
+}
+
+const assetOf = (name: string, file: string, data: string[] = []): Asset => ({
+  form: 'blender',
+  resource: {
+    id: `shapes/${name}`,
+    folder: join(copy, 'pack/resources', name),
+    definition: { summary: name, licence: 'invented', parts: {}, surfaces: {}, data, forms: { blender: file } },
+  },
+})
+const drawingOf = (plan: object): Drawing => ({
+  kind: STAGE,
+  plan,
+  assets: {
+    'shapes/old-room': assetOf('old-room', './room.py'),
+    'shapes/ball': assetOf('ball', './ball.py', ['./seams.png']),
+  },
+})
 
 beforeEach(async () => {
   copy = await mkdtemp(join(tmpdir(), 'wonderframe-key-'))
@@ -60,19 +80,21 @@ const renderer = (look: object = LOOK) =>
     blenderPath: '/bin/echo',
     root: copy,
     enginePath: join(copy, 'renderer'),
-    assets: [{ id: 'shapes', path: join(copy, 'pack') }],
+    owners: [{ name: 'shapes', folder: join(copy, 'pack') }],
     look: new BlenderLook('invented', BlenderLookSchema.parse(look), copy),
     cacheFolder: join(copy, 'cache'),
   })
 
 const key = async (shot = scene, quality: Quality = 'final', look?: object) =>
-  (await renderer(look).identify('plates', shot, catalogue, quality)).key
+  (await renderer(look).identify('plates', drawingOf(shot), quality)).key
 const edit = async (file: string) =>
   writeFile(join(copy, file), `${await readFile(join(copy, file), 'utf8')}\n# touched\n`)
 
 test.each([
-  'pack/blender/shapes/ball.py',
-  'pack/blender/shapes/room.py',
+  'pack/resources/ball/ball.py',
+  'pack/resources/ball/knot.py',
+  'pack/resources/ball/seams.png',
+  'pack/resources/old-room/room.py',
   'renderer/engine/camera.py',
   'renderer/engine/rendering.py',
   'look/look/paint.py',
@@ -86,7 +108,8 @@ test.each([
 
 test('a change to something the shot does not use keeps its plates', async () => {
   const before = await key()
-  await writeFile(join(copy, 'pack/blender/shapes/windmill.py'), 'from engine import geometry\n')
+  await writeFile(join(copy, 'pack/resources/ball/windmill.py'), 'from engine import geometry\n')
+  await edit('pack/resources/ball/unread.py')
   await edit('renderer/engine/survey.py')
   await edit('look/look/surfaces/glass.py')
   await edit('look/look/lights/noon.py')
@@ -128,9 +151,9 @@ test('a look says which surfaces, lights and guides it lacks, all at once', () =
 
 test('undoing a change finds the old plates again', async () => {
   const before = await key()
-  const file = join(copy, 'pack/blender/shapes/ball.py')
+  const file = join(copy, 'pack/resources/ball/ball.py')
   const original = await readFile(file, 'utf8')
-  await edit('pack/blender/shapes/ball.py')
+  await edit('pack/resources/ball/ball.py')
   await writeFile(file, original)
   expect(await key()).toBe(before)
 })
@@ -141,45 +164,39 @@ test('drafts and finals never share plates', async () => {
 
 test('what was measured before is found again without measuring, and only for exactly the same thing', async () => {
   const cut = { ...scene, firstKey: -1 }
-  const drawing = { kind: STAGE, plan: cut }
+  const drawing = drawingOf(cut)
   const { kept } = renderer()
   const places = { 'ball.whole': [[0, 1, 2]] }
-  const survey = { shot: 'one', seconds: 1, anchors: {}, hidden: {} }
+  const survey = { shot: 'one', seconds: 1, parts: {}, hidden: {} }
   const ways = [
-    ['survey', 'plain', 'survey.json', survey, (plan: object) => kept.survey({ kind: STAGE, plan }, catalogue)],
-    [
-      'places',
-      'ball.whole',
-      'places.json',
-      places,
-      (plan: object) => kept.places({ kind: STAGE, plan }, catalogue, ['ball.whole']),
-    ],
+    ['survey', 'plain', 'survey.json', survey, (plan: object) => kept.survey(drawingOf(plan))],
+    ['places', 'ball.whole', 'places.json', places, (plan: object) => kept.places(drawingOf(plan), ['ball.whole'])],
   ] as const
   for (const [command, variant, file, contents, find] of ways) {
     expect(await find(cut)).toBeUndefined()
-    const { key } = await renderer().identify(command, cut, catalogue, variant)
+    const { key } = await renderer().identify(command, drawing, variant)
     const cache = await RenderCache.open(join(copy, 'cache'))
     await cache.fill({ name: `one-${command}`, key }, [file], (_, folder) =>
       cache.publish(folder, file, JSON.stringify(contents)),
     )
     expect(await find({ ...cut, fps: 12 })).toBeUndefined()
   }
-  expect(await kept.survey(drawing, catalogue)).toEqual(survey)
-  expect(await kept.places(drawing, catalogue, ['ball.whole'])).toEqual({ firstKey: -1, tracks: places })
-  expect(await kept.places(drawing, catalogue, ['ball.other'])).toBeUndefined()
+  expect(await kept.survey(drawing)).toEqual(survey)
+  expect(await kept.places(drawing, ['ball.whole'])).toEqual({ firstKey: -1, tracks: places })
+  expect(await kept.places(drawing, ['ball.other'])).toBeUndefined()
 })
 
 test('a picture is right only while nothing changed, and a final one is shown before a draft', async () => {
-  const drawing = { kind: STAGE, plan: scene }
+  const drawing = drawingOf(scene)
   const draw = async (quality: Quality, ...frames: number[]) => {
-    const { key } = await renderer().identify('plates', scene, catalogue, quality)
+    const { key } = await renderer().identify('plates', drawingOf(scene), quality)
     const cache = await RenderCache.open(join(copy, 'cache'))
     await cache.fill({ name: `one-${quality}`, key }, frames.map(plateName), async (missing, folder) => {
       for (const name of missing) await cache.publish(folder, name, `${quality} ${name}`)
     })
   }
   const shown = async () => {
-    const { source, standing } = await renderer().kept.pictures(drawing, catalogue, 3)
+    const { source, standing } = await renderer().kept.pictures(drawing, 3)
     const names = (source.data as FramesShown).shown.map((name) => name ?? '')
     const texts = await Promise.all(names.map(async (name) => name && readFile(source.files[name] ?? '', 'utf8')))
     return { names, said: texts.map((text, frame) => `${standing[frame]} ${text}`) }
@@ -189,7 +206,7 @@ test('a picture is right only while nothing changed, and a final one is shown be
   await draw('final', 1)
   const before = await shown()
   expect(before.said).toEqual(['right draft 0000.png', 'right final 0001.png', 'nearby final 0001.png'])
-  await edit('pack/blender/shapes/ball.py')
+  await edit('pack/resources/ball/ball.py')
   expect((await shown()).said).toEqual(['old draft 0000.png', 'old final 0001.png', 'old final 0001.png'])
   await draw('draft', 0)
   const after = await shown()
@@ -198,21 +215,21 @@ test('a picture is right only while nothing changed, and a final one is shown be
 })
 
 test('a version that is right now does not take the place of one that came before it', async () => {
-  const drawing = { kind: STAGE, plan: scene }
+  const drawing = drawingOf(scene)
   // Each version of the ball was drawn for one frame, and the last is the present one.
   for (const frame of [0, 1, 2]) {
-    await edit('pack/blender/shapes/ball.py')
-    const { key } = await renderer().identify('plates', scene, catalogue, 'draft')
+    await edit('pack/resources/ball/ball.py')
+    const { key } = await renderer().identify('plates', drawingOf(scene), 'draft')
     const cache = await RenderCache.open(join(copy, 'cache'))
     await cache.fill({ name: 'one-draft', key }, [plateName(frame)], (_, folder) =>
       cache.publish(folder, plateName(frame), `version ${frame}`),
     )
   }
-  await edit('pack/blender/shapes/ball.py')
-  const { key } = await renderer().identify('plates', scene, catalogue, 'draft')
+  await edit('pack/resources/ball/ball.py')
+  const { key } = await renderer().identify('plates', drawingOf(scene), 'draft')
   await (await RenderCache.open(join(copy, 'cache'))).fill({ name: 'one-draft', key }, [], async () => undefined)
   await mkdir(join(copy, 'cache/entries', `one-draft-${key}`))
-  const { source } = await renderer().kept.pictures(drawing, catalogue, 3)
+  const { source } = await renderer().kept.pictures(drawing, 3)
   const shown = (source.data as FramesShown).shown.map((name) => source.files[name ?? ''] ?? '')
   const texts = await Promise.all(shown.map((file) => readFile(file, 'utf8')))
   expect(texts).toEqual(['version 1', 'version 1', 'version 2'])

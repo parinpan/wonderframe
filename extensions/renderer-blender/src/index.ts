@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { partOf, type Renderer } from '@wonderframe/core'
 import { STAGE } from '@wonderframe/standard'
-import { BlenderRenderer } from './blender-renderer'
+import { BlenderRenderer, PYTHON } from './blender-renderer'
 import { FRAMES } from './kept-pictures'
 import { BlenderLook, BlenderLookSchema } from './look'
 
@@ -17,10 +17,11 @@ const blender: Renderer = {
   id: ID,
   draws: [STAGE],
   player: FRAMES,
-  start({ root, cacheFolder, profile, profileFolder, assets }) {
+  reads: [PYTHON],
+  start({ root, cacheFolder, profile, profileFolder, owners }) {
     const look = new BlenderLook(profile.id, partOf(profile, ID, BlenderLookSchema), profileFolder)
     const blenderPath = process.env.BLENDER_PATH || USUAL_PLACE
-    return new BlenderRenderer({ blenderPath, root, enginePath: ENGINE, cacheFolder, assets, look })
+    return new BlenderRenderer({ blenderPath, root, enginePath: ENGINE, cacheFolder, owners, look })
   },
 }
 

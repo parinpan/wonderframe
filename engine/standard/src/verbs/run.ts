@@ -1,7 +1,7 @@
 import { ControlSchema, CurveNameSchema, defineVerb, PositionSchema } from '@wonderframe/core'
 import { z } from 'zod'
 
-/** Works a control to a named position. Its contract says how long that takes and how, unless the action does. */
+/** Works a control to a named position. The action says how long that takes and how, unless the control has a default. */
 export default defineVerb({
   data: z.strictObject({
     target: ControlSchema,
@@ -11,16 +11,17 @@ export default defineVerb({
   }),
   play({ target, to, seconds, curve }, score) {
     const control = score.control(target)
-    const { seconds: usual = seconds, ease = curve } = control
-    if (usual === undefined || ease === undefined) {
+    const lasting = seconds ?? control.seconds
+    const along = curve ?? control.curve
+    if (lasting === undefined || along === undefined) {
       score.report(`"${target}" has no usual way to move, so say how many "seconds" and which "curve"`)
       return
     }
     control.move({
       frame: score.early,
-      length: score.framesFor(seconds ?? usual),
+      length: score.framesFor(lasting),
       to: control.at(to),
-      curve: score.curve(curve ?? ease),
+      curve: score.curve(along),
     })
   },
 })

@@ -1,6 +1,5 @@
 export {
   type Action,
-  AnchorSchema,
   type ControlPen,
   ControlSchema,
   type Curve,
@@ -8,6 +7,8 @@ export {
   defineVerb,
   FramingSchema,
   type Library,
+  MarkSchema,
+  PartSchema,
   type Phrase,
   PhraseSchema,
   type Place,
@@ -18,8 +19,8 @@ export {
   WordsKeySchema,
 } from './action'
 export { type Additions, AdditionsSchema, FilmAdditionsSchema } from './additions'
+export { Assembly, type Piece, type Stand, type StandChoice, standOn } from './assembly'
 export type { CaptionPhrase, Captions, CaptionWord } from './captions'
-export { Catalogue, type Driver, type Resource, ResourceSchema } from './catalogue'
 export type { Finding, ShotCheck } from './checks/shot-check'
 export type { Control } from './control-tracks'
 export {
@@ -36,13 +37,14 @@ export {
   type PlacedLabel,
   type PlacedTitle,
   plateName,
+  type ResourceUse,
   type Source,
   type Speech,
   type Track,
   type WantedPlaces,
 } from './cut'
 export type {
-  AssetPack,
+  Asset,
   Compositor,
   CompositorSession,
   Drawing,
@@ -63,6 +65,7 @@ export type {
   RenderContext,
   Renderer,
   RenderSession,
+  ResourceOwner,
   Review,
   ReviewSubject,
   SpeechRequest,
@@ -83,8 +86,9 @@ export {
   type OpenLayer,
 } from './layer-kind'
 export { dataOf, gather, type Loaded } from './loaded'
+export { type Inspection, type Level, type Meaning, type Meanings, MeaningsSchema, unlevel } from './meaning'
 export { MomentTrack, type Movement, type Report } from './moment-track'
-export { lookUp, NameSchema, splitTarget } from './names'
+export { lookUp, NameSchema, ownerOf, splitTarget } from './names'
 export { type Cue, NarrationScript } from './narration-script'
 export {
   type NarrationTrack,
@@ -109,7 +113,22 @@ export { ProductionCompiler, ProductionProblems } from './production-compiler'
 export { type Profile, ProfileSchema, partOf } from './profile'
 export { type ChosenRenderer, type Project, type ProjectChoices, ProjectSchema } from './project'
 export type { Edges, Rectangle } from './rectangle'
-export { askedTwice, filesNeeded, ShotLayers } from './shot-layers'
+export {
+  Catalogue,
+  type ControlDefinition,
+  isAbout,
+  isDressed,
+  MeaningIdSchema,
+  madeOf,
+  type Resource,
+  type ResourceDefinition,
+  ResourceIdSchema,
+  ResourceSchema,
+  type Shaped,
+  StandShape,
+} from './resource'
+export type { Assume, Assumption } from './shared-default'
+export { askedTwice, filesNeeded, type LayerContext, resourcesNeeded, ShotLayers } from './shot-layers'
 export { type Sight, shareSeen, shareShown, sightOf } from './sight'
 export { estimateSpeech } from './speech-estimate'
 export { captionArea, fitProfile, pictureArea, type Style, type StylePart } from './style'

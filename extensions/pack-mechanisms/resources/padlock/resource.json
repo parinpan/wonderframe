@@ -1,0 +1,54 @@
+{
+  "summary": "Pin-tumbler padlock cut in half: key, five pin pairs, shear line, ball latch and sprung shackle.",
+  "tags": ["lock", "key", "security", "mechanism", "engineering", "explain"],
+  "licence": "original",
+  "sources": ["https://en.wikipedia.org/wiki/Pin_tumbler_lock", "https://en.wikipedia.org/wiki/Padlock"],
+  "parts": {
+    "whole": "The lock, shackle and key",
+    "case": "The whole body, with its front half",
+    "body": "The lock itself: back half and shackle",
+    "works": "The barrel and every pin: frame this to explain",
+    "pins": "All five pin pairs",
+    "key-pins": "The pins that touch the key",
+    "driver-pins": "The sprung pins behind them",
+    "shear-line": "The edge of the barrel, marked",
+    "key": "The key",
+    "latch": "The cam and balls that hold the shackle",
+    "shackle": "The steel loop"
+  },
+  "controls": {
+    "open-case": {
+      "summary": "Swings the front half away on its hinge",
+      "positions": { "shut": 0, "open": 1 },
+      "mix": "exclusive"
+    },
+    "key": {
+      "summary": "Slides the key in from below",
+      "positions": { "out": 0, "waiting": 0.12, "in": 1 },
+      "mix": "exclusive"
+    },
+    "turn": {
+      "summary": "Turns the barrel",
+      "positions": { "home": 0, "blocked": 0.075, "open": 1 },
+      "mix": "exclusive",
+      "declare": "The blocked barrel rocks about 7 degrees, more than a real lock would, so the jam can be seen."
+    },
+    "shackle": { "summary": "Springs the shackle up", "positions": { "shut": 0, "open": 1 }, "mix": "exclusive" },
+    "swing": { "summary": "Swings the freed shackle aside", "positions": { "home": 0, "aside": 1 }, "mix": "exclusive" }
+  },
+  "options": { "key": { "values": ["right", "wrong"] } },
+  "reveals": { "case": { "cutaway": { "control": "open-case", "to": "open" } } },
+  "surfaces": {
+    "structure": "The case",
+    "structure-cut": "Where the case is sawn through",
+    "mechanism": "The barrel, the hinge, the cam and the stand's posts",
+    "mechanism-cut": "Where the barrel is sawn through",
+    "metal-bright": "The key, the shackle and the balls",
+    "metal-fine": "The springs",
+    "pair-a": "The key pins, which must not be mistaken for their drivers",
+    "pair-b": "The driver pins",
+    "attention": "The shear line",
+    "timber": "The foot of the stand"
+  },
+  "forms": { "blender": "./padlock.py" }
+}

@@ -1,6 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { AssetLibrary, finishedProjects, Installed, ProjectFolder, workspace } from '@wonderframe/cli'
+import { finishedProjects, Installed, ProjectFolder, ResourceLibrary, workspace } from '@wonderframe/cli'
 import { ProfileSchema } from '@wonderframe/core'
 import { describe, expect, test } from 'vitest'
 import { exists, LAYERS, livingProjects, movementFiles, packages, playerFiles, ROOT, textFiles } from './repository'
@@ -12,11 +12,12 @@ import {
   foreignPython,
   loops,
   mentions,
+  type OwnWords,
   ownedNames,
   reachingMovements,
   reachingPictures,
   rememberingPictures,
-  styledAssets,
+  styledResources,
   thinkingWhileDrawing,
 } from './rules'
 
@@ -51,6 +52,24 @@ const READABLE = /\.(ts|tsx|py|md|json|toml|example)$|pre-commit$/
 const living = await livingProjects(all)
 const open = (id: string) => new Installed(workspace).open(new ProjectFolder(id))
 
+/** `extensions/pack-tea/resources/cup`, for each there is. */
+async function resourceFolders(): Promise<string[]> {
+  const definitions = await textFiles(LAYERS, /^[^/]+\/[^/]+\/resources\/[^/]+\/resource\.json$/)
+  return definitions.map(({ path }) => path.replace('/resource.json', ''))
+}
+
+async function wordsOfPacks(): Promise<OwnWords[]> {
+  const definitions = await textFiles(['extensions'], /^extensions\/pack-[^/]+\/resources\/[^/]+\/resource\.json$/)
+  return definitions.map(({ path, text }) => {
+    const [pack = '', rest = ''] = path.split('/resources/')
+    return { pack, words: [rest.replace('/resource.json', ''), ...Object.keys(JSON.parse(text).parts ?? {})] }
+  })
+}
+
+function ownerOf(resource: string): string {
+  return (resource.split('/')[1] ?? '').replace(/^pack-/, '')
+}
+
 describe('dependencies point one way', () => {
   test('between packages, and never in a circle', () => {
     expect(forbiddenDependencies(all)).toEqual([])
@@ -62,10 +81,12 @@ describe('dependencies point one way', () => {
   })
 
   test('in Python too', async () => {
-    const packs = await Promise.all(living.map(async (id) => (await open(id)).assets.map((pack) => pack.id)))
-    const files = await textFiles(['profiles', ...living.map((id) => `projects/${id}/assets`)], /\.py$/)
-    expect(files.length).toBeGreaterThan(0)
-    expect(foreignPython(files, new Set(['engine', 'look', ...packs.flat()]))).toEqual([])
+    const films = living.map((id) => `projects/${id}`)
+    const files = (await textFiles(['extensions', 'profiles', ...films], /\.py$/)).filter(
+      ({ path }) => !path.startsWith('extensions/renderer-'),
+    )
+    expect(files.length).toBeGreaterThan(5)
+    expect(foreignPython(files, all)).toEqual([])
   })
 })
 
@@ -106,7 +127,7 @@ describe('shared code and documents belong to no film and no look', () => {
   test('they name no project and no profile', async () => {
     const files = (await textFiles(SHARED_WORDS, READABLE)).filter(({ path }) => !WRITTEN_BY_OTHERS.test(path))
     expect(files.length).toBeGreaterThan(80)
-    expect(mentions(files, ownedNames(all))).toEqual([])
+    expect(mentions(files, ownedNames(all), await wordsOfPacks())).toEqual([])
   })
 
   test('they choose no colour', async () => {
@@ -148,14 +169,28 @@ describe('every project', () => {
     expect(await exists(join(ROOT, 'projects', folder, 'CLAUDE.md'))).toBe(true)
   })
 
-  test.each(living.map((id) => [id]))('%s makes every choice, and its assets are described as they are', async (id) => {
-    const { assets } = await open(id)
-    expect((await new AssetLibrary(assets).read()).all.length).toBeGreaterThan(0)
+  test.each(living.map((id) => [id]))('%s makes every choice', async (id) => {
+    expect((await open(id)).owners.map(({ name }) => name)).toContain(id)
   })
 
-  test.each(living.map((id) => [id]))('%s is data, and lets its profile choose how it looks', async (id) => {
+  test.each(living.map((id) => [id]))('%s is data', async (id) => {
     expect(codeInFilm(await textFiles([`projects/${id}`], CODE))).toEqual([])
-    expect(styledAssets(await textFiles([`projects/${id}/assets`], CODE))).toEqual([])
+  })
+})
+
+describe('every resource, whoever owns it', () => {
+  test('is defined as a resource must be', async () => {
+    const folders = await resourceFolders()
+    expect(folders.length).toBeGreaterThan(2)
+    const owners = new Map(folders.map((folder) => [ownerOf(folder), join(ROOT, folder, '../..')]))
+    const library = new ResourceLibrary([...owners].map(([name, folder]) => ({ name, folder })))
+    expect((await library.load(await library.ids())).missing).toEqual([])
+  })
+
+  test('lets a profile choose how it looks', async () => {
+    const files = (await textFiles(LAYERS, CODE)).filter(({ path }) => /^[^/]+\/[^/]+\/resources\//.test(path))
+    expect(files.length).toBeGreaterThan(2)
+    expect(styledResources(files)).toEqual([])
   })
 })
 
@@ -274,18 +309,34 @@ describe('these rules notice what they are for', () => {
     expect(rememberingPictures(file(innocent))).toEqual([])
   })
 
-  test('an asset that reaches for a look', () => {
-    const file = {
-      path: 'projects/tea/assets/blender/tea_assets/cup.py',
-      text: 'from engine import geometry\nfrom dusk import palette\n',
+  test('a resource that reaches for a look or for somebody it never declared, and a look that reaches for one', () => {
+    const pack = (folder: string, dependencies: string[] = []) =>
+      ({ ...blank, layer: 'extensions', folder, name: `@wonderframe/${folder}`, dependencies }) as const
+    const known = [pack('pack-tea', ['@wonderframe/pack-old-cups']), pack('pack-old-cups'), pack('pack-milk'), look]
+    const importing = (path: string, module: string) =>
+      foreignPython([{ path, text: `import bpy\nfrom ${module} import x\n` }], known)
+    const pot = 'extensions/pack-tea/resources/pot/pot.py'
+    for (const module of ['look', 'look.paint', 'assets.milk.jug', 'assets.tea_time.pot']) {
+      expect(importing(pot, module), module).toHaveLength(1)
     }
-    expect(foreignPython([file], new Set(['engine', 'dusk', 'tea_assets']))).toEqual([expect.stringContaining('dusk')])
-    expect(styledAssets([file])).toHaveLength(1)
+    for (const module of ['engine', 'assets.tea.lid', 'assets.old_cups.cup.cup', '.lid', 'lookup']) {
+      expect(importing(pot, module), module).toEqual([])
+    }
+    expect(importing('profiles/night-shift/blender/look/paint.py', 'assets.tea.pot')).toHaveLength(1)
+    expect(styledResources([{ path: pot, text: 'palette.sky' }])).toHaveLength(1)
+  })
+
+  test('but a pack may say what its own resources and their parts are called, and nobody else may', () => {
+    const text = 'A tea pot'
+    const resources = [{ pack: 'extensions/pack-drinks', words: ['tea'] }]
+    expect(mentions([{ path: 'extensions/pack-drinks/x.json', text }], ownedNames([film]), resources)).toEqual([])
+    expect(mentions([{ path: 'extensions/pack-drinks-2/x.json', text }], ['tea'], resources)).toHaveLength(1)
+    expect(mentions([{ path: 'docs/x.md', text }], ['tea'], resources)).toHaveLength(1)
   })
 
   test('a colour, or code in a film, where none belongs', () => {
     expect(colours([{ path: 'a.ts', text: "fill: '#ff8800'" }])).toHaveLength(1)
     expect(codeInFilm([{ path: 'projects/tea/production.ts', text: '' }])).toHaveLength(1)
-    expect(codeInFilm([{ path: 'projects/tea/assets/blender/tea_assets/cup.py', text: '' }])).toEqual([])
+    expect(codeInFilm([{ path: 'projects/tea/resources/cup/cup.py', text: '' }])).toEqual([])
   })
 })

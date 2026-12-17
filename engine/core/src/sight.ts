@@ -4,23 +4,23 @@ import type { Edges, Rectangle } from './rectangle'
 /** What a viewer could see of one shot: every part that anyone measured, in pixels of the whole picture. */
 export interface Sight {
   /** On every frame. Null where it cannot be seen at all. */
-  readonly anchors: Readonly<Record<string, readonly (Edges | null)[]>>
+  readonly parts: Readonly<Record<string, readonly (Edges | null)[]>>
   /** Frames, and the share of it that something else in its own layer covers. */
   readonly hidden: Readonly<Record<string, readonly (readonly [frame: number, share: number])[]>>
 }
 
 /** Puts together what each layer showed, whoever measured it. `surveys` is by layer. */
 export function sightOf(shot: CutShot, surveys: Readonly<Record<string, Sight>>): Sight {
-  const anchors: Record<string, (Edges | null)[]> = {}
+  const parts: Record<string, (Edges | null)[]> = {}
   const hidden: Record<string, Sight['hidden'][string]> = {}
   for (const { name, area, content } of shot.layers) {
     const survey = surveys[name]
-    for (const [part, boxes] of Object.entries({ ...content.parts, ...survey?.anchors })) {
-      anchors[part] = boxes.map((box) => box && moved(box, area))
+    for (const [part, boxes] of Object.entries({ ...content.parts, ...survey?.parts })) {
+      parts[part] = boxes.map((box) => box && moved(box, area))
     }
     Object.assign(hidden, survey?.hidden)
   }
-  return { anchors, hidden }
+  return { parts, hidden }
 }
 
 const SAMPLES = 8

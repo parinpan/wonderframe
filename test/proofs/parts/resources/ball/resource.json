@@ -1,0 +1,13 @@
+{
+  "summary": "A furry ball that spins and hops.",
+  "tags": ["invented"],
+  "licence": "invented",
+  "parts": { "whole": "The ball" },
+  "marks": { "top": "The top of the ball" },
+  "controls": {
+    "spin": { "summary": "Once around", "positions": { "home": 0, "around": 1 }, "mix": "add" },
+    "hop": { "summary": "Off the table", "positions": { "down": 0, "up": 1 }, "mix": "exclusive" }
+  },
+  "surfaces": { "structure": "Its coat" },
+  "forms": { "blender": "./ball.py" }
+}

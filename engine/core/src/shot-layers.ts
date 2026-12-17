@@ -1,12 +1,13 @@
 import { z } from 'zod'
-import type { Catalogue, Driver } from './catalogue'
 import type { Control } from './control-tracks'
 import type { GivenFile, LayerKind, LayerSettingWith, OpenLayer } from './layer-kind'
 import type { Loaded } from './loaded'
 import type { Report } from './moment-track'
-import { lookUp, splitTarget } from './names'
+import { lookUp, ownerOf } from './names'
 import { type Layer, LayerSchema, type Shot } from './production'
 import type { Rectangle } from './rectangle'
+import type { Catalogue } from './resource'
+import type { Assume } from './shared-default'
 import { type Style, wholePicture } from './style'
 
 /** One layer of a shot, ready for beats to write to. */
@@ -23,15 +24,16 @@ export interface LayerContext {
   readonly loaded: Pick<Loaded, 'layers'>
   /** The film's own files, read beforehand. */
   readonly files: Readonly<Record<string, GivenFile>>
+  /** Told of every shared default that a film leans on. */
+  readonly assume: Assume
 }
 
 /** Every layer has it, so a fade needs no code. No film-maker's taste is in it, so it has no usual speed. */
-const OPACITY: Driver = {
+const OPACITY: Omit<Control, 'target'> = {
   summary: 'From clear to solid',
   positions: { hidden: 0, shown: 1 },
-  start: 'shown',
+  rest: 'shown',
   mix: 'multiply',
-  declare: '',
 }
 const SMALLEST_PX = 2
 
@@ -59,12 +61,12 @@ export class ShotLayers {
   }
 
   get controls(): Control[] {
-    return this.all.flatMap(({ name, open }) => [{ target: opacityOf(name), driver: OPACITY }, ...open.controls])
+    return this.all.flatMap(({ name, open }) => [{ ...OPACITY, target: opacityOf(name) }, ...open.controls])
   }
 
   /** The layer that has a part or a control. */
   having(target: string): PlacedLayer | undefined {
-    return this.owners.get(splitTarget(target)[0])
+    return this.owners.get(ownerOf(target))
   }
 
   requirePart(target: string): void {
@@ -104,7 +106,7 @@ export class ShotLayers {
       look,
     }: { readonly name: string; readonly area: Rectangle; readonly look: unknown },
   ): OpenLayer | undefined {
-    const { catalogue, style, files } = this.context
+    const { catalogue, style, files, assume } = this.context
     const setting: LayerSettingWith<unknown> = {
       name,
       // Neither may hold a dot, so no two layers share an id.
@@ -115,9 +117,12 @@ export class ShotLayers {
       catalogue,
       file: (path) => lookUp(files, path),
       report: this.report,
+      assume,
     }
     try {
       const open = kind.open(data, setting)
+      const vague = open.controls.find(({ positions, mix }) => !(positions && mix))
+      if (vague) throw new Error(`its control "${vague.target}" does not say its "positions" and "mix"`)
       for (const target of notItsOwn(name, open)) {
         this.report(`the layer "${name}" offers "${target}", which is not its to offer`)
       }
@@ -133,12 +138,28 @@ export class ShotLayers {
 function notItsOwn(name: string, { controls, members, parts }: OpenLayer): string[] {
   const own = [name, ...members]
   const offered = [...controls.map(({ target }) => target), ...parts]
-  return offered.filter((target) => target === opacityOf(name) || !own.includes(splitTarget(target)[0]))
+  return offered.filter((target) => target === opacityOf(name) || !own.includes(ownerOf(target)))
 }
 
 /** What a kind of layer may not ask for, because every layer says it and the engine reads it. */
 export function askedTwice({ data }: LayerKind): string[] {
   return Object.keys(data.shape).filter((field) => Object.hasOwn(LayerSchema.shape, field))
+}
+
+/** The resources that a film's layers name, so that only those are read. `bound` is what its profile answers a meaning with. */
+export function resourcesNeeded(
+  shots: readonly Shot[],
+  { layers }: Pick<Loaded, 'layers'>,
+  bound: Readonly<Record<string, string>>,
+): string[] {
+  const needed = shots.flatMap((shot) =>
+    shot.layers.flatMap((layer) => {
+      const kind = layers.get(layer.kind)
+      const checked = kind?.data.safeParse(toldTo(layer))
+      return checked?.success ? (kind?.uses?.(checked.data, (meaning) => lookUp(bound, meaning)) ?? []) : []
+    }),
+  )
+  return [...new Set(needed)].sort()
 }
 
 /** The film's own files that its layers need, so that they can be read before anything is worked out. */

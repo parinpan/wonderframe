@@ -17,15 +17,16 @@ export const OwnedNameSchema = z.string().regex(/^([a-z][a-z0-9-]*\/)?[a-z][a-z0
 export const ActionSchema = z.looseObject({ verb: OwnedNameSchema }).meta({ id: 'Action' })
 export type Action = z.infer<typeof ActionSchema>
 
-/** `gate.bolt`: a cast member and one of its anchors or controls. */
-const TargetSchema = z.string().regex(/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/, 'use cast-member.name')
+/** `gate.bolt`: a cast member and one of its parts or controls. What it contains has longer names. */
+const TargetSchema = z.string().regex(/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/, 'use cast-member.name')
 
 /*
  * Names that depend on the project, for verbs to use in their own data. Each has an id, so that `wf check` can write
  * a schema in which an editor offers the ones that exist.
  */
-export const AnchorSchema = TargetSchema.meta({ id: 'Anchor' })
+export const PartSchema = TargetSchema.meta({ id: 'Part' })
 export const ControlSchema = TargetSchema.meta({ id: 'Control' })
+export const MarkSchema = TargetSchema.meta({ id: 'Mark' })
 export const PositionSchema = NameSchema.meta({ id: 'Position' })
 export const FramingSchema = NameSchema.meta({ id: 'Framing' })
 export const WordsKeySchema = NameSchema.meta({ id: 'WordsKey' })
@@ -46,7 +47,7 @@ export type Place = readonly [x: number, y: number, z: number]
 export interface ControlPen {
   /** How long a move takes when nobody says, and along which curve. Not every control has a usual way. */
   readonly seconds: number | undefined
-  readonly ease: string | undefined
+  readonly curve: string | undefined
   /** Where one of its named positions is. */
   at(position: string): number
   /** Goes there from wherever it was left. One at a time: the next may not begin before this has finished. */

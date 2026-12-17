@@ -1,4 +1,4 @@
-import { AnchorSchema, defineVerb, type Place, type Score, type ValueAt, WordsKeySchema } from '@wonderframe/core'
+import { defineVerb, PartSchema, type Place, type Score, type ValueAt, WordsKeySchema } from '@wonderframe/core'
 import { snapWith } from '@wonderframe/standard'
 import { z } from 'zod'
 
@@ -133,7 +133,7 @@ export const watchWith = (noise: Noise) =>
   defineVerb({
     data: z.strictObject({
       who: Who,
-      on: AnchorSchema,
+      on: PartSchema,
       stands: z.tuple([z.number(), z.number()]),
       facing: z.number(),
       nod: z.number(),

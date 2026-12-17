@@ -1,6 +1,14 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
-import type { Compositor, FilmIngredients, Profile, Project, Renderer, Resource, Survey } from '@wonderframe/core'
+import type {
+  Compositor,
+  FilmIngredients,
+  Profile,
+  Project,
+  Renderer,
+  ResourceDefinition,
+  Survey,
+} from '@wonderframe/core'
 import { stagePlanOf } from '@wonderframe/standard'
 import { InstalledLibrary } from '../../src/installed-library'
 
@@ -8,33 +16,35 @@ const STANDARD = resolve(import.meta.dirname, '../../../standard')
 const standard = JSON.parse(await readFile(join(STANDARD, 'package.json'), 'utf8'))
 
 /** A subject nobody has made a film about, so nothing here can lean on one that exists. */
-const KETTLE: Resource = {
-  id: 'thing.kettle',
-  kind: 'thing',
-  version: '1.0.0',
-  status: 'provisional',
+const KETTLE = {
   summary: 'A kettle',
   tags: ['tea'],
-  module: 'kettle',
-  anchors: { whole: 'All of it', lid: 'The lid' },
-  drivers: {
+  licence: 'invented',
+  parts: { whole: 'All of it', lid: 'The lid' },
+  controls: {
     lid: {
       summary: 'Lifts',
       positions: { on: 0, off: 1 },
-      start: 'on',
-      seconds: 0.5,
-      ease: 'settle',
       mix: 'exclusive',
-      declare: '',
+      default: {
+        start: 'on',
+        seconds: 0.5,
+        curve: 'settle',
+        because: 'It is how lids are lifted.',
+        approved: '2026-12-17',
+      },
     },
   },
-  options: {},
-  reveals: {},
-  slots: {},
-  data: [],
-  sources: [],
-}
-const KITCHEN: Resource = { ...KETTLE, id: 'set.kitchen', kind: 'set', anchors: {}, drivers: {} }
+  surfaces: {},
+  forms: { sketch: './kettle.txt' },
+} satisfies ResourceDefinition
+const KITCHEN = {
+  summary: 'A kitchen',
+  licence: 'invented',
+  parts: {},
+  surfaces: {},
+  forms: { sketch: './kitchen.txt' },
+} satisfies ResourceDefinition
 
 export const FORMAT = {
   id: 'square',
@@ -93,23 +103,25 @@ export function renderer(rendered: string[] = []): Renderer {
   return {
     id: 'stand-in',
     draws: ['stage'],
+    reads: ['sketch'],
     player: 'frames',
     start: () => ({
-      describe: async () => [KETTLE, KITCHEN],
       survey: async (drawing): Promise<Survey> => {
         const { id, cast, durationInFrames } = stagePlanOf(drawing)
         const every = Array.from({ length: durationInFrames }, (): [number, number, number, number] => [
           300, 300, 700, 700,
         ])
-        const names = Object.keys(cast).flatMap((alias) => [`${alias}.whole`, `${alias}.lid`])
+        const names = Object.keys(cast)
+          .filter((alias) => alias !== 'stage')
+          .flatMap((alias) => [`${alias}.whole`, `${alias}.lid`])
         return {
           shot: id,
           seconds: 0,
-          anchors: Object.fromEntries(names.map((name) => [name, every])),
+          parts: Object.fromEntries(names.map((name) => [name, every])),
           hidden: Object.fromEntries(names.map((name) => [name, [[0, 0]]])),
         }
       },
-      draw: async (drawing, _, quality, frames) => {
+      draw: async (drawing, quality, frames) => {
         rendered.push(`${stagePlanOf(drawing).id} ${quality} ${frames.length}`)
         return { player: 'frames', files: {}, isKept: true, data: null }
       },
@@ -135,8 +147,8 @@ export function compositor(received: FilmIngredients[] = []): Compositor {
 
 const STAGE = {
   kind: 'stage',
-  set: { id: 'set.kitchen' },
-  cast: { kettle: { id: 'thing.kettle' } },
+  set: { id: 'tea/kitchen' },
+  cast: { kettle: { id: 'tea/kettle' } },
   camera: { on: 'kettle.whole', framing: 'any' },
   light: 'none',
   lightFor: 'kettle.whole',
@@ -172,7 +184,10 @@ const PRODUCTION = {
 const FILES = {
   'production.json': JSON.stringify(PRODUCTION),
   'words/en.json': JSON.stringify({ boil: 'Lift the {lid}lid.', lid: 'The lid' }),
-  'assets/models/kettle.txt': 'a kettle',
+  'resources/kettle/resource.json': JSON.stringify(KETTLE),
+  'resources/kettle/kettle.txt': 'a kettle',
+  'resources/kitchen/resource.json': JSON.stringify(KITCHEN),
+  'resources/kitchen/kitchen.txt': 'a kitchen',
 }
 
 /** Writes a complete project on an invented subject, and returns the choices it makes. */
@@ -191,7 +206,9 @@ export async function makeProject(root: string, choices: Partial<Project> = {}):
     renderers: [{ name: 'stand-in', part: renderer() }],
     compositor: compositor(),
     narrator: null,
-    assets: [{ id: 'models', path: join(path, 'assets') }],
+    owners: [{ name: 'tea', folder: path }],
+    meanings: {},
+    vocabulary: {},
     reviews: [],
     library: await InstalledLibrary.open([{ owner: null, folder: STANDARD, adds: standard.wonderframe }], 'stand-in'),
     players: {},

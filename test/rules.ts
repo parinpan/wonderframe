@@ -62,16 +62,7 @@ export function escapingImports(files: readonly TextFile[]): string[] {
 }
 
 /** What may be called in the engine by what only plays its values: names, and ways to read. None decides a picture. */
-const HELPERS = [
-  'plateName',
-  'SurveySchema',
-  'ResourceSchema',
-  'STAGE',
-  'stagePlanOf',
-  'partOf',
-  'lookUp',
-  'NameSchema',
-]
+const HELPERS = ['plateName', 'SurveySchema', 'STAGE', 'stagePlanOf', 'partOf', 'lookUp', 'NameSchema']
 const ENGINE = /^.*@wonderframe\/(core|standard).*$/gm
 const TYPES_ONLY = /^(import|export) type /
 const NAMED_IMPORT = /^import \{([^}]*)\} from '@wonderframe\/(?:core|standard)'$/
@@ -95,16 +86,27 @@ export function thinkingWhileDrawing(files: readonly TextFile[]): string[] {
   })
 }
 
-/** Python in an asset pack or a look that imports anything of ours besides the renderer's engine and itself. */
-export function foreignPython(files: readonly TextFile[], ours: ReadonlySet<string>): string[] {
+/**
+ * Python of ours that a resource or a look may not import. A resource may use the renderer's engine, itself, its
+ * owner's other resources and those of packs its owner declares, never a look. A look may use the engine and itself.
+ */
+export function foreignPython(files: readonly TextFile[], packages: readonly Package[]): string[] {
   return files.flatMap(({ path, text }) => {
-    const parts = path.split('/')
-    const own = parts[parts.indexOf('blender') + 1]
-    return [...text.matchAll(/^[ \t]*(?:from|import)[ \t]+(\w+)/gm)]
+    const [layer = '', folder = '', inside] = path.split('/')
+    const { dependencies = [] } = packages.find((each) => each.layer === layer && each.folder === folder) ?? {}
+    const owners = [folder, ...dependencies.map((name) => name.replace('@wonderframe/', ''))].map(ownerOf)
+    const mayUse = inside === 'resources' ? ['engine', ...owners.map((owner) => `assets.${owner}`)] : ['engine', 'look']
+    return [...text.matchAll(/^[ \t]*(?:from|import)[ \t]+([\w.]+)/gm)]
       .map(([, module = '']) => module)
-      .filter((module) => ours.has(module) && module !== own && module !== 'engine')
+      .filter((module) => /^(engine|look|assets)\b/.test(module))
+      .filter((module) => !mayUse.some((name) => module === name || module.startsWith(`${name}.`)))
       .map((module) => `${path} imports ${module}`)
   })
+}
+
+/** How Python spells the owner of resources. */
+function ownerOf(folder: string): string {
+  return folder.replace(/^(pack|profile)-/, '').replaceAll('-', '_')
 }
 
 /**
@@ -120,14 +122,30 @@ export function ownedNames(packages: readonly Package[]): string[] {
     })
 }
 
+/** Words that a pack may say, whoever else they belong to: what its resources and their parts are called. */
+export interface OwnWords {
+  /** Such as `extensions/pack-tea`. */
+  readonly pack: string
+  readonly words: readonly string[]
+}
+
 /** Where a name is used, however it is spelled: `night-workshop`, `night_workshop`, `nightWorkshop`. */
-export function mentions(files: readonly TextFile[], names: readonly string[]): string[] {
+export function mentions(
+  files: readonly TextFile[],
+  names: readonly string[],
+  allowed: readonly OwnWords[] = [],
+): string[] {
+  const spell = (name: string) => name.toLowerCase().replace(/[_ ]/g, '-')
+  const isOwn = (path: string, name: string) =>
+    allowed.some(({ pack, words }) => path.startsWith(`${pack}/`) && words.includes(spell(name)))
   const spellings = names.map((name) => ({
     name,
     pattern: new RegExp(`(?<![a-z])${name.split(/[-_ ]/).join('[-_ ]?')}s?(?![a-z])`, 'i'),
   }))
   return files.flatMap(({ path, text }) =>
-    spellings.filter(({ pattern }) => pattern.test(text)).map(({ name }) => `${path} mentions "${name}"`),
+    spellings
+      .filter(({ name, pattern }) => pattern.test(text) && !isOwn(path, name))
+      .map(({ name }) => `${path} mentions "${name}"`),
   )
 }
 
@@ -136,14 +154,14 @@ export function colours(files: readonly TextFile[]): string[] {
   return files.filter(({ text }) => /#[0-9a-f]{6}\b|\brgba?\(/i.test(text)).map(({ path }) => path)
 }
 
-/** Assets that decide how a surface looks, rather than what it is for. */
-export function styledAssets(files: readonly TextFile[]): string[] {
+/** Resources that decide how a surface looks, rather than what it is for. */
+export function styledResources(files: readonly TextFile[]): string[] {
   return files.filter(({ text }) => /srgb|#[0-9a-f]{6}\b|palette|ShaderNode/i.test(text)).map(({ path }) => path)
 }
 
-/** A film is data. Only its own assets, verbs and curves are written in a programming language. */
+/** A film is data. Only its own resources, verbs and curves are written in a programming language. */
 export function codeInFilm(files: readonly TextFile[]): string[] {
-  return files.map(({ path }) => path).filter((path) => !['assets', 'code'].includes(path.split('/')[2] ?? ''))
+  return files.map(({ path }) => path).filter((path) => !['resources', 'code'].includes(path.split('/')[2] ?? ''))
 }
 
 /** What a verb, a curve or a kind of layer may be made of. */

@@ -42,27 +42,23 @@ type Tracks = Readonly<Record<string, readonly number[]>>
 const controlOf = (joint: string) => joint.toLowerCase().replace(/[._]/g, '-')
 
 const puppet = (joints: Tracks): Resource => ({
-  id: 'test.puppet',
-  kind: 'puppet',
-  version: '1.0.0',
-  status: 'provisional',
-  summary: 'Only its joints',
-  tags: [],
-  module: 'none',
-  anchors: { whole: 'All of it', moon: 'Something to watch' },
-  drivers: Object.fromEntries(
-    Object.keys(joints).map((joint) => {
-      const isSize = joint.includes('scale')
-      const mix = isSize ? ('multiply' as const) : ('add' as const)
-      const positions = { rest: isSize ? 1 : 0 }
-      return [controlOf(joint), { summary: '', positions, start: 'rest', seconds: 1, ease: 'settle', mix, declare: '' }]
-    }),
-  ),
-  options: {},
-  reveals: {},
-  slots: {},
-  data: [],
-  sources: [],
+  id: 'test/puppet',
+  folder: '/test/resources/puppet',
+  definition: {
+    summary: 'Only its joints',
+    licence: 'invented',
+    parts: { whole: 'All of it', moon: 'Something to watch' },
+    controls: Object.fromEntries(
+      Object.keys(joints).map((joint) => {
+        const isSize = joint.includes('scale')
+        const mix = isSize ? ('multiply' as const) : ('add' as const)
+        const start = { start: 'rest', because: 'Nothing moves it yet.', approved: '2026-12-17' }
+        return [controlOf(joint), { summary: '', positions: { rest: isSize ? 1 : 0 }, mix, default: start }]
+      }),
+    ),
+    surfaces: {},
+    forms: { none: './none' },
+  },
 })
 
 const recorded =
@@ -95,8 +91,8 @@ function play({ joints, frames, words, beats, verbs, places }: Scene): Tracks {
   }
   const stage = {
     kind: 'stage',
-    set: { id: 'test.puppet' },
-    cast: { pip: { id: 'test.puppet' }, orrery: { id: 'test.puppet' } },
+    set: { id: 'test/puppet' },
+    cast: { pip: { id: 'test/puppet' }, orrery: { id: 'test/puppet' } },
     camera: { on: 'pip.whole', framing: 'wide' },
     light: 'none',
     lightFor: 'pip.whole',

@@ -17,7 +17,7 @@ projects/<id>/
   production.json    shots
   words/en.json      everything said or written
   pictures/          drawings and photos, if it has any
-  assets/            models and sets, if it has its own
+  resources/         models and sets that only it could want, if it has any
 ```
 
 ```json
@@ -47,8 +47,8 @@ Names are folders: the renderer `"blender"` is `extensions/renderer-blender`, an
   "layers": [
     {
       "kind": "stage",
-      "set": { "id": "set.kitchen" },
-      "cast": { "kettle": { "id": "thing.kettle", "options": { "size": "small" } } },
+      "set": { "fits": "staging/tabletop" },
+      "cast": { "kettle": { "id": "kitchenware/kettle", "options": { "size": "small" } } },
       "camera": { "on": "kettle.whole", "framing": "wide" },
       "light": "interior",
       "lightFor": "kettle.whole",
@@ -56,10 +56,11 @@ Names are folders: the renderer `"blender"` is `extensions/renderer-blender`, an
       "creep": "none"
     }
   ],
+  "begin": { "kettle.lid": "on" },
   "beats": [
     {
       "cue": "lid",
-      "actions": [{ "verb": "run", "target": "kettle.lid", "to": "off" }],
+      "actions": [{ "verb": "run", "target": "kettle.lid", "to": "off", "seconds": 0.6, "curve": "settle" }],
       "note": "It must clear the steam."
     }
   ]
@@ -77,6 +78,15 @@ Names are folders: the renderer `"blender"` is `extensions/renderer-blender`, an
 | `camera`   | `on`, `framing`           | Travels to a new view                                            |
 | `write`    | `words`, `at`, `seconds`  | Writes words on their own, at the `top`, `middle` or `bottom`    |
 
+### Who is on the stage
+
+- **`set` and each of the `cast`** are resources, by `id`: `kitchenware/kettle` is the kettle of whoever owns `kitchenware`, which is a pack, the film's profile, or the film itself. `npm run wf resources <project>` lists what the film may use, and what each offers.
+- **By meaning instead**, with `fits`: `staging/tabletop` is a level place to put things, and each profile answers with its own. Then a film works in any look that answers. What only one answer can be asked goes in `options`, by its id: `"options": { "somebodys-look/workbench": { "lamp": "on" } }`.
+- **Somewhere of its own:** `at`, `turn` in degrees, and `size`. `"on": "stage.hook"` puts something on a mark of another, and it moves along.
+- **`begin`** says where each control is when the shot opens, such as `"kettle.lid": "on"`.
+
+**What nobody states is an error**, unless the resource has a default for it. Such a default has a reason, and a date on which the owner approved it. Drafts may use one without, and say so. A final refuses.
+
 A stage must also say these. `none` is an answer, but silence is not:
 
 | Field      | Is                                                                                    |
@@ -86,7 +96,7 @@ A stage must also say these. `none` is an answer, but silence is not:
 | `guide`    | Which of the profile's ways to draw the eye follows `attend`, such as a lamp          |
 | `creep`    | Which of the profile's slow approaches the camera makes, from the first frame to last |
 
-All but `attend` may say how many `seconds` they take, and `run` which `curve` it follows: `settle`, `cruise`, `snap`, or one that somebody added.
+All but `attend` may say how many `seconds` they take, and `run` and `reveal` which `curve` they follow: `settle`, `cruise`, `snap`, or one that somebody added. A control has no usual speed unless its resource says so.
 
 A stage's camera has controls too, such as `stage.orbit` and `stage.distance`. They move it around the view it has, and only a verb that layers movement can use them.
 
@@ -243,18 +253,62 @@ export default function BarPlayer({ data, frame, size }: PlayerProps) {
 
 `test/proofs/support/gauges.ts` has the layer that goes with it.
 
-## Add an asset
+## Add a resource
 
-A film's assets are in its `assets/` folder. What goes inside depends on the renderer; see its README. Every resource publishes a contract:
+A model, a set or a prop is a folder `resources/<name>/`, in whatever owns it. For one film, that is the film. For one look, the profile. For any look, a pack. Its name is then `<owner>/<name>`. Moving one later means moving its folder.
 
-- **anchors**: named parts. They follow the parts, so they cannot drift.
-- **controls**: usually 0 to 1, with named positions. One that several movements may share says `mix`: `add` or `multiply`.
-- **slots**: what each surface is _for_, in the asset's own words. The profile decides how it looks.
-- **data** and **sources**.
+```
+extensions/pack-kitchenware/resources/kettle/
+  resource.json   what it is, whoever draws it
+  kettle.py       one way to draw it
+```
 
-Make impossible states impossible: an asset should raise an error rather than show something that could not happen.
+```json
+{
+  "summary": "A kettle with a lid that lifts.",
+  "tags": ["kitchen"],
+  "licence": "original",
+  "parts": { "whole": "All of it", "lid": "The lid" },
+  "marks": { "spout": "The end of the spout" },
+  "controls": {
+    "lid": { "summary": "Lifts the lid off", "positions": { "on": 0, "off": 1 }, "mix": "exclusive" }
+  },
+  "options": { "size": { "values": ["small", "large"] } },
+  "surfaces": { "metal-bright": "The body", "timber": "The handle" },
+  "forms": { "blender": "./kettle.py" }
+}
+```
 
-Then run `npm run wf resources <project> -- --refresh`.
+| Field      | Is                                                                                                                                  |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `parts`    | What a film may point at, light or follow                                                                                           |
+| `marks`    | Where something else may stand, and move along                                                                                      |
+| `controls` | What a film may move, by named positions. `mix` says whether movements may share it: `exclusive`, `add` or `multiply`               |
+| `options`  | What a film must choose before it is built                                                                                          |
+| `surfaces` | What each surface is _for_. The profile decides how that looks, so a resource never picks a colour                                  |
+| `reveals`  | How `reveal` opens a part: the control, and the position to run it to                                                               |
+| `fits`     | What it claims to mean, such as `staging/tabletop`. It is built by itself and measured, and a false claim stops the film            |
+| `contains` | Others it is built from, each on one of its marks. Their parts go by longer names: `trolley.kettle.lid`                             |
+| `data`     | Every other file it opens                                                                                                           |
+| `forms`    | Ways to draw it, and the file for each. A renderer takes the first it can read; its README says which, and what must be in the file |
+
+`summary`, `licence`, `parts`, `surfaces` and `forms` must be there.
+
+- **The definition is a promise.** Whoever draws it compares it with what was really built, and stops at any part, mark, control or surface that differs.
+- **Make impossible states impossible:** raise an error rather than show something that could not happen.
+- **A default needs a reason and the owner's approval,** in a control or an option: `"default": { "value": "small", "because": "...", "approved": null }`. Numbers that were right in one film belong in that film.
+
+**To dress somebody's resource** for one look, name it under `from`, and say only what differs. It has no shape of its own, and cannot dress something that is dressed already:
+
+```json
+{
+  "summary": "The kettle, in this look's tired enamel.",
+  "licence": "original",
+  "from": "kitchenware/kettle",
+  "options": { "size": "small" },
+  "surfaces": { "metal-bright": "worn-enamel" }
+}
+```
 
 ## Commands
 
@@ -268,6 +322,6 @@ A picture that is not the film's own for that moment says so: `out of date`, `no
 
 Problems appear at the bottom too. After an edit that cannot be compiled, the film stays as it was before. A drawing or recording that cannot be read is tried again every second.
 
-A change to code or to `project.json` needs the preview opened again, and an asset that changed needs `wf resources <project> -- --refresh`. Render only with `wf`: the button in the window would save the marks too.
+A change to code, to a resource or to `project.json` needs the preview opened again. Render only with `wf`: the button in the window would save the marks too.
 
 Rendered pictures live in `.wonderframe/<project>/`, named by a hash of everything that can change them. A render never deletes one.

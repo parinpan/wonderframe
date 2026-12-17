@@ -23,13 +23,13 @@ type Lettering = Pick<LabelType, 'px' | 'lineHeight' | 'letterWidth' | 'widthPx'
 export function layOutLabels(shot: CutShot, sight: Sight, style: Style): LabelBox[] {
   const type = style.type.labels
   return shot.labels.flatMap((label) => {
-    const seen = sight.anchors[label.target] ?? []
+    const seen = sight.parts[label.target] ?? []
     const middle = Math.floor((label.startFrame + Math.min(label.endFrame, shot.durationInFrames - 1)) / 2)
-    const anchor = seen[middle]
-    if (!anchor) return []
+    const part = seen[middle]
+    if (!part) return []
     const lines = wrapLabel(label.text, type)
     const size = sizeOf(lines, type)
-    const beside = placeBeside(anchor, label.side, size, type.gapPx)
+    const beside = placeBeside(part, label.side, size, type.gapPx)
     const subject = seen.slice(label.startFrame, label.endFrame)
     return [{ label, lines, subject, ...size, ...slideIntoView(beside, label.side, size, style.format.safeArea) }]
   })

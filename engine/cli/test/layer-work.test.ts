@@ -34,15 +34,14 @@ function artist(
   const surveyOf = (plan: unknown): Survey => ({
     shot: 'one',
     seconds: 0,
-    anchors: { [`${plan}.whole`]: [[0, 0, 1, 1]] as [number, number, number, number][] },
+    parts: { [`${plan}.whole`]: [[0, 0, 1, 1]] as [number, number, number, number][] },
     hidden: { [`${plan}.whole`]: [[0, 0.25]] },
   })
-  const places = async (_: unknown, __: unknown, targets: readonly string[]) => ({
+  const places = async (_: unknown, targets: readonly string[]) => ({
     firstKey: -1,
     tracks: Object.fromEntries(targets.map((target) => [target, [[name.length, 0, 0]] as Place[]])),
   })
   const session = {
-    describe: async () => [],
     survey: async ({ plan }: { plan: unknown }) => surveyOf(plan),
     draw: async ({ plan }: { plan: unknown }) => ({ player, files: {}, isKept: true, data: `${plan} by ${name}` }),
     ...(cannotMeasure ? {} : { places }),
@@ -52,14 +51,14 @@ function artist(
       pictures: async () => ({ source: { player, files: {}, isKept: true, data: null }, standing: [] }),
     },
   }
-  return { id: name, name, draws, player, work: { session, objection: undefined } }
+  return { id: name, name, draws, player, reads: ['sketch'], work: { session, objection: undefined } }
 }
 
 const PLAYERS = ['frames', 'still']
 
 describe('a film is told beforehand', () => {
   const trouble = (artists: readonly Artist[], layers: readonly LayerPlan[], wanted: CutShot['wanted'] = {}) =>
-    new LayerWork(artists, PLAYERS).mismatches(shotOf(layers, wanted))
+    new LayerWork(artists, PLAYERS).mismatches(shotOf(layers, wanted), NONE)
 
   test('nothing, when each layer has somebody', () => {
     expect(trouble([artist('ann'), artist('bob', { draws: ['wire'] })], [layer('a'), photo('b')])).toEqual([])
@@ -103,7 +102,7 @@ test('what each artist saw is put together where its layer is, and is unknown wh
   const { sight } = await new LayerWork([artist('ann')], PLAYERS).survey(shot, NONE, { isCalibrated: false })
   const moved: Edges = [100, 10, 101, 11]
   expect(sight).toEqual({
-    anchors: { 'a.whole': [moved], 'c.whole': [moved] },
+    parts: { 'a.whole': [moved], 'c.whole': [moved] },
     hidden: { 'a.whole': [[0, 0.25]], 'c.whole': [[0, 0.25]] },
   })
   const known = (forgot: string[]) => new LayerWork([artist('ann', { forgot })], PLAYERS).knownSight(shot, NONE)
@@ -117,7 +116,7 @@ test('whoever measures what is followed is told to stop', async () => {
   const { places } = ann.work.session
   if (!places) throw new Error('ann cannot measure')
   ann.work.session.places = (...request) => {
-    told.push(request[3])
+    told.push(request[2])
     return places(...request)
   }
   const { signal: stop } = new AbortController()

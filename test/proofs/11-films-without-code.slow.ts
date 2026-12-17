@@ -39,7 +39,6 @@ afterEach(() => workspace.remove())
 
 async function open() {
   const studio = await workspace.studio(FILM)
-  await studio.refreshCatalogue()
   return studio
 }
 

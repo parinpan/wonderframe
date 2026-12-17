@@ -1,0 +1,8 @@
+{
+  "summary": "A bare table.",
+  "tags": ["invented"],
+  "licence": "invented",
+  "parts": { "top": "The slab" },
+  "surfaces": { "timber": "The slab" },
+  "forms": { "blender": "./table.py" }
+}

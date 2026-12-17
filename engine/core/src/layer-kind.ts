@@ -1,10 +1,11 @@
 import type { z } from 'zod'
-import type { Catalogue } from './catalogue'
 import type { Control } from './control-tracks'
 import type { LayerContent, Moment, Track } from './cut'
 import type { KeyedFrames } from './keyed-frames'
 import type { Report } from './moment-track'
 import type { Rectangle } from './rectangle'
+import type { Catalogue } from './resource'
+import type { Assume } from './shared-default'
 import type { Style } from './style'
 
 /*
@@ -31,6 +32,8 @@ export interface LayerSetting {
   /** One of the files that `files` named. A missing one has been reported. */
   file(path: string): GivenFile | undefined
   readonly report: Report
+  /** Says that a film leans on a shared default. */
+  readonly assume: Assume
 }
 
 /** With what the film's profile says about such layers. */
@@ -75,6 +78,8 @@ export interface LayerKind<Shape extends z.ZodRawShape = z.ZodRawShape, Look = u
   readonly look?: z.ZodType<Look>
   /** The film's own files it needs. */
   files?(data: z.infer<z.ZodObject<Shape>>): readonly string[]
+  /** The resources it names. `bound` finds what the film's profile answers a meaning with. Only these are read. */
+  uses?(data: z.infer<z.ZodObject<Shape>>, bound: (meaning: string) => string | undefined): readonly string[]
   open(data: z.infer<z.ZodObject<Shape>>, setting: LayerSettingWith<Look>): OpenLayer
 }
 

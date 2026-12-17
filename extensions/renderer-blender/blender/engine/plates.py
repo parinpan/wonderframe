@@ -7,7 +7,6 @@ import bpy
 
 from . import rendering
 from .ledger import Ledger
-from .look import Told
 from .progress import say
 from .publishing import Publisher
 from .rendering import Quality
@@ -21,7 +20,7 @@ def main(job: dict[str, Any], started: float) -> None:
     """Build the shot, then render the frames asked for or save it to open."""
     ledger = Ledger(job["dependencies"])
     shot, quality = Shot.from_plan(job["shot"]), Quality(**job["quality"])
-    scene = _build(shot, quality, job["look"])
+    scene = _build(shot, quality, job)
     ledger.check()
     say(f"{shot.id} built in {time.time() - started:.1f}s")
     if "save" in job:
@@ -32,9 +31,9 @@ def main(job: dict[str, Any], started: float) -> None:
         _render(scene, shot, quality, Publisher(job["folder"], job["work"]), job["frames"])
 
 
-def _build(shot: Shot, quality: Quality, look: Told) -> bpy.types.Scene:
+def _build(shot: Shot, quality: Quality, job: dict[str, Any]) -> bpy.types.Scene:
     scene = rendering.new_scene(shot, quality.percent)
-    stage = Stage(scene, shot, look)
+    stage = Stage(scene, shot, job)
     if quality.engine == "workbench":
         rendering.use_workbench(scene)
     else:

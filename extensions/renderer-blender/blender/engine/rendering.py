@@ -23,10 +23,15 @@ class Quality:
     percent: int  # of full size
 
 
+def empty_scene() -> bpy.types.Scene:
+    """Start from nothing at all."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    return bpy.context.scene
+
+
 def new_scene(shot: Shot, percent: int = 100) -> bpy.types.Scene:
     """Start from nothing, at the shot's size and speed."""
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
+    scene = empty_scene()
     render = scene.render
     render.resolution_x, render.resolution_y = shot.size.width, shot.size.height
     render.resolution_percentage, render.fps = percent, shot.fps

@@ -76,7 +76,6 @@ describe('in a finished film with a layer drawn live', () => {
 
   /** Frames drawn one by one, in either direction, and by several browsers at once as a video is. */
   async function everyWay() {
-    await (await workspace.studio('flat')).refreshCatalogue()
     const alone = await stills(MOMENTS)
     const backwards = await stills(MOMENTS.toReversed())
     const video = await framesOfVideo(await (await workspace.studio('flat')).film('draft'), MOMENTS)

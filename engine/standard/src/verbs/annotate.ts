@@ -1,10 +1,10 @@
-import { AnchorSchema, defineVerb, WordsKeySchema } from '@wonderframe/core'
+import { defineVerb, PartSchema, WordsKeySchema } from '@wonderframe/core'
 import { z } from 'zod'
 
 /** Puts words, from the words file, beside something. */
 export default defineVerb({
   data: z.strictObject({
-    target: AnchorSchema,
+    target: PartSchema,
     words: WordsKeySchema,
     side: z.enum(['left', 'right', 'above', 'below']),
     seconds: z.number().positive().optional(),

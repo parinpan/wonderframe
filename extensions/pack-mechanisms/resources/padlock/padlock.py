@@ -14,8 +14,7 @@ import bpy
 
 from engine import cutting
 from engine import geometry as g
-from engine.contract import Contract, Driver, resource
-from engine.look import Look
+from engine.look import Wardrobe
 
 SCALE, STANDS_AT = 0.55, 1.62
 
@@ -54,8 +53,6 @@ LATCH_Z, BALL_RADIUS = 0.42, 0.11
 CAM_RADIUS, CAM_HOLLOW, NOTCH_DEPTH = 0.38, 0.09, 0.08
 CAM_HOLLOW_DEGREES = 46
 SHACKLE_LIFT, SWING_DEGREES = 0.74, 58
-
-BLOCKED_DECLARATION = "The blocked barrel rocks about 7 degrees, more than a real lock would, so the jam can be seen."
 
 
 @dataclass(frozen=True)
@@ -129,62 +126,10 @@ class PinStack:
         return foot + self.key_pin_length
 
 
-@resource(
-    Contract(
-        id="instrument.padlock",
-        version="1.0.0",
-        summary="Pin-tumbler padlock cut in half: key, five pin pairs, shear line, ball latch and sprung shackle.",
-        tags=("lock", "key", "security", "mechanism", "engineering", "explain"),
-        anchors={
-            "whole": "The lock, shackle and key",
-            "case": "The whole body, with its front half",
-            "body": "The lock itself: back half and shackle",
-            "works": "The barrel and every pin: frame this to explain",
-            "pins": "All five pin pairs",
-            "key-pins": "The pins that touch the key",
-            "driver-pins": "The sprung pins behind them",
-            "shear-line": "The edge of the barrel, marked in red",
-            "key": "The key",
-            "latch": "The cam and balls that hold the shackle",
-            "shackle": "The steel loop",
-        },
-        drivers={
-            "open-case": Driver("Swings the front half away on its hinge", {"shut": 0, "open": 1}, "shut", 1.3),
-            "key": Driver(
-                "Slides the key in from below", {"out": 0, "waiting": 0.12, "in": 1}, "waiting", 1.3, "cruise"
-            ),
-            "turn": Driver(
-                "Turns the barrel",
-                {"home": 0, "blocked": BLOCKED, "open": 1},
-                "home",
-                0.9,
-                declare=BLOCKED_DECLARATION,
-            ),
-            "shackle": Driver("Springs the shackle up", {"shut": 0, "open": 1}, "shut", 0.35),
-            "swing": Driver("Swings the freed shackle aside", {"home": 0, "aside": 1}, "home", 0.8),
-        },
-        options={"key": ("right", "wrong")},
-        reveals={"case": {"cutaway": ("open-case", "open")}},
-        slots={
-            "case": "structure",
-            "section": "structure-cut",
-            "barrel": "mechanism",
-            "barrel section": "mechanism-cut",
-            "key": "metal-bright",
-            "key pins": "pair-a",
-            "driver pins": "pair-b",
-            "springs": "metal-fine",
-            "shackle": "metal-bright",
-            "shear line": "attention",
-            "stand": "timber",
-        },
-        sources=("https://en.wikipedia.org/wiki/Pin_tumbler_lock", "https://en.wikipedia.org/wiki/Padlock"),
-    )
-)
 class Padlock:
     """Build it, then `pose` it. Nothing else moves it."""
 
-    def __init__(self, look: Look, key: str = "right") -> None:
+    def __init__(self, look: Wardrobe, key: str) -> None:
         self.look = look
         self.cut = KeyCut(CUTS[key])
         self.root = g.empty("Padlock", (0, 0, STANDS_AT))
@@ -200,7 +145,7 @@ class Padlock:
         self._build_latch()
         self._build_shackle()
         self._build_stand()
-        self.anchors = self._name_parts()
+        self.parts = self._name_parts()
         self.moving = [
             self.hinge,
             self.axle,
@@ -383,6 +328,11 @@ class Padlock:
         # One unit long, hung from the key: `pose` telescopes it down to the bench.
         self.rod = g.tube("KeyRod", [(0, 0, 0), (0, 0, -0.3), (0, 0, -0.7), (0, 0, -1)], 0.035, brass, self.key)
         self.rod.location = (-0.07, 0, ROD_TOP)
+
+
+def build(look: Wardrobe, key: str) -> Padlock:
+    """Make the lock, with the key that fits it or another."""
+    return Padlock(look, key)
 
 
 def case_cavities() -> list[g.Solid]:

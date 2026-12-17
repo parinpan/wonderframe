@@ -1,15 +1,7 @@
-import {
-  AnchorSchema,
-  defineLayer,
-  FramingSchema,
-  lookUp,
-  NameSchema,
-  splitTarget,
-  type Track,
-} from '@wonderframe/core'
+import { defineLayer, FramingSchema, lookUp, NameSchema, PartSchema, splitTarget, type Track } from '@wonderframe/core'
 import { z } from 'zod'
 import { cameraControls } from '../stage/camera'
-import { CastSchema, PartSchema, StageCast } from '../stage/cast'
+import { CastSchema, SetSchema, StageCast, usedBy } from '../stage/cast'
 import type { StagePlan } from '../stage/plan'
 import { type SettledTracks, StageTracks } from '../stage/tracks'
 
@@ -36,21 +28,26 @@ const StageLookSchema = z.strictObject({
 /** A set, a cast and a camera, for any renderer that can draw them in three dimensions. */
 export default defineLayer({
   data: z.strictObject({
-    set: PartSchema,
+    set: SetSchema,
     cast: CastSchema,
-    camera: z.strictObject({ on: AnchorSchema, framing: FramingSchema }),
+    camera: z.strictObject({ on: PartSchema, framing: FramingSchema }),
     /** Whatever the profile calls it. `none` is a choice too, here and below. */
     light: NameSchema.meta({ id: 'Light' }),
-    lightFor: AnchorSchema,
+    lightFor: PartSchema,
     guide: NameSchema.meta({ id: 'Guide' }),
     creep: NameSchema.meta({ id: 'Creep' }),
   }),
   look: StageLookSchema,
+  uses: usedBy,
   open(
     { set, cast: members, camera: opening, light, lightFor, guide, creep },
-    { name, id, size, style, look, catalogue, report },
+    { name, id, size, style, look, catalogue, report, assume },
   ) {
-    const cast = new StageCast(name, { set, cast: members }, catalogue, report)
+    const cast = new StageCast(
+      name,
+      { set, cast: members },
+      { catalogue, bindings: style.bindings ?? {}, report, assume },
+    )
     const tracks = new StageTracks(opening, cast, look.framings, report)
     const around = cameraControls(name)
     const closer = creep === NONE ? 0 : lookUp(look.creeps, creep)
@@ -62,15 +59,16 @@ export default defineLayer({
     }
     return {
       members: cast.members,
-      parts: cast.anchors,
+      parts: cast.parts,
       controls: [...cast.controls, ...around],
-      names: { Framing: Object.keys(look.framings), Creep: [NONE, ...Object.keys(look.creeps)] },
+      names: { Mark: cast.marks, Framing: Object.keys(look.framings), Creep: [NONE, ...Object.keys(look.creeps)] },
       pen: () => tracks.pen(),
       happenings: () => settle().happenings,
       end: () => settle().end,
       finish({ frames, durationInFrames, clear, labelled, track, isMoved }) {
-        cast.requireAnchor(lightFor)
+        cast.requirePart(lightFor)
         const { camera, attention } = settle().play(frames)
+        const shapes = cast.resolve()
         const watched = [...camera, ...attention].map(({ on }) => on)
         const plan: StagePlan = {
           id,
@@ -79,8 +77,7 @@ export default defineLayer({
           durationInFrames,
           size,
           pictureArea: clear(),
-          set: cast.resolveSet(),
-          cast: cast.resolveMembers(),
+          cast: shapes,
           light: light === NONE ? null : light,
           lightFor,
           guide: guide === NONE ? null : guide,
@@ -96,7 +93,7 @@ export default defineLayer({
           watch: [...new Set([...watched, ...labelled])],
         }
         const { subjects, views } = settle()
-        return { plan, source: null, subjects, views }
+        return { plan, source: null, subjects, views, uses: Object.values(shapes) }
       },
     }
   },
@@ -107,8 +104,8 @@ function byMember(
 ): Record<string, Record<string, Track>> {
   const members: Record<string, Record<string, Track>> = {}
   for (const [target, values] of tracks) {
-    const [alias, name] = splitTarget(target)
-    members[alias] = { ...members[alias], [name]: values }
+    const [path, name] = splitTarget(target)
+    members[path] = { ...members[path], [name]: values }
   }
   return members
 }

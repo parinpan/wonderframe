@@ -84,7 +84,7 @@ describe('what a stage asks for by name', () => {
 
   test.each([
     [{ ...lit, creep: 'fast' }, 'the profile has no creep "fast"'],
-    [{ ...lit, lightFor: 'gate.hinge' }, '"gate.hinge" is not an anchor'],
+    [{ ...lit, lightFor: 'gate.hinge' }, '"gate.hinge" is not a part'],
     [{ camera: { on: 'gate.whole', framing: 'far' } }, 'the profile has no framing "far"'],
   ])('is refused where nobody has it: %j', (change, problem) => {
     expect(attempt(profile, stageWith(change)).problems.join()).toContain(problem)

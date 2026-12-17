@@ -1,14 +1,15 @@
-"""The set and everyone on it: built, posed and measured by name."""
+"""Everyone on a stage, the set included: built, put where they stand, posed and measured by name."""
 
+import math
 from dataclasses import dataclass
-from typing import Any
 
 import bpy
 from mathutils import Vector
 
-from . import contract
+from . import geometry as g
 from .look import Look
-from .shot import Shot
+from .resources import Built, Resource
+from .shot import Shot, Stand
 
 
 @dataclass(frozen=True)
@@ -20,29 +21,34 @@ class Bounds:
 
 
 class Cast:
-    """Every resource a shot uses, under the name the production gave it. The set goes by the name of the stage."""
+    """Every shape in a shot, by its path: the set by the stage's name, and what a shape contains by a longer one."""
 
-    def __init__(self, shot: Shot, look: Look) -> None:
+    def __init__(self, shot: Shot, look: Look, resources: dict[str, Resource]) -> None:
         self.shot = shot
-        self.members: dict[str, Any] = {
-            alias: contract.find(part.id, part.module).build(look, **part.options)
-            for alias, part in {shot.name: shot.set, **shot.cast}.items()
-        }
+        self.members: dict[str, Built] = {}
+        loose: dict[str, list[bpy.types.Object]] = {}
+        for path, piece in shot.cast.items():
+            before = set(bpy.data.objects)
+            self.members[path] = resources[piece.id].build(look, piece.options, piece.surfaces)
+            loose[path] = [thing for thing in bpy.data.objects if thing not in before and thing.parent is None]
+        for path, piece in shot.cast.items():
+            if piece.stand:
+                self._stand(path, loose[path], piece.stand)
         bpy.context.view_layer.update()
 
     def parts(self, target: str) -> list[bpy.types.Object]:
-        """Return the objects an anchor such as `lock.pins` stands for."""
-        alias, anchor = target.split(".")
-        return self.members[alias].anchors[anchor]
+        """Return the objects that a part such as `lock.pins` stands for."""
+        path, part = target.rsplit(".", 1)
+        return self.members[path].parts[part]
 
     def corners(self, target: str) -> list[Vector]:
-        """World-space corners of every part an anchor owns, on the current frame."""
+        """World-space corners of everything a part consists of, on the current frame."""
         graph = bpy.context.evaluated_depsgraph_get()
         solids = [part.evaluated_get(graph) for part in self.parts(target)]
         return [solid.matrix_world @ Vector(corner) for solid in solids for corner in solid.bound_box]
 
     def bounds(self, target: str) -> Bounds:
-        """Return the box around an anchor on the current frame."""
+        """Return the box around a part on the current frame."""
         corners = self.corners(target)
         low = Vector(map(min, zip(*corners, strict=True)))
         high = Vector(map(max, zip(*corners, strict=True)))
@@ -51,11 +57,22 @@ class Cast:
     def animate(self) -> None:
         """Key every moving part on every frame, so the film never depends on playback."""
         for frame in self.shot.keyed_frames:
-            for alias, tracks in self.shot.controls.items():
-                member = self.members[alias]
+            for path, tracks in self.shot.controls.items():
+                member = self.members[path]
                 member.pose(**{name: track.at(frame) for name, track in tracks.items()})
                 for part in member.moving:
                     _key_part(part, frame)
+
+    def _stand(self, path: str, things: list[bpy.types.Object], stand: Stand) -> None:
+        """Put a whole shape on a holder of its own, so that it can keep moving its parts in its own way."""
+        holder = g.empty(f"{path} stands here", stand.at)
+        holder.rotation_euler = tuple(math.radians(angle) for angle in stand.turn)
+        holder.scale = (stand.size,) * 3
+        if stand.on:
+            owner, mark = stand.on.rsplit(".", 1)
+            holder.parent = self.members[owner].marks[mark]
+        for thing in things:
+            thing.parent = holder
 
 
 def _key_part(part: bpy.types.Object, frame: int) -> None:

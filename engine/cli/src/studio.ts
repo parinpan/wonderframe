@@ -13,11 +13,12 @@ import {
   type FilmShot,
   filesNeeded,
   fitProfile,
+  type GivenFile,
   gather,
-  type Library,
   type Loaded,
   layOutLabels,
   layOutTitles,
+  lookUp,
   type MeasuredPlaces,
   type PreparedFilm,
   type PreviewWindow,
@@ -26,6 +27,7 @@ import {
   type Project,
   plateName,
   type Quality,
+  resourcesNeeded,
   type Sight,
   type Standing,
   type Style,
@@ -33,12 +35,12 @@ import {
   SurveyReview,
   type Words,
 } from '@wonderframe/core'
-import { AssetLibrary } from './asset-library'
 import type { LongRun, Measurement } from './benchmark'
 import { concurrently } from './concurrently'
-import { type Artist, type Commission, drawingOf, LayerWork } from './layer-work'
+import { type Artist, type Commission, LayerWork } from './layer-work'
 import { productionSchemaFor } from './production-schema'
 import type { ProjectFolder } from './project-folder'
+import { ResourceLibrary } from './resource-library'
 import { Started } from './started'
 
 export type FilmQuality = Exclude<Quality, 'board'>
@@ -71,6 +73,17 @@ interface JudgedCut extends CheckedCut {
   readonly notes: readonly string[]
 }
 
+/** What a film says, and everything it names. */
+interface Declaration {
+  readonly production: Production
+  readonly words: Words
+  readonly catalogue: Catalogue
+  /** Resources that nobody has. */
+  readonly missing: readonly string[]
+  readonly loaded: Loaded
+  readonly files: Readonly<Record<string, GivenFile>>
+}
+
 /** By shot: what a viewer could see of it, where that was measured. */
 type Sights = Readonly<Record<string, Sight>>
 
@@ -85,7 +98,7 @@ const FRAMES_TIMED = 3
  * Each step refuses to start on a broken one before it.
  */
 export class Studio {
-  private readonly library: AssetLibrary
+  private readonly resources: ResourceLibrary
   private readonly style: Style
   private readonly artists: readonly Artist[]
   private readonly layers: LayerWork
@@ -97,13 +110,13 @@ export class Studio {
     private readonly project: Project,
     private readonly places: StudioPlaces,
   ) {
-    const { profile, profileFolder, format, assets, renderers, compositor, players } = project
+    const { profile, profileFolder, format, owners, renderers, compositor, players } = project
     const context = { root: places.root, cacheFolder: places.cacheFolder, profile, profileFolder }
-    this.library = new AssetLibrary(assets)
+    this.resources = new ResourceLibrary(owners)
     this.style = fitProfile(profile, format)
     this.artists = renderers.map(({ name, part }) => {
-      const { id, draws, player } = part
-      return { name, id, draws, player, work: new Started(() => part.start({ ...context, assets })) }
+      const { id, draws, player, reads } = part
+      return { name, id, draws, player, reads, work: new Started(() => part.start({ ...context, owners })) }
     })
     this.layers = new LayerWork(this.artists, [...compositor.plays, ...Object.keys(players)])
     this.composing = new Started(() => compositor.start(context))
@@ -113,12 +126,10 @@ export class Studio {
     return this.composing.session
   }
 
-  catalogue(): Promise<Catalogue> {
-    return this.library.read()
-  }
-
-  refreshCatalogue(): Promise<void> {
-    return this.library.refresh(this.artists.map(({ work }) => work.session))
+  /** The resources that are drawn in a cut. */
+  async catalogueOf({ shots }: Cut): Promise<Catalogue> {
+    const uses = shots.flatMap(({ layers }) => layers.flatMap(({ content }) => content.uses ?? []))
+    return (await this.resources.load(uses.map(({ id }) => id))).catalogue
   }
 
   async compile(stop?: AbortSignal): Promise<Cut> {
@@ -147,7 +158,7 @@ export class Studio {
   /** The film with the best pictures that were drawn before, and all that is wrong with it. Draws nothing. */
   async asItStands(cut: Cut): Promise<FilmInProgress> {
     const { sights, problems, unmeasured } = await this.judge(cut)
-    const catalogue = await this.catalogue()
+    const catalogue = await this.catalogueOf(cut)
     const guessed = cut.shots.filter(({ wanted }) => Object.keys(wanted).length > 0)
     const film = await this.assemble(cut, sights, 'preview', async (shot) => {
       const pictures = await this.layers.keptPictures(shot, catalogue)
@@ -172,7 +183,7 @@ export class Studio {
    * then all of it as a draft. Shots that have nothing right to show come before others.
    */
   async improve(cut: Cut, stop: AbortSignal): Promise<void> {
-    const catalogue = await this.catalogue()
+    const catalogue = await this.catalogueOf(cut)
     const shots = await this.neediestFirst(cut, catalogue)
     const drawAll = async (quality: Quality, framesOf: (shot: CutShot) => readonly number[]) => {
       for (const shot of shots) await this.layers.draw(shot, catalogue, quality, framesOf(shot), stop)
@@ -244,27 +255,28 @@ export class Studio {
 
   /** Saves a shot in its renderer's own format, to look around in. One file for each layer that is drawn. */
   async open(shotId: string): Promise<string[]> {
-    const { shots } = await this.compile()
+    const cut = await this.compile()
+    const { shots } = cut
     const shot = shots.find(({ id }) => id === shotId)
     if (!shot) {
       const known = shots.map(({ id }) => id).join(', ')
       throw new Error(`${this.folder.id} has no shot "${shotId}"; it has ${known}`)
     }
     const files: string[] = []
-    for (const { layer, artist } of this.layers.commissions(shot)) {
+    for (const { artist, drawing } of this.layers.commissions(shot, await this.catalogueOf(cut))) {
       if (!artist.work.session.save) throw new Error(`${artist.id} cannot save a shot to open`)
-      files.push(await artist.work.session.save(drawingOf(layer), await this.catalogue()))
+      files.push(await artist.work.session.save(drawing))
     }
     return files
   }
 
   async measure(quality: FilmQuality): Promise<Measurement[]> {
     const measured: Measurement[] = []
-    for (const { name, shot, layer, artist } of await this.everythingDrawn()) {
+    for (const { name, shot, drawing, artist } of await this.everythingDrawn()) {
       if (!artist.work.session.measure) throw new Error(`${artist.id} cannot time its frames`)
       const middle = Math.floor(shot.durationInFrames / 2)
       const frames = Array.from({ length: FRAMES_TIMED }, (_, index) => middle + index)
-      measured.push({ shot: name, quality, cost: await artist.work.session.measure(drawingOf(layer), quality, frames) })
+      measured.push({ shot: name, quality, cost: await artist.work.session.measure(drawing, quality, frames) })
     }
     return measured
   }
@@ -275,27 +287,32 @@ export class Studio {
       (one, other) => other.shot.durationInFrames - one.shot.durationInFrames,
     )
     if (!longest) throw new Error(`${this.folder.id} has nothing to draw`)
-    const { name, layer, artist } = longest
+    const { name, drawing, artist } = longest
     if (!artist.work.session.endure) throw new Error(`${artist.id} cannot time a long render`)
-    return { shot: name, quality, endurance: await artist.work.session.endure(drawingOf(layer), quality, frames) }
+    return { shot: name, quality, endurance: await artist.work.session.endure(drawing, quality, frames) }
   }
 
   /** Every layer that has to be drawn. It goes by its shot's name, and by its own too where that is not enough. */
-  private async everythingDrawn(): Promise<(Commission & { readonly name: string; readonly shot: CutShot })[]> {
-    return (await this.compile()).shots.flatMap((shot) => {
-      const commissions = this.layers.commissions(shot)
-      return commissions.map(({ layer, artist }) => ({
-        name: commissions.length > 1 ? `${shot.id}/${layer.name}` : shot.id,
+  async everythingDrawn(): Promise<(Commission & { readonly name: string; readonly shot: CutShot })[]> {
+    const cut = await this.compile()
+    const catalogue = await this.catalogueOf(cut)
+    return cut.shots.flatMap((shot) => {
+      const commissions = this.layers.commissions(shot, catalogue)
+      return commissions.map((commission) => ({
+        ...commission,
+        name: commissions.length > 1 ? `${shot.id}/${commission.layer.name}` : shot.id,
         shot,
-        layer,
-        artist,
       }))
     })
   }
 
   private async examine(isCalibrated = false): Promise<SurveyedCut> {
-    const [cut, catalogue] = await Promise.all([this.compile(), this.catalogue()])
+    const cut = await this.compile()
+    const catalogue = await this.catalogueOf(cut)
     const problems = await this.projectReviews(cut, catalogue)
+    const { meanings } = this.project
+    problems.push(...(await this.layers.misfits(cut.shots, catalogue, meanings)))
+    for (const note of unapproved(cut)) console.log(`- ${note}`)
     const surveyed = await concurrently(cut.shots, SURVEYS_AT_ONCE, async (shot) => ({
       shot,
       ...(await this.layers.survey(shot, catalogue, { isCalibrated })),
@@ -305,8 +322,8 @@ export class Studio {
       problems.push(...review.problems)
       for (const note of review.notes) console.log(`- ${note}`)
       for (const { calibration = [] } of surveys) {
-        for (const { frame, anchor, rays, pixels } of calibration) {
-          console.log(`- ${shot.id} ${frame} ${anchor}: rays ${rays}, pixels ${pixels}`)
+        for (const { frame, part, rays, pixels } of calibration) {
+          console.log(`- ${shot.id} ${frame} ${part}: rays ${rays}, pixels ${pixels}`)
         }
       }
     }
@@ -316,19 +333,19 @@ export class Studio {
 
   /** Compiles once, and again if anything follows something whose places had to be measured first. */
   private async compileWith(measure: MeasurePlaces, objection?: string): Promise<Cut> {
-    const [production, words, catalogue] = await this.declaration()
+    const { production, words, catalogue, missing, loaded, files } = await this.declaration()
     const speech = await this.folder.speech(production, words, this.style.speech)
-    const [loaded, loadedAfresh] = await Promise.all([
-      this.loadFor(production, catalogue),
-      this.loadFor(production, catalogue, this.project.library.afresh()),
-    ])
-    const files = await this.folder.files(filesNeeded(production.shots, loaded))
+    const loadedAfresh = await gather(usedIn(production, catalogue), this.project.library.afresh())
     const compiler = new ProductionCompiler(catalogue, this.style, loaded, loadedAfresh)
     const compile = async (places: Record<string, MeasuredPlaces>) => {
       const { cut, problems } = compiler.attempt(production, words, { speech, files, places })
-      const unmet = cut.shots.flatMap((shot) => [...this.layers.mismatches(shot), ...this.layers.lacks(shot)])
+      const unmet = cut.shots.flatMap((shot) => [
+        ...this.layers.mismatches(shot, catalogue),
+        ...this.layers.lacks(shot, catalogue),
+        ...this.meaningless(shot),
+      ])
       const objections = [...this.artists.map(({ work }) => work.objection), this.composing.objection, objection]
-      const all = [...objections.flatMap((each) => each ?? []), ...problems, ...unmet]
+      const all = [...objections.flatMap((each) => each ?? []), ...missing, ...problems, ...unmet]
       refuse(`${this.folder.id} cannot be made yet`, [...new Set(all)])
       return cut
     }
@@ -341,19 +358,26 @@ export class Studio {
     return Object.keys(places).length === 0 ? cut : compile(places)
   }
 
-  private loadFor(
-    { shots }: Production,
-    catalogue: Catalogue,
-    library: Library = this.project.library,
-  ): Promise<Loaded> {
-    const actions = shots.flatMap(({ beats }) => beats.flatMap((beat) => beat.actions))
-    const layers = shots.flatMap((shot) => shot.layers.map(({ kind }) => kind))
-    const curves = catalogue.all.flatMap(({ drivers }) => Object.values(drivers).flatMap(({ ease }) => ease ?? []))
-    return gather({ actions, layers, curves }, library)
+  /** Meanings that nobody explains, so that nothing could be held to them. */
+  private meaningless({ id, layers }: CutShot): string[] {
+    return layers.flatMap(({ content }) =>
+      (content.uses ?? []).flatMap(({ fits }) =>
+        fits === undefined || lookUp(this.project.meanings, fits)
+          ? []
+          : [`${id}: no pack of this film or its profile says what "${fits}" means`],
+      ),
+    )
   }
 
-  private declaration(): Promise<[Production, Words, Catalogue]> {
-    return Promise.all([this.folder.production(), this.folder.words(this.project.language), this.catalogue()])
+  /** What the film says, and everything it names, read and loaded. */
+  private async declaration(): Promise<Declaration> {
+    const [production, words] = await Promise.all([this.folder.production(), this.folder.words(this.project.language)])
+    const { shots } = production
+    const { library, profile } = this.project
+    const kinds = await gather({ actions: [], layers: layersIn(shots), curves: [] }, library)
+    const { catalogue, missing } = await this.resources.load(resourcesNeeded(shots, kinds, profile.bindings ?? {}))
+    const loaded = await gather(usedIn(production, catalogue), library)
+    return { production, words, catalogue, missing, loaded, files: await this.folder.files(filesNeeded(shots, loaded)) }
   }
 
   private async projectReviews(cut: Cut, catalogue: Catalogue): Promise<string[]> {
@@ -363,11 +387,11 @@ export class Studio {
 
   /** Tells an editor which names exist in this project. */
   async writeSchema(): Promise<void> {
-    const [production, words, catalogue] = await this.declaration()
-    const loaded = await this.loadFor(production, catalogue)
-    const files = await this.folder.files(filesNeeded(production.shots, loaded))
-    const { library } = this.project
-    const schema = productionSchemaFor({ production, words, catalogue, style: this.style, library, loaded, files })
+    const declaration = await this.declaration()
+    const { library, vocabulary } = this.project
+    const { style } = this
+    const resourceIds = await this.resources.ids()
+    const schema = productionSchemaFor({ ...declaration, style, library, vocabulary, resourceIds })
     const { cacheFolder } = this.places
     await mkdir(cacheFolder, { recursive: true })
     const draft = join(cacheFolder, `${randomUUID()}.json`)
@@ -377,7 +401,7 @@ export class Studio {
 
   /** Holds a cut to the project's standards, and to clarity wherever it was measured. */
   private async judge(cut: Cut): Promise<JudgedCut> {
-    const catalogue = await this.catalogue()
+    const catalogue = await this.catalogueOf(cut)
     const problems = await this.projectReviews(cut, catalogue)
     const notes: string[] = []
     const unmeasured: string[] = []
@@ -391,6 +415,7 @@ export class Studio {
         notes.push(...review.notes)
       } else unmeasured.push(shot.id)
     }
+    notes.push(...unapproved(cut))
     return { cut, sights, unmeasured, problems, notes }
   }
 
@@ -402,6 +427,8 @@ export class Studio {
   private async wholeFilm(quality: FilmQuality): Promise<PreparedFilm> {
     const surveyed = await this.survey()
     refuse(`${this.folder.id} would lose its voice`, await this.folder.unvoicedShots(surveyed.cut))
+    if (quality === 'final')
+      refuse(`${this.folder.id} leans on defaults that nobody approved`, unapproved(surveyed.cut))
     return this.prepare(surveyed, quality, ({ durationInFrames }) => allFrames(durationInFrames))
   }
 
@@ -410,7 +437,7 @@ export class Studio {
     quality: Quality,
     framesOf: (shot: CutShot) => readonly number[],
   ): Promise<PreparedFilm> {
-    const catalogue = await this.catalogue()
+    const catalogue = await this.catalogueOf(cut)
     return this.compositor.prepare(
       await this.assemble(cut, sights, quality, (shot) => this.layers.draw(shot, catalogue, quality, framesOf(shot))),
     )
@@ -461,6 +488,12 @@ export class Studio {
   }
 }
 
+/** Shared defaults that a film leans on before the owner has seen them. */
+function unapproved({ assumed }: Cut): string[] {
+  const whats = assumed.filter(({ approved }) => approved === null).map(({ what }) => what)
+  return [...new Set(whats)].map((what) => `${what} is a default; state it, or have the default approved`)
+}
+
 /** One line however many shots it is true of, so that it cannot push others out of sight. */
 function about(what: string, shots: readonly string[]): string[] {
   return shots.length > 0 ? [`${shots.join(', ')}: ${what}`] : []
@@ -470,6 +503,22 @@ function about(what: string, shots: readonly string[]): string[] {
 function asGuess(layer: DrawnLayer, { durationInFrames }: CutShot): DrawnLayer {
   const { standing = Array<Standing>(durationInFrames).fill('right') } = layer
   return { ...layer, standing: standing.map((state) => (state === 'none' || state === 'old' ? state : 'guess')) }
+}
+
+function layersIn(shots: Production['shots']): string[] {
+  return shots.flatMap(({ layers }) => layers.map(({ kind }) => kind))
+}
+
+/** Every name that a film could need loaded, with the curves that its resources have for films that say nothing. */
+function usedIn({ shots }: Production, { all }: Catalogue) {
+  const controls = all.flatMap(({ definition }) =>
+    'from' in definition ? [] : Object.values(definition.controls ?? {}),
+  )
+  return {
+    actions: shots.flatMap(({ beats }) => beats.flatMap(({ actions }) => actions)),
+    layers: layersIn(shots),
+    curves: controls.flatMap((control) => control.default?.curve ?? []),
+  }
 }
 
 function allFrames(count: number): number[] {

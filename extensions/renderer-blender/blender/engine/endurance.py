@@ -24,7 +24,7 @@ def main(job: dict[str, Any], _started: float) -> None:
     """Go round the shot until enough frames are drawn, then draw the first few again."""
     shot, quality = Shot.from_plan(job["shot"]), Quality(**job["quality"])
     scene = rendering.new_scene(shot, quality.percent)
-    stage = Stage(scene, shot, job["look"])
+    stage = Stage(scene, shot, job)
     rendering.use_cycles(scene, quality.samples)
     rendering.apply_grade(scene, stage.look.grade)
     write_json(Path(job["out"]), _endure(scene, shot, Path(job["folder"]) / "timed.png", job["count"]))

@@ -7,6 +7,7 @@ import { LivePreview } from './live-preview'
 import { ProjectFolder, spokenLines } from './project-folder'
 import { finishedProjects, isFinished, ProtectedFiles } from './protected-files'
 import { RecordingSession } from './recording-session'
+import { ResourceLibrary } from './resource-library'
 import { Studio, type StudioPlaces } from './studio'
 import { type Workspace, workspace } from './workspace'
 
@@ -17,7 +18,6 @@ export interface CommandOptions {
   readonly long?: string | undefined
   readonly jobs: boolean
   readonly calibrate: boolean
-  readonly refresh: boolean
   readonly record: boolean
 }
 
@@ -45,14 +45,16 @@ const PROBLEMS_SHOWN = 10
 /** Everything `wf` can do with a project. To add a command, add it here; the usage text follows. */
 const COMMANDS: Readonly<Record<string, Command>> = {
   resources: {
-    usage: '[terms] | --refresh',
-    summary: "find what the project's assets offer; describe them again",
-    async run({ studio, details, options }) {
-      if (options.refresh) await studio.refreshCatalogue()
-      for (const { id, version, status, summary, anchors, drivers } of (await studio.catalogue()).search(details)) {
-        console.log(`${id}@${version} [${status}]\n  ${summary}`)
-        console.log(`  anchors: ${Object.keys(anchors).join(', ')}`)
-        console.log(`  controls: ${Object.keys(drivers).join(', ') || 'none'}`)
+    usage: '[terms]',
+    summary: 'find resources that the project may use, and what each offers',
+    async run({ project, details }) {
+      for (const { id, definition } of await new ResourceLibrary(project.owners).search(details)) {
+        console.log(`${id}\n  ${definition.summary}`)
+        if ('from' in definition) console.log(`  dressed from ${definition.from}`)
+        else {
+          console.log(`  parts: ${Object.keys(definition.parts).join(', ')}`)
+          console.log(`  controls: ${Object.keys(definition.controls ?? {}).join(', ') || 'none'}`)
+        }
       }
     },
   },

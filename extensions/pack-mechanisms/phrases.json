@@ -1,0 +1,27 @@
+{
+  "knock": {
+    "summary": "Turn something until it hits what blocks it, hold it there, and let it spring back",
+    "blanks": {
+      "control": "text",
+      "against": "text",
+      "back": "text",
+      "curve": "text",
+      "hitSeconds": "number",
+      "holdSeconds": "number",
+      "returnSeconds": "number"
+    },
+    "steps": [
+      {
+        "actions": [
+          { "verb": "run", "target": "{control}", "to": "{against}", "seconds": "{hitSeconds}", "curve": "{curve}" }
+        ]
+      },
+      {
+        "afterSeconds": ["{hitSeconds}", "{holdSeconds}"],
+        "actions": [
+          { "verb": "run", "target": "{control}", "to": "{back}", "seconds": "{returnSeconds}", "curve": "{curve}" }
+        ]
+      }
+    ]
+  }
+}

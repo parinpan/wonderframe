@@ -3,6 +3,10 @@
   "version": "2.0.0",
   "status": "provisional",
   "note": "A puppet film shot by lamplight. docs/art-direction.md says why.",
+  "packs": ["staging"],
+  "bindings": {
+    "staging/tabletop": "night-workshop/workshop"
+  },
   "pacing": {
     "leadSeconds": 0.25,
     "tailSeconds": 0.55,

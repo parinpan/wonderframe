@@ -1,24 +1,31 @@
 import {
+  type Asset,
   type Catalogue,
   type CutShot,
+  type Drawing,
   type DrawnLayer,
+  isDressed,
   type KeptPictures,
   type LayerPlan,
+  lookUp,
+  type Meaning,
   type MeasuredPlaces,
   type Quality,
   type Renderer,
   type RenderSession,
+  type ResourceUse,
   type Sight,
   type Source,
   type Standing,
   type Survey,
   type SurveyOptions,
   sightOf,
+  unlevel,
 } from '@wonderframe/core'
 import type { Started } from './started'
 
 /** A renderer the film chose, at work. */
-export interface Artist extends Pick<Renderer, 'id' | 'draws' | 'player'> {
+export interface Artist extends Pick<Renderer, 'id' | 'draws' | 'player' | 'reads'> {
   /** What the film calls it. */
   readonly name: string
   readonly work: Pick<Started<RenderSession>, 'session' | 'objection'>
@@ -28,6 +35,7 @@ export interface Artist extends Pick<Renderer, 'id' | 'draws' | 'player'> {
 export interface Commission {
   readonly layer: LayerPlan
   readonly artist: Artist
+  readonly drawing: Drawing
 }
 
 /** Gives each layer to whoever draws its kind, and puts together what they say. */
@@ -42,7 +50,7 @@ export class LayerWork {
   ) {}
 
   /** Layers that nobody can draw, or whose pictures nobody can show. */
-  mismatches(shot: CutShot): string[] {
+  mismatches(shot: CutShot, catalogue: Catalogue): string[] {
     const { id, layers } = shot
     const unplaced = this.unmeasurable(shot).map(
       (target) => `${id}: something follows "${target}", and nothing this film chose can measure where that is`,
@@ -60,18 +68,52 @@ export class LayerWork {
       const player = content.source?.player ?? able[0]?.player ?? ''
       return this.players.includes(player) ? [] : [`${id}: the compositor cannot show "${name}": no player "${player}"`]
     })
-    return [...unshown, ...unplaced]
+    return [...unshown, ...unplaced, ...this.unreadable(shot, catalogue)]
   }
 
   /** What the layers ask for that the film's look does not have. */
-  lacks(shot: CutShot): string[] {
+  lacks(shot: CutShot, catalogue: Catalogue): string[] {
     return shot.layers
       .filter(({ content }) => !content.source)
       .flatMap((layer) => {
         const [artist, ...others] = this.ableTo(layer)
         if (!artist || others.length > 0 || artist.work.objection) return []
-        return artist.work.session.lacks?.(drawingOf(layer)) ?? []
+        return artist.work.session.lacks?.(drawingOf(layer, artist, catalogue)) ?? []
       })
+  }
+
+  /** Resources that their renderer cannot read in any form. */
+  private unreadable({ id, layers }: CutShot, catalogue: Catalogue): string[] {
+    return layers.flatMap((layer) => {
+      const [artist] = this.ableTo(layer)
+      if (!artist || layer.content.source) return []
+      return shapesIn(layer, catalogue)
+        .filter(({ definition }) => !artist.reads.some((form) => lookUp(definition.forms, form)))
+        .map((resource) => {
+          const forms = Object.keys(resource.definition.forms).join(', ')
+          return `${id}: ${artist.name} cannot build "${resource.id}": it reads ${artist.reads.join(', ') || 'no form at all'}, and this is ${forms}`
+        })
+    })
+  }
+
+  /** What was asked for by meaning and, once built and measured, does not mean it. */
+  async misfits(
+    shots: readonly CutShot[],
+    catalogue: Catalogue,
+    meanings: Readonly<Record<string, Meaning>>,
+  ): Promise<string[]> {
+    const claims = new Map<string, () => Promise<string[]>>()
+    for (const { layer, artist, drawing } of shots.flatMap((shot) => this.commissions(shot, catalogue))) {
+      for (const use of layer.content.uses ?? []) {
+        const meaning = use.fits === undefined ? undefined : lookUp(meanings, use.fits)
+        const asset = drawing.assets[use.id]
+        // However many shots it is in, it is built and measured once.
+        if (meaning && asset) claims.set(JSON.stringify([artist.id, use]), () => misfit(artist, asset, use, meaning))
+      }
+    }
+    const problems: string[] = []
+    for (const measure of claims.values()) problems.push(...(await measure()))
+    return problems
   }
 
   private unmeasurable({ layers, wanted }: CutShot): string[] {
@@ -83,14 +125,14 @@ export class LayerWork {
   }
 
   /** What has to be drawn. A picture that is a file already is nobody's work. */
-  commissions({ layers }: CutShot): Commission[] {
-    return layers.filter(({ content }) => !content.source).map((layer) => ({ layer, artist: this.artistOf(layer) }))
+  commissions({ layers }: CutShot, catalogue: Catalogue): Commission[] {
+    return layers.filter(({ content }) => !content.source).map((layer) => this.commission(layer, catalogue))
   }
 
   /** What a viewer could see of a shot, measured without rendering, and each layer's survey. */
   async survey(shot: CutShot, catalogue: Catalogue, options: SurveyOptions): Promise<Surveyed> {
-    const surveys = await this.byLayer(shot, ({ layer, artist }) =>
-      artist.work.session.survey(drawingOf(layer), catalogue, options),
+    const surveys = await this.byLayer(shot, catalogue, ({ artist, drawing }) =>
+      artist.work.session.survey(drawing, options),
     )
     return { sight: sightOf(shot, surveys), surveys: Object.values(surveys) }
   }
@@ -98,8 +140,8 @@ export class LayerWork {
   /** The same, from what was measured before. Undefined when any of it was not. */
   async knownSight(shot: CutShot, catalogue: Catalogue): Promise<Sight | undefined> {
     if (Object.keys(shot.wanted).length > 0) return undefined
-    const known = await this.byLayer(shot, async ({ layer, artist }) =>
-      artist.work.session.kept?.survey(drawingOf(layer), catalogue),
+    const known = await this.byLayer(shot, catalogue, async ({ artist, drawing }) =>
+      artist.work.session.kept?.survey(drawing),
     )
     const surveys: Record<string, Survey> = {}
     for (const [name, survey] of Object.entries(known)) {
@@ -114,8 +156,8 @@ export class LayerWork {
     const { isKeptEnough } = how
     const found: MeasuredPlaces[] = []
     for (const [name, { targets }] of Object.entries(shot.wanted)) {
-      const commission = this.commissions(shot).find(({ layer }) => layer.name === name)
-      const measured = commission && (await placesFrom(commission, catalogue, targets, how))
+      const commission = this.commissions(shot, catalogue).find(({ layer }) => layer.name === name)
+      const measured = commission && (await placesFrom(commission, targets, how))
       if (!measured && isKeptEnough) return undefined
       if (!measured) throw new Error(`${shot.id} follows ${targets.join(', ')}, and nothing here can measure places`)
       found.push(measured)
@@ -141,8 +183,9 @@ export class LayerWork {
     return drawn
   }
 
-  private drawLayer(layer: LayerPlan, ...request: DrawRequest): Promise<Source> {
-    return this.artistOf(layer).work.session.draw(drawingOf(layer), ...request)
+  private drawLayer(layer: LayerPlan, catalogue: Catalogue, ...request: DrawRequest): Promise<Source> {
+    const { artist, drawing } = this.commission(layer, catalogue)
+    return artist.work.session.draw(drawing, ...request)
   }
 
   /** The same layers with whatever was drawn of them before. Draws nothing. */
@@ -152,9 +195,10 @@ export class LayerWork {
       const { source } = layer.content
       if (source) drawn.push({ ...shownAs(layer), source })
       else {
-        const { kept } = this.artistOf(layer).work.session
+        const { artist, drawing } = this.commission(layer, catalogue)
+        const { kept } = artist.work.session
         const pictures = kept
-          ? await kept.pictures(drawingOf(layer), catalogue, shot.durationInFrames)
+          ? await kept.pictures(drawing, shot.durationInFrames)
           : this.finishedPictures(layer, shot.durationInFrames)
         drawn.push({ ...shownAs(layer), ...pictures })
       }
@@ -170,11 +214,17 @@ export class LayerWork {
 
   private async byLayer<Result>(
     shot: CutShot,
+    catalogue: Catalogue,
     work: (commission: Commission) => Promise<Result>,
   ): Promise<Record<string, Result>> {
     const results: Record<string, Result> = {}
-    for (const commission of this.commissions(shot)) results[commission.layer.name] = await work(commission)
+    for (const commission of this.commissions(shot, catalogue)) results[commission.layer.name] = await work(commission)
     return results
+  }
+
+  private commission(layer: LayerPlan, catalogue: Catalogue): Commission {
+    const artist = this.artistOf(layer)
+    return { layer, artist, drawing: drawingOf(layer, artist, catalogue) }
   }
 
   private artistOf(layer: LayerPlan): Artist {
@@ -198,26 +248,41 @@ export interface PlacesOptions {
   readonly stop?: AbortSignal
 }
 
-type DrawRequest = [Catalogue, Quality, readonly number[], AbortSignal | undefined]
+type DrawRequest = [Quality, readonly number[], AbortSignal | undefined]
 
 export interface Surveyed {
   readonly sight: Sight
   readonly surveys: readonly Survey[]
 }
 
-export function drawingOf({ kind, content }: LayerPlan) {
-  return { kind, plan: content.plan }
+async function misfit({ id, work }: Artist, asset: Asset, use: ResourceUse, { level }: Meaning): Promise<string[]> {
+  if (!work.session.inspect) throw new Error(`${id} cannot measure whether "${use.id}" fits "${use.fits}"`)
+  const wrong = unlevel(level, await work.session.inspect(asset, use, level))
+  return wrong ? [`"${use.id}" says that it fits "${use.fits}", and it does not: ${wrong}`] : []
+}
+
+/** A layer for one renderer, with every resource in it in the form which that renderer reads best. */
+function drawingOf(layer: LayerPlan, { reads }: Artist, catalogue: Catalogue): Drawing {
+  const assets = shapesIn(layer, catalogue).map((resource): [string, Asset] => {
+    const form = reads.find((each) => lookUp(resource.definition.forms, each)) ?? ''
+    return [resource.id, { resource, form }]
+  })
+  return { kind: layer.kind, plan: layer.content.plan, assets: Object.fromEntries(assets) }
+}
+
+function shapesIn({ content }: LayerPlan, catalogue: Catalogue): Asset['resource'][] {
+  const ids = new Set((content.uses ?? []).map(({ id }) => id))
+  return [...ids].flatMap((id) => {
+    const resource = catalogue.find(id)
+    return resource && !isDressed(resource) ? [resource as Asset['resource']] : []
+  })
 }
 
 function placesFrom(
-  { layer, artist: { work } }: Commission,
-  catalogue: Catalogue,
+  { drawing, artist: { work } }: Commission,
   targets: readonly string[],
   { isKeptEnough, stop }: PlacesOptions,
 ): Promise<MeasuredPlaces | undefined> | undefined {
   const { session } = work
-  const drawing = drawingOf(layer)
-  return isKeptEnough
-    ? session.kept?.places(drawing, catalogue, targets)
-    : session.places?.(drawing, catalogue, targets, stop)
+  return isKeptEnough ? session.kept?.places(drawing, targets) : session.places?.(drawing, targets, stop)
 }

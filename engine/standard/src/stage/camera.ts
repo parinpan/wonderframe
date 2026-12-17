@@ -1,7 +1,7 @@
-import type { Control, Driver } from '@wonderframe/core'
+import type { Control } from '@wonderframe/core'
 
 const HOME = 'home'
-const STEADY = { start: HOME, declare: '' }
+const STEADY = { rest: HOME }
 
 /**
  * How the camera may move around the view its framing gave it. Each is measured from that view and keeps its subject,
@@ -14,10 +14,10 @@ const CAMERA_CONTROLS = {
   across: { ...STEADY, summary: 'Picture widths to the right', positions: { [HOME]: 0 }, mix: 'add' },
   up: { ...STEADY, summary: 'Picture heights upwards', positions: { [HOME]: 0 }, mix: 'add' },
   lens: { ...STEADY, summary: 'Times the focal length', positions: { [HOME]: 1 }, mix: 'multiply' },
-} satisfies Record<string, Driver>
+} satisfies Record<string, Omit<Control, 'target'>>
 
 export const CAMERA_CONTROL_NAMES = Object.keys(CAMERA_CONTROLS)
 
 export function cameraControls(stage: string): Control[] {
-  return Object.entries(CAMERA_CONTROLS).map(([name, driver]) => ({ target: `${stage}.${name}`, driver }))
+  return Object.entries(CAMERA_CONTROLS).map(([name, control]) => ({ ...control, target: `${stage}.${name}` }))
 }

@@ -1,8 +1,9 @@
 import { z } from 'zod'
 import type { Library } from './action'
 import { FilmAdditionsSchema } from './additions'
-import type { AssetPack, Compositor, Narrator, Renderer, Review } from './extensions'
+import type { Compositor, Narrator, Renderer, ResourceOwner, Review } from './extensions'
 import type { Format } from './format'
+import type { Meaning } from './meaning'
 import { NameSchema } from './names'
 import { OverrideSchema } from './override'
 import type { Profile } from './profile'
@@ -60,7 +61,12 @@ export interface Project {
   readonly renderers: readonly ChosenRenderer[]
   readonly compositor: Compositor
   readonly narrator: Narrator | null
-  readonly assets: readonly AssetPack[]
+  /** Everyone whose resources it may use: itself, its profile, and the packs of both. */
+  readonly owners: readonly ResourceOwner[]
+  /** What it may ask for by meaning, such as `staging/tabletop`. */
+  readonly meanings: Readonly<Record<string, Meaning>>
+  /** Names that mean the same in any look, by the kind of name, such as `Light`. Only editors read it. */
+  readonly vocabulary: Readonly<Record<string, readonly string[]>>
   readonly reviews: readonly Review[]
   readonly library: Library
   /** Files that play sources in the chosen compositor, by the name of the player. */

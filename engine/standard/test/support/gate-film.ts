@@ -16,41 +16,50 @@ import { annotate, at, attend, run } from './verbs'
 
 /* An invented film about a gate, for every test of the compiler. */
 
-export const gate: Resource = {
-  id: 'instrument.gate',
-  kind: 'instrument',
-  version: '1.0.0',
-  status: 'provisional',
-  summary: 'A gate',
-  tags: ['test'],
-  module: 'library.instrument.gate',
-  anchors: { whole: 'All of it', bolt: 'The bolt' },
-  drivers: {
-    slide: {
-      summary: 'Slides',
-      positions: { shut: 0, open: 1 },
-      start: 'shut',
-      seconds: 1,
-      ease: 'settle',
-      mix: 'exclusive',
-      declare: '',
+export const gate = {
+  id: 'library/gate',
+  folder: '/library/resources/gate',
+  definition: {
+    summary: 'A gate',
+    licence: 'invented',
+    parts: { whole: 'All of it', bolt: 'The bolt' },
+    marks: { post: 'The top of its post' },
+    controls: {
+      slide: {
+        summary: 'Slides',
+        positions: { shut: 0, open: 1 },
+        mix: 'exclusive',
+        default: {
+          start: 'shut',
+          seconds: 1,
+          curve: 'settle',
+          because: 'It is how most gates slide.',
+          approved: '2026-12-17',
+        },
+      },
     },
+    options: {
+      size: {
+        values: ['small', 'large'],
+        default: { value: 'small', because: 'Most gates are small.', approved: '2026-12-17' },
+      },
+    },
+    reveals: { bolt: { cutaway: { control: 'slide', to: 'open' } } },
+    surfaces: {},
+    forms: { any: './gate.any' },
   },
-  options: { size: ['small', 'large'] },
-  reveals: { bolt: { cutaway: ['slide', 'open'] } },
-  slots: {},
-  data: [],
-  sources: [],
-}
-export const room: Resource = {
-  ...gate,
-  id: 'set.room',
-  kind: 'set',
-  anchors: { floor: 'The floor' },
-  drivers: {},
-  options: {},
-  reveals: {},
-}
+} satisfies Resource
+export const room = {
+  id: 'library/room',
+  folder: '/library/resources/room',
+  definition: {
+    summary: 'A room',
+    licence: 'invented',
+    parts: { floor: 'The floor' },
+    surfaces: {},
+    forms: { any: './room.any' },
+  },
+} satisfies Resource
 export const catalogue = new Catalogue([gate, room])
 
 export const format: Format = {
@@ -133,13 +142,13 @@ type Shot = Production['shots'][number]
 /** Changes to the shot, or to the stage that is its only layer. */
 export type ShotChange = Partial<Shot> & { readonly set?: object; readonly cast?: object; readonly camera?: object }
 
-const GATE = { gate: { id: 'instrument.gate' } }
+const GATE = { gate: { id: 'library/gate' } }
 
 export function gateFilm({ set, cast = GATE, camera, ...change }: ShotChange = {}): Production {
   const [lead] = Object.keys(cast)
   const stage = {
     kind: 'stage',
-    set: set ?? { id: 'set.room' },
+    set: set ?? { id: 'library/room' },
     cast,
     camera: camera ?? { on: 'gate.whole', framing: 'wide' },
     light: 'none',

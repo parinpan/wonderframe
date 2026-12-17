@@ -44,8 +44,13 @@ describe('movement is what it always was', () => {
   })
 
   test('for a control that starts part-way, moves and comes back', () => {
-    const slide = { summary: '', declare: '', seconds: 1, ease: 'snap', mix: 'exclusive', start: 'shut' } as const
-    const ajar = { ...gate, drivers: { slide: { ...slide, positions: { shut: 0.25, ajar: 0.4, open: 1 } } } }
+    const { slide } = gate.definition.controls
+    const quick = {
+      ...slide,
+      default: { ...slide.default, curve: 'snap' },
+      positions: { shut: 0.25, ajar: 0.4, open: 1 },
+    }
+    const ajar = { ...gate, definition: { ...gate.definition, controls: { slide: quick } } }
     const film = gateFilm({
       say: undefined,
       seconds: 4,
@@ -94,7 +99,7 @@ test('a label knows where its subject is on each of its own frames', () => {
     600,
     1000,
   ])
-  const survey: Sight = { anchors: { 'gate.bolt': track }, hidden: {} }
+  const survey: Sight = { parts: { 'gate.bolt': track }, hidden: {} }
   const [box] = layOutLabels(shot, survey, style)
   const { startFrame = 0, endFrame = 0 } = box?.label ?? {}
   expect(box?.subject[0]?.[0]).toBe(startFrame)

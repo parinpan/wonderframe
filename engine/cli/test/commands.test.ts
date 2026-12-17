@@ -7,7 +7,7 @@ import { Workspace } from '../src/workspace'
 
 /* Through the same door as `wf`, so that a protection that is no longer connected is noticed. */
 
-const PLAIN: CommandOptions = { calibrate: false, refresh: false, record: false, jobs: false }
+const PLAIN: CommandOptions = { calibrate: false, record: false, jobs: false }
 
 let where: Workspace
 beforeEach(async () => {

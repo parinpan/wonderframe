@@ -12,7 +12,7 @@ import { cutOut, likeness, meanColour, type Picture, readPicture } from './suppo
 
 const WIDTH = 1080
 const HEIGHT = 1920
-const HOP = { verb: 'run', target: 'ball.hop', to: 'up' }
+const HOP = { verb: 'run', target: 'ball.hop', to: 'up', seconds: 0.3, curve: 'snap' }
 const CHOSEN = { profile: 'daylight', framing: 'near', format: 'social/vertical', reviews: [], seconds: 3 }
 /**
  * Names as long as each other, because they are spoken, and the ball hops on a word after them. The shots last as long
@@ -37,7 +37,6 @@ afterAll(() => workspace.remove())
 
 async function frameOf(id: string): Promise<Picture> {
   const studio = await workspace.studio(id)
-  await studio.refreshCatalogue()
   const [file = ''] = await studio.stills([LATE], 'final')
   return readPicture(file)
 }
@@ -62,14 +61,12 @@ describe('a medium from outside', () => {
 
   test('makes no files', async () => {
     const studio = await workspace.studio('gauge')
-    await studio.refreshCatalogue()
     const { shots } = await studio.compile()
     expect(shots[0]?.layers.map(({ content }) => content.source?.files)).toEqual([undefined, {}])
   })
 
   test('that brought nothing to show itself with is refused before anything is drawn', async () => {
     const studio = await workspace.studio('unplayed')
-    await studio.refreshCatalogue()
     await expect(studio.check()).rejects.toThrow('the compositor cannot show "bar": no player "gauges/bar"')
   })
 })

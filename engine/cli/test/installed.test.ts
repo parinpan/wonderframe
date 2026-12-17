@@ -48,7 +48,6 @@ const FILES: Readonly<Record<string, string>> = {
   'profiles/rich-tea/profile.json': JSON.stringify({ ...PROFILE, id: 'rich-tea' }),
   'profiles/README.md': 'Looks',
   'projects/black-tea/project.json': JSON.stringify(CHOICES),
-  'projects/black-tea/assets/pot.txt': 'a pot',
 }
 
 let root: string
@@ -70,7 +69,7 @@ const open = (profile?: string) => {
 
 describe('a name is found', () => {
   test('as a folder, and nothing is loaded that is not used', async () => {
-    const { renderers, compositor, reviews, profile, format, assets, library } = await open()
+    const { renderers, compositor, reviews, profile, format, owners, library } = await open()
     expect([renderers[0]?.part.id, compositor.id, reviews.map(({ id }) => id), profile.id]).toEqual([
       'steam',
       'steam',
@@ -78,7 +77,11 @@ describe('a name is found', () => {
       'plain-tea',
     ])
     expect(format).toEqual({ id: 'round/small', ...SMALL })
-    expect(assets).toEqual([{ id: 'black_tea_assets', path: join(root, 'projects/black-tea/assets') }])
+    expect(owners).toEqual([
+      { name: 'plain-tea', folder: join(root, 'profiles/plain-tea') },
+      { name: 'cups', folder: join(root, 'extensions/pack-cups') },
+      { name: 'black-tea', folder: join(root, 'projects/black-tea') },
+    ])
     expect(library.names).toEqual(['cups/pour', 'cups/sip'])
     await expect(library.verb('cups/pour')).rejects.toThrow('loaded without being used')
   })
@@ -196,8 +199,9 @@ describe('what a film adds for itself', () => {
   })
 
   test('two owners may not share a name, nor a verb and a phrase', async () => {
-    await choose({ packs: ['cups', 'cups'] })
-    await expect(open()).rejects.toThrow('two owners are called "cups"')
+    await write('extensions/pack-black-tea/package.json', '{}')
+    await choose({ packs: ['black-tea'] })
+    await expect(open()).rejects.toThrow('two owners are called "black-tea"')
     await choose({})
     await write('extensions/pack-cups/phrases.json', JSON.stringify({ pour: SIP }))
     await expect(open()).rejects.toThrow('"cups/pour" is both a verb and a phrase')

@@ -1,6 +1,7 @@
 import type { Captions } from './captions'
 import type { Shot } from './production'
 import type { Edges, Rectangle } from './rectangle'
+import type { Assumption } from './shared-default'
 
 /** Something that starts on a frame and takes a while. */
 export interface Moment {
@@ -40,6 +41,17 @@ export type Mask =
 /** Parts of a layer that are known without looking: where each is on every frame, in the layer's own pixels. */
 export type KnownParts = Readonly<Record<string, readonly (Edges | null)[]>>
 
+/** A resource that is drawn, and what was chosen for it. */
+export interface ResourceUse {
+  /** Of the shape itself, whatever it is dressed as. */
+  readonly id: string
+  readonly options: Readonly<Record<string, string>>
+  /** What each of its surfaces is for in this look. */
+  readonly surfaces: Readonly<Record<string, string>>
+  /** What the film takes it to mean. */
+  readonly fits?: string
+}
+
 /** What a kind of layer makes of itself once everything is told. */
 export interface LayerContent {
   /** For a renderer that draws this kind. Null when there is nothing to draw. */
@@ -53,6 +65,8 @@ export interface LayerContent {
   /** What fills the view, one after another. */
   readonly views?: readonly Focus[]
   readonly parts?: KnownParts
+  /** The resources in it, for whoever draws them. */
+  readonly uses?: readonly ResourceUse[]
 }
 
 /** One picture among others, with all that happens to it. */
@@ -129,6 +143,8 @@ export interface Cut {
   readonly fps: number
   readonly durationInFrames: number
   readonly shots: readonly CutShot[]
+  /** Shared defaults it leans on, because it does not say. */
+  readonly assumed: readonly Assumption[]
 }
 
 /** What the player `frames` may be told: the file for every frame, or null where there is none. Otherwise each has its own. */

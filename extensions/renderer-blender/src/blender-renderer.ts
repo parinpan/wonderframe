@@ -4,18 +4,19 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { InputSnapshot, RenderCache, type SnapshotFile } from '@wonderframe/cache'
 import {
-  type AssetPack,
-  type Catalogue,
+  type Asset,
   type Drawing,
   type Endurance,
   type FrameCost,
+  type Inspection,
   type KeptWork,
+  type Level,
   type MeasuredPlaces,
   plateName,
   type Quality,
   type RenderSession,
-  type Resource,
-  ResourceSchema,
+  type ResourceOwner,
+  type ResourceUse,
   type Source,
   type Survey,
   type SurveyOptions,
@@ -25,26 +26,29 @@ import { type StagePlan, stagePlanOf } from '@wonderframe/standard'
 import { z } from 'zod'
 import { BlenderProcess, type EngineCommand } from './blender-process'
 import { bestPictures, FRAMES, type Gathered } from './kept-pictures'
-import { type BlenderLook, modulesOf } from './look'
+import { type BlenderLook, modulesOf, type StageLook } from './look'
 import { EnduranceSchema, PhaseTimesSchema } from './phase-times'
 import { QUALITY } from './quality'
-import { SourceGraph } from './source-graph'
+import { packageOf, SourceGraph } from './source-graph'
 
 export interface RendererSettings {
   readonly blenderPath: string
   readonly root: string
   /** The folder holding the Python `engine` package and its entry point. */
   readonly enginePath: string
-  readonly assets: readonly AssetPack[]
+  readonly owners: readonly ResourceOwner[]
   readonly look: BlenderLook
   /** Plates and surveys, kept by content. Nothing here is ever deleted by a render. */
   readonly cacheFolder: string
 }
 
-interface ShotIdentity {
+/** All that one job is made of. Change any of it and the key changes; change anything else and it does not. */
+interface Identity {
   readonly key: string
-  /** Everything the shot is made of, as private copies. */
+  /** Every file it reads, as private copies. */
   readonly dependencies: readonly SnapshotFile[]
+  readonly look: StageLook
+  readonly assets: readonly Asset[]
 }
 
 /** Opened by the first job that needs it. */
@@ -59,6 +63,10 @@ const BEST_FIRST: readonly Quality[] = ['final', 'draft', 'board']
 const VERSIONS_REMEMBERED = 2
 const SURVEY = 'survey.json'
 const PLACES = 'places.json'
+const INSPECTION = 'inspection.json'
+/** The form that is a Python module with `build`. */
+export const PYTHON = 'blender'
+const InspectionSchema = z.strictObject({ heights: z.array(z.number().nullable()) })
 const PlacesSchema = z.record(z.string(), z.array(z.tuple([z.number(), z.number(), z.number()])))
 
 /** Plays resolved shots in headless Blender. The only part of Wonderframe that knows Blender exists. */
@@ -68,89 +76,92 @@ export class BlenderRenderer implements RenderSession {
   private opened: Promise<Workshop> | undefined
 
   constructor(private readonly settings: RendererSettings) {
-    const { enginePath, assets, look } = settings
-    this.pythonPath = [enginePath, ...assets.map(sourcesOf), look.path]
+    const { enginePath, look } = settings
+    this.pythonPath = [enginePath, look.path]
     this.process = new BlenderProcess(settings.blenderPath, join(settings.enginePath, 'run.py'))
   }
 
-  async describe(pack: AssetPack): Promise<Resource[]> {
-    return this.ask('catalogue', { pack: pack.id }, z.array(ResourceSchema))
-  }
-
   /** Renders the missing frames. The compositor is given every frame asked for, each under its usual name. */
-  async draw(
-    drawing: Drawing,
-    catalogue: Catalogue,
-    quality: Quality,
-    frames: readonly number[],
-    stop?: AbortSignal,
-  ): Promise<Source> {
+  async draw(drawing: Drawing, quality: Quality, frames: readonly number[], stop?: AbortSignal): Promise<Source> {
     const shot = stagePlanOf(drawing)
     const { cache } = await this.workshop()
-    const { key, dependencies } = await this.identify('plates', shot, catalogue, quality)
+    const made = await this.identify('plates', drawing, quality)
     const frameOf = new Map(frames.map((frame) => [plateName(frame), frame]))
     const kept = await cache.fill(
-      { name: `${shot.id}-${quality}`, key },
+      { name: `${shot.id}-${quality}`, key: made.key },
       [...frameOf.keys()],
       async (missing, folder) => {
         const work = await cache.work.folder('plates')
         const numbers = missing.map((name) => frameOf.get(name))
         const details = { shot, quality: QUALITY[quality], folder, work, frames: numbers }
-        await this.runOnCopies('plates', dependencies, details, stop)
+        await this.run('plates', made, details, stop)
       },
     )
     const files = Object.fromEntries([...frameOf.keys()].map((name) => [name, join(kept, name)]))
     return { player: FRAMES, files, isKept: true, data: null }
   }
 
-  async survey(drawing: Drawing, catalogue: Catalogue, { isCalibrated, stop }: SurveyOptions): Promise<Survey> {
+  async survey(drawing: Drawing, { isCalibrated, stop }: SurveyOptions): Promise<Survey> {
     const shot = stagePlanOf(drawing)
     const { cache } = await this.workshop()
     const variant = isCalibrated ? 'calibrated' : 'plain'
-    const { key, dependencies } = await this.identify('survey', shot, catalogue, variant)
-    const found = await cache.fill({ name: `${shot.id}-survey`, key }, [SURVEY], async (_, folder) => {
+    const made = await this.identify('survey', drawing, variant)
+    const found = await cache.fill({ name: `${shot.id}-survey`, key: made.key }, [SURVEY], async (_, folder) => {
       const work = await cache.work.folder('survey')
       const details = { shot, folder, work, name: SURVEY, calibrate: isCalibrated }
-      await this.runOnCopies('survey', dependencies, details, stop)
+      await this.run('survey', made, details, stop)
     })
     return readSurvey(found)
   }
 
-  async places(
-    drawing: Drawing,
-    catalogue: Catalogue,
-    targets: readonly string[],
-    stop?: AbortSignal,
-  ): Promise<MeasuredPlaces> {
+  async places(drawing: Drawing, targets: readonly string[], stop?: AbortSignal): Promise<MeasuredPlaces> {
     const shot = stagePlanOf(drawing)
     const { cache } = await this.workshop()
-    const { key, dependencies } = await this.identify('places', shot, catalogue, targets.join(' '))
-    const found = await cache.fill({ name: `${shot.id}-places`, key }, [PLACES], async (_, folder) => {
+    const made = await this.identify('places', drawing, targets.join(' '))
+    const found = await cache.fill({ name: `${shot.id}-places`, key: made.key }, [PLACES], async (_, folder) => {
       const work = await cache.work.folder('places')
-      await this.runOnCopies('places', dependencies, { shot, folder, work, name: PLACES, targets }, stop)
+      await this.run('places', made, { shot, folder, work, name: PLACES, targets }, stop)
     })
     return readPlaces(found, shot)
   }
 
+  /** Builds it by itself, in the film's look, because surfaces are part of its definition. */
+  async inspect(asset: Asset, { options, surfaces }: ResourceUse, { width, depth }: Level): Promise<Inspection> {
+    const { cache } = await this.workshop()
+    const { id, definition } = asset.resource
+    const look = this.settings.look.for({ cast: { it: { surfaces } }, light: null, guide: null })
+    const told = { id, options, surfaces, width, depth }
+    // Its definition is part of the key, because the two are compared.
+    const made = await this.identityOf('inspect', [told, asset.form, definition], look, [asset])
+    const found = await cache.fill(
+      { name: `${id.replace('/', '-')}-inspection`, key: made.key },
+      [INSPECTION],
+      async (_, folder) => {
+        const work = await cache.work.folder('inspect')
+        await this.run('inspect', made, { ...told, folder, work, name: INSPECTION })
+      },
+    )
+    return InspectionSchema.parse(JSON.parse(await readFile(join(found, INSPECTION), 'utf8')))
+  }
+
   /** The same, if it was made before. */
   readonly kept: KeptWork = {
-    survey: async (drawing, catalogue) => {
-      const shot = stagePlanOf(drawing)
-      const found = await this.keptFile('survey', shot, catalogue, 'plain', SURVEY)
+    survey: async (drawing) => {
+      const found = await this.keptFile('survey', drawing, 'plain', SURVEY)
       return found === undefined ? undefined : readSurvey(found)
     },
-    places: async (drawing, catalogue, targets) => {
+    places: async (drawing, targets) => {
       const shot = stagePlanOf(drawing)
-      const found = await this.keptFile('places', shot, catalogue, targets.join(' '), PLACES)
+      const found = await this.keptFile('places', drawing, targets.join(' '), PLACES)
       return found === undefined ? undefined : readPlaces(found, shot)
     },
-    pictures: async (drawing, catalogue, frames) => {
+    pictures: async (drawing, frames) => {
       const shot = stagePlanOf(drawing)
       const current: Gathered[] = []
       const before: Gathered[] = []
       for (const quality of BEST_FIRST) {
         const name = `${shot.id}-${quality}`
-        const { key } = await this.identify('plates', shot, catalogue, quality)
+        const { key } = await this.identify('plates', drawing, quality)
         current.push(await this.gathered(name, key))
         before.push(...(await this.gatheredBefore(name, key)))
       }
@@ -159,22 +170,22 @@ export class BlenderRenderer implements RenderSession {
   }
 
   /** Saves the shot as a .blend, to open and look around in. */
-  async save(drawing: Drawing, catalogue: Catalogue): Promise<string> {
+  async save(drawing: Drawing): Promise<string> {
     const shot = stagePlanOf(drawing)
     const folder = join(this.settings.cacheFolder, 'blend')
     const file = join(folder, `${shot.id}.blend`)
-    const { dependencies } = await this.identify('plates', shot, catalogue, 'final')
+    const made = await this.identify('plates', drawing, 'final')
     await mkdir(folder, { recursive: true })
-    await this.runOnCopies('plates', dependencies, { shot, quality: QUALITY.final, save: file })
+    await this.run('plates', made, { shot, quality: QUALITY.final, save: file })
     return file
   }
 
   async measure(drawing: Drawing, quality: Quality, frames: readonly number[]): Promise<FrameCost> {
-    return this.ask('measure', this.timing(drawing, quality, { frames }), PhaseTimesSchema)
+    return this.time('measure', drawing, quality, { frames }, PhaseTimesSchema)
   }
 
   async endure(drawing: Drawing, quality: Quality, count: number): Promise<Endurance> {
-    return this.ask('endurance', this.timing(drawing, quality, { count }), EnduranceSchema)
+    return this.time('endurance', drawing, quality, { count }, EnduranceSchema)
   }
 
   /** What a stage asks of the look and does not get. */
@@ -182,24 +193,31 @@ export class BlenderRenderer implements RenderSession {
     return this.settings.look.lacks(stagePlanOf(drawing))
   }
 
-  /** What a shot is made of. Change any of it and the key changes; change anything else and it does not. */
-  async identify(
-    command: EngineCommand,
-    shot: StagePlan,
-    catalogue: Catalogue,
-    variant: string,
-  ): Promise<ShotIdentity> {
-    const dependencies = await this.dependenciesOf(command, shot, catalogue)
+  /** `variant` is the quality, or whatever else tells two jobs on one shot apart. */
+  async identify(command: EngineCommand, drawing: Drawing, variant: string): Promise<Identity> {
+    const shot = stagePlanOf(drawing)
+    const { assets } = drawing
+    const forms = Object.entries(assets).map(([id, { form }]) => [id, form])
     const settings = variant in QUALITY ? QUALITY[variant as Quality] : null
-    const made = [variant, settings, shot, this.settings.look.for(shot), await this.process.version()]
-    const hash = createHash('sha256').update(JSON.stringify(made))
-    for (const { name, sha256 } of dependencies) hash.update(`${name} ${sha256}\n`)
-    return { key: hash.digest('hex').slice(0, KEY_LENGTH), dependencies }
+    return this.identityOf(
+      command,
+      [variant, settings, shot, forms],
+      this.settings.look.for(shot),
+      Object.values(assets),
+    )
   }
 
-  private timing(drawing: Drawing, quality: Quality, more: object): object {
-    const shot = stagePlanOf(drawing)
-    return { shot, look: this.settings.look.for(shot), quality: QUALITY[quality], ...more }
+  /** `told` is all that a job is told besides its look. */
+  private async identityOf(
+    command: EngineCommand,
+    told: readonly unknown[],
+    look: StageLook,
+    assets: readonly Asset[],
+  ): Promise<Identity> {
+    const dependencies = await this.dependenciesOf(command, look, assets)
+    const hash = createHash('sha256').update(JSON.stringify([...told, look, await this.process.version()]))
+    for (const { name, sha256 } of dependencies) hash.update(`${name} ${sha256}\n`)
+    return { key: hash.digest('hex').slice(0, KEY_LENGTH), dependencies, look, assets }
   }
 
   /** The last few versions of a shot that were drawn and are no longer right. */
@@ -216,29 +234,27 @@ export class BlenderRenderer implements RenderSession {
 
   private async keptFile(
     command: 'survey' | 'places',
-    shot: StagePlan,
-    catalogue: Catalogue,
+    drawing: Drawing,
     variant: string,
     file: string,
   ): Promise<string | undefined> {
     const { cache } = await this.workshop()
-    const { key } = await this.identify(command, shot, catalogue, variant)
-    return cache.find({ name: `${shot.id}-${command}`, key }, [file])
+    const { key } = await this.identify(command, drawing, variant)
+    return cache.find({ name: `${stagePlanOf(drawing).id}-${command}`, key }, [file])
   }
 
   private async dependenciesOf(
     command: EngineCommand,
-    shot: StagePlan,
-    catalogue: Catalogue,
+    look: StageLook,
+    assets: readonly Asset[],
   ): Promise<readonly SnapshotFile[]> {
     const { sources, inputs } = await this.workshop()
-    const parts = [shot.set, ...Object.values(shot.cast)]
-    const looks = modulesOf(this.settings.look.for(shot))
-    const modules = [`engine.${command}`, ...looks, ...parts.map(({ module }) => module)]
-    const files = new Set([this.process.entryPoint, ...(await sources.filesFor(modules))])
-    for (const { id, module } of parts) {
-      for (const name of catalogue.find(id)?.data ?? []) files.add(await sources.besideModule(module, name))
-    }
+    const modules = assets.filter(({ form }) => form === PYTHON).map(moduleOf)
+    const files = new Set([
+      this.process.entryPoint,
+      ...(await sources.filesFor([`engine.${command}`, ...modulesOf(look), ...modules])),
+      ...assets.flatMap((asset) => [fileOf(asset), ...dataOf(asset)]),
+    ])
     return Promise.all(
       [...files].sort().map(async (file) => {
         const copy = await inputs.take(file)
@@ -260,37 +276,85 @@ export class BlenderRenderer implements RenderSession {
       const copy = (await inputs.take(file))?.copy
       return copy === undefined ? undefined : readFile(copy, 'utf8')
     }
-    return { cache, inputs, sources: new SourceGraph(this.pythonPath, read) }
+    return { cache, inputs, sources: new SourceGraph(this.pythonPath, resourcesOf(this.settings.owners), read) }
   }
 
-  /** Runs a command whose result is kept. Blender sees the private copies its key was worked out from, nothing else. */
-  private async runOnCopies(
+  /** Blender sees the private copies that a job's key was worked out from, and nothing else. */
+  private async run(
     command: EngineCommand,
-    dependencies: readonly SnapshotFile[],
-    details: { readonly shot: StagePlan; readonly [name: string]: unknown },
+    { dependencies, look, assets }: Identity,
+    details: object,
     stop?: AbortSignal,
   ): Promise<void> {
-    const { inputs } = await this.workshop()
+    const { inputs, sources } = await this.workshop()
+    const copied = (file: string) => inputs.placeOf(file)
+    const files = dependencies.map(({ name }) => join(this.settings.root, name))
+    const packages = Object.entries(sources.packagesOf(files)).map(([name, folder]) => [name, copied(folder)])
     const job = {
-      look: this.settings.look.for(details.shot),
-      pythonPath: this.pythonPath.map((path) => inputs.placeOf(path)),
-      dependencies: dependencies.map(({ copy }) => copy),
       ...details,
+      look,
+      pythonPath: this.pythonPath.map(copied),
+      packages: Object.fromEntries(packages),
+      assets: Object.fromEntries(assets.map((asset) => [asset.resource.id, toldOf(asset, copied)])),
+      dependencies: dependencies.map(({ copy }) => copy),
     }
-    return this.process.run(command, job, inputs.placeOf(this.process.entryPoint), stop)
+    return this.process.run(command, job, copied(this.process.entryPoint), stop)
   }
 
-  /** Runs a command that answers with a file. `folder` is for anything else it needs to write. */
-  private async ask<Answer>(command: EngineCommand, details: object, answer: z.ZodType<Answer>): Promise<Answer> {
+  /** Runs a command that answers with numbers nobody keeps. */
+  private async time<Answer>(
+    command: EngineCommand,
+    drawing: Drawing,
+    quality: Quality,
+    details: object,
+    answer: z.ZodType<Answer>,
+  ): Promise<Answer> {
+    const made = await this.identify('plates', drawing, quality)
+    const timed = await this.identityOf(command, [], made.look, made.assets)
     const folder = await mkdtemp(join(tmpdir(), 'wonderframe-'))
     try {
       const out = join(folder, 'answer.json')
-      await this.process.run(command, { pythonPath: this.pythonPath, ...details, folder, out })
+      const shot = stagePlanOf(drawing)
+      await this.run(command, timed, { ...details, shot, quality: QUALITY[quality], folder, out })
       return answer.parse(JSON.parse(await readFile(out, 'utf8')))
     } finally {
       await rm(folder, { recursive: true })
     }
   }
+}
+
+/** What Python needs to know of a resource: what draws it, and the names that it must then have. */
+function toldOf(asset: Asset, copied: (file: string) => string): object {
+  const { parts, marks = {}, controls = {}, surfaces } = asset.resource.definition
+  return {
+    form: asset.form,
+    file: copied(fileOf(asset)),
+    module: asset.form === PYTHON ? moduleOf(asset) : null,
+    parts: Object.keys(parts),
+    marks: Object.keys(marks),
+    controls: Object.keys(controls),
+    surfaces: Object.keys(surfaces),
+  }
+}
+
+function fileOf({ resource: { id, folder, definition }, form }: Asset): string {
+  const file = definition.forms[form]
+  if (file === undefined) throw new Error(`"${id}" has no form "${form}"`)
+  return join(folder, file)
+}
+
+function dataOf({ resource: { folder, definition } }: Asset): string[] {
+  return (definition.data ?? []).map((name) => join(folder, name))
+}
+
+/** `./gate.py` of `pack/old-gate` is `assets.pack.old_gate.gate`. */
+function moduleOf({ resource: { id, definition } }: Asset): string {
+  const file = (definition.forms[PYTHON] ?? '').replace(/^\.\//, '').replace(/\.py$/, '')
+  return `${packageOf(id)}.${file.replaceAll('/', '.')}`
+}
+
+function resourcesOf(owners: readonly ResourceOwner[]): Map<string, string> {
+  return new Map(owners.map(({ name, folder }) => [name, join(folder, 'resources')]))
 }
 
 async function readSurvey(folder: string): Promise<Survey> {
@@ -299,9 +363,4 @@ async function readSurvey(folder: string): Promise<Survey> {
 
 async function readPlaces(folder: string, { firstKey }: StagePlan): Promise<MeasuredPlaces> {
   return { firstKey, tracks: PlacesSchema.parse(JSON.parse(await readFile(join(folder, PLACES), 'utf8'))) }
-}
-
-/** Python in an asset pack lives in `blender/<pack id>/`. */
-function sourcesOf({ path }: AssetPack): string {
-  return join(path, 'blender')
 }

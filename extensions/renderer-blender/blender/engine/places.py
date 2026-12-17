@@ -16,7 +16,7 @@ def main(job: dict[str, Any], _started: float) -> None:
     """Build the shot, and write down the middle of each part that was asked for."""
     ledger = Ledger(job["dependencies"])
     shot, publisher = Shot.from_plan(job["shot"]), Publisher(job["folder"], job["work"])
-    stage = Stage(rendering.new_scene(shot), shot, job["look"])
+    stage = Stage(rendering.new_scene(shot), shot, job)
     ledger.check()
     tracks: dict[str, list[list[float]]] = {target: [] for target in job["targets"]}
     for frame in shot.keyed_frames:

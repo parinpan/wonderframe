@@ -1,0 +1,10 @@
+{
+  "summary": "A bare table in front of a bare wall.",
+  "tags": ["interior", "bare"],
+  "licence": "original",
+  "fits": ["staging/tabletop"],
+  "parts": { "top": "The table top", "wall": "The wall behind it" },
+  "marks": { "top": "The middle of the table top" },
+  "surfaces": { "table": "The table", "wall": "The wall" },
+  "forms": { "blender": "./table.py" }
+}

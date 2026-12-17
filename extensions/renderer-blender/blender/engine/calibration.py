@@ -15,7 +15,7 @@ WHITE = 0.9
 
 
 def calibrate(stage: Stage, folder: Path) -> list[dict[str, Any]]:
-    """Compare the two answers for every watched anchor at the start, middle and end."""
+    """Compare the two answers for every watched part at the start, middle and end."""
     _draw_flat(stage.scene)
     mask = folder / f"partial-mask-{stage.shot.id}.png"
     frames = (0, stage.shot.frames // 2, stage.shot.last_frame)
@@ -38,7 +38,7 @@ def _compare(stage: Stage, target: str, frame: int, mask: Path) -> dict[str, Any
     in_place = _count_white(stage.scene, frame, mask)
     stage.scene.frame_set(frame)
     rays = SightLines(stage).hidden_share(target)
-    return {"frame": frame, "anchor": target, "rays": round(rays, 3), "pixels": round(1 - in_place / alone, 3)}
+    return {"frame": frame, "part": target, "rays": round(rays, 3), "pixels": round(1 - in_place / alone, 3)}
 
 
 def _draw_flat(scene: bpy.types.Scene) -> None:

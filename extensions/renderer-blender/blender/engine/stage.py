@@ -1,21 +1,24 @@
 """Plays any resolved shot. Nothing here knows about a particular video, subject or look."""
 
+from typing import Any
+
 import bpy
 from mathutils import Vector
 
 from .camera import Camera
 from .cast import Cast
-from .look import Look, Told
+from .look import Look
+from .resources import read
 from .shot import Glance, Shot
 
 
 class Stage:
     """One shot, built and animated, ready to survey or render."""
 
-    def __init__(self, scene: bpy.types.Scene, shot: Shot, look: Told) -> None:
+    def __init__(self, scene: bpy.types.Scene, shot: Shot, job: dict[str, Any]) -> None:
         self.scene, self.shot = scene, shot
-        self.look = Look(scene, look)
-        self.cast = Cast(shot, self.look)
+        self.look = Look(scene, job["look"])
+        self.cast = Cast(shot, self.look, read(job))
         self.camera = Camera(scene, shot, self.look.aperture_blades)
         self.cast.animate()
         self.camera.plan(self.cast)

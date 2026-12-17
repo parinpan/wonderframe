@@ -1,7 +1,7 @@
 import type { Place } from './action'
 import type { WantedPlaces } from './cut'
 import type { Report } from './moment-track'
-import { splitTarget } from './names'
+import { ownerOf } from './names'
 
 /** Where parts of one shot are on every frame, as a renderer measured them. */
 export interface MeasuredPlaces {
@@ -59,18 +59,14 @@ export class FollowedPlaces {
   /** Notes what one action followed, and what it moved. */
   note(followed: ReadonlySet<string>, moved: ReadonlySet<string>): void {
     for (const target of followed)
-      for (const follower of moved) this.follows.push({ follower: memberOf(follower), target })
+      for (const follower of moved) this.follows.push({ follower: ownerOf(follower), target })
   }
 
   /** What is followed was measured standing still, so it may not itself follow. */
   refuseChains(): void {
     for (const { follower, target } of this.follows) {
-      const isFollower = this.follows.some((other) => other.follower === memberOf(target))
+      const isFollower = this.follows.some((other) => other.follower === ownerOf(target))
       if (isFollower) this.report(`"${follower}" follows "${target}", which follows something itself`)
     }
   }
-}
-
-function memberOf(target: string): string {
-  return splitTarget(target)[0]
 }

@@ -46,6 +46,11 @@ export interface StageLook extends Pick<Told, 'grade' | 'apertureBlades'> {
   readonly lamps: object | null
 }
 
+/** What something to draw asks a look for. */
+export type Asked = Pick<StagePlan, 'light' | 'guide'> & {
+  readonly cast: Readonly<Record<string, Pick<StagePlan['cast'][string], 'surfaces'>>>
+}
+
 const PACKAGE = 'look'
 
 export class BlenderLook {
@@ -61,25 +66,25 @@ export class BlenderLook {
   }
 
   /** What a stage asks for and this look does not have, in plain words. */
-  lacks({ set, cast, light, guide }: StagePlan): string[] {
+  lacks({ cast, light, guide }: Asked): string[] {
     const { surfaces, lights, guides } = this.told
-    const roles = new Set([set, ...Object.values(cast)].flatMap((part) => part.surfaces))
     const missing = [
-      ...[...roles].filter((role) => !this.surface(role)).map((role) => known('surface', role, surfaces)),
+      ...rolesIn(cast)
+        .filter((role) => !this.surface(role))
+        .map((role) => known('surface', role, surfaces)),
       ...(light === null || lookUp(lights, light) ? [] : [known('light', light, lights)]),
       ...(guide === null || lookUp(guides, guide) !== undefined ? [] : [known('guide', guide, guides)]),
     ]
     return missing.map((what) => `the profile "${this.profile}" has no ${what}`)
   }
 
-  for(stage: StagePlan): StageLook {
+  for(stage: Asked): StageLook {
     const [lacking] = this.lacks(stage)
     if (lacking) throw new Error(lacking)
     const { grade, apertureBlades, lights, guides, lamps, palette } = this.told
-    const { set, cast, light, guide } = stage
-    const roles = [...new Set([set, ...Object.values(cast)].flatMap((part) => part.surfaces))].sort()
+    const { cast, light, guide } = stage
     const used = {
-      surfaces: Object.fromEntries(roles.map((role) => [role, this.surface(role)])),
+      surfaces: Object.fromEntries(rolesIn(cast).map((role) => [role, this.surface(role)])),
       light: light === null ? null : lights[light],
       guide: guide === null ? null : guides[guide],
       lamps,
@@ -90,6 +95,11 @@ export class BlenderLook {
   private surface(role: string): Recipe | undefined {
     return lookUp(this.told.surfaces, role) ?? lookUp(this.told.surfaces, ANY)
   }
+}
+
+/** What every surface of a cast is for. */
+function rolesIn(cast: Asked['cast']): string[] {
+  return [...new Set(Object.values(cast).flatMap(({ surfaces }) => Object.values(surfaces)))].sort()
 }
 
 /** The Python modules that a look is made by. */

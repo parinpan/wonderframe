@@ -1,7 +1,11 @@
-import { dirname, join } from 'node:path'
+import { join, sep } from 'node:path'
 
 /** `from x import a, b` in either form, or `import x, y`. */
 const IMPORT = /^[ \t]*(?:from[ \t]+([.\w]+)[ \t]+import[ \t]+([^\n#(]+|\([^)]*\))|import[ \t]+([\w., \t]+))/gm
+
+/** Python belonging to a resource: `assets.<owner>.<resource>.<file>`, however the folders are spelled. */
+const ASSETS = 'assets'
+const PARTS_OF_PACKAGE = 3
 
 interface PythonModule {
   readonly name: string
@@ -14,6 +18,8 @@ interface PythonModule {
 export class SourceGraph {
   constructor(
     private readonly roots: readonly string[],
+    /** The folder that each owner keeps its resources in, by the owner's name. */
+    private readonly owners: ReadonlyMap<string, string>,
     /** Nothing, if there is no such file. */
     private readonly read: (file: string) => Promise<string | undefined>,
   ) {}
@@ -34,17 +40,20 @@ export class SourceGraph {
     return [...files].sort()
   }
 
-  /** A file that sits next to a module, such as a map it reads. */
-  async besideModule(name: string, file: string): Promise<string> {
-    const module = await this.locate(name)
-    if (!module) throw new Error(`no Python module "${name}"`)
-    return join(dirname(module.file), file)
+  /** The folder of every resource that these files belong to, by the name Python imports it by. */
+  packagesOf(files: readonly string[]): Record<string, string> {
+    const packages: Record<string, string> = {}
+    for (const [owner, folder] of this.owners) {
+      for (const file of files.filter((each) => each.startsWith(`${folder}${sep}`))) {
+        const [resource = ''] = file.slice(folder.length + 1).split(sep)
+        packages[packageOf(`${owner}/${resource}`)] = join(folder, resource)
+      }
+    }
+    return packages
   }
 
   private async locate(name: string): Promise<PythonModule | undefined> {
-    if (name === '') return undefined
-    for (const root of this.roots) {
-      const path = join(root, ...name.split('.'))
+    for (const path of this.placesOf(name)) {
       const candidates = [
         { file: `${path}.py`, isPackage: false },
         { file: join(path, '__init__.py'), isPackage: true },
@@ -56,6 +65,25 @@ export class SourceGraph {
     }
     return undefined
   }
+
+  private placesOf(name: string): string[] {
+    const parts = name.split('.')
+    if (parts[0] !== ASSETS) return name === '' ? [] : this.roots.map((root) => join(root, ...parts))
+    const [, owner = '', resource = '', ...rest] = parts
+    const [folder] = [...this.owners].flatMap(([known, its]) => (inPython(known) === owner ? [its] : []))
+    return folder === undefined || parts.length <= PARTS_OF_PACKAGE
+      ? []
+      : [join(folder, resource.replaceAll('_', '-'), ...rest)]
+  }
+}
+
+/** The name that Python imports a resource by. */
+export function packageOf(id: string): string {
+  return [ASSETS, ...id.split('/').map(inPython)].join('.')
+}
+
+function inPython(name: string): string {
+  return name.replaceAll('-', '_')
 }
 
 function importsOf({ name, text, isPackage }: PythonModule): string[] {

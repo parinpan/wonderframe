@@ -1,7 +1,6 @@
 import { chmod, cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { Catalogue } from '@wonderframe/core'
 import { STAGE } from '@wonderframe/standard'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { BlenderLook, BlenderLookSchema, BlenderRenderer } from '../src'
@@ -44,8 +43,7 @@ const LOOK = {
   guides: {},
   lamps: null,
 }
-const EMPTY = { version: '1.0.0', module: 'engine.geometry', options: {}, surfaces: [] }
-const plan = { id: 'one', name: 'stage', set: { id: 'set.room', ...EMPTY }, cast: {}, light: null, guide: null }
+const plan = { id: 'one', name: 'stage', cast: {}, light: null, guide: null }
 
 test.each(['draw', 'survey', 'places'] as const)('told to stop, %s ends Blender and is not finished', async (work) => {
   await cp(join(import.meta.dirname, '../blender'), join(folder, 'renderer'), { recursive: true })
@@ -53,17 +51,16 @@ test.each(['draw', 'survey', 'places'] as const)('told to stop, %s ends Blender 
     blenderPath: await endless(),
     root: folder,
     enginePath: join(folder, 'renderer'),
-    assets: [],
+    owners: [],
     look: new BlenderLook('bare', BlenderLookSchema.parse(LOOK), folder),
     cacheFolder: join(folder, 'cache'),
   })
-  const drawing = { kind: STAGE, plan }
-  const none = new Catalogue([])
+  const drawing = { kind: STAGE, plan, assets: {} }
   const { signal, abort } = stopper()
   const working = {
-    draw: () => renderer.draw(drawing, none, 'draft', [0], signal),
-    survey: () => renderer.survey(drawing, none, { isCalibrated: false, stop: signal }),
-    places: () => renderer.places(drawing, none, ['ball.whole'], signal),
+    draw: () => renderer.draw(drawing, 'draft', [0], signal),
+    survey: () => renderer.survey(drawing, { isCalibrated: false, stop: signal }),
+    places: () => renderer.places(drawing, ['ball.whole'], signal),
   }[work]()
   const ended = expect(working).rejects.toThrow(/abort/i)
   const pid = await started()

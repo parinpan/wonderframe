@@ -28,17 +28,28 @@ class Area:
 
 
 @dataclass(frozen=True)
-class Part:
-    """A library resource with its options chosen."""
+class Stand:
+    """Where a shape stands. `on` is somebody's mark, such as `stage.hook`, or nothing when only its place is told."""
+
+    on: str | None
+    at: tuple[float, float, float]
+    turn: tuple[float, float, float]  # degrees
+    size: float
+
+
+@dataclass(frozen=True)
+class Piece:
+    """One shape to build, with its options chosen."""
 
     id: str
-    module: str
     options: dict[str, str]
+    surfaces: dict[str, str]  # what each is for, and what it is for in this look
+    stand: Stand | None
 
     @classmethod
     def from_plan(cls, plan: Plan) -> Self:
-        """Read one part of the plan's set or cast."""
-        return cls(plan["id"], plan["module"], plan["options"])
+        """Read one of the plan's cast."""
+        return cls(plan["id"], plan["options"], plan["surfaces"], plan["stand"] and Stand(**plan["stand"]))
 
 
 @dataclass(frozen=True)
@@ -57,7 +68,7 @@ class Track:
 
 @dataclass(frozen=True)
 class Glance:
-    """The viewer's eye travelling to an anchor."""
+    """The viewer's eye travelling to a part."""
 
     frame: int
     length: int
@@ -84,7 +95,7 @@ class Framing:
 
 @dataclass(frozen=True)
 class CameraMove:
-    """The camera travelling to a framing of an anchor."""
+    """The camera travelling to a framing of a part."""
 
     frame: int
     length: int
@@ -103,8 +114,7 @@ class Shot:
     frames: int
     size: Size
     picture_area: Area
-    set: Part
-    cast: dict[str, Part]
+    cast: dict[str, Piece]  # by path, the set first
     light_for: str
     creep: float  # how much closer the camera comes from start to end
     controls: dict[str, dict[str, Track]]
@@ -131,8 +141,7 @@ class Shot:
             frames=plan["durationInFrames"],
             size=Size(**plan["size"]),
             picture_area=Area(**plan["pictureArea"]),
-            set=Part.from_plan(plan["set"]),
-            cast={alias: Part.from_plan(part) for alias, part in plan["cast"].items()},
+            cast={path: Piece.from_plan(piece) for path, piece in plan["cast"].items()},
             light_for=plan["lightFor"],
             creep=plan["creep"],
             controls={

@@ -23,7 +23,7 @@ def main(job: dict[str, Any], _started: float) -> None:
     shot, quality = Shot.from_plan(job["shot"]), Quality(**job["quality"])
     began = time.time()
     scene = rendering.new_scene(shot, quality.percent)
-    stage = Stage(scene, shot, job["look"])
+    stage = Stage(scene, shot, job)
     rendering.use_cycles(scene, quality.samples)
     rendering.apply_grade(scene, stage.look.grade)
     build = time.time() - began

@@ -24,7 +24,7 @@ export class SubjectCheck implements ShotCheck {
         // What a layer opens on is nobody's subject until the layer is there.
         if (focus.frame === 0 && isYetToCome(held, opacity)) return []
         const window = whileThere(held, opacity, tail)
-        const boxes = (sight.anchors[focus.on] ?? []).slice(window.from, window.to)
+        const boxes = (sight.parts[focus.on] ?? []).slice(window.from, window.to)
         const name = `${id}: "${focus.on}"`
         const shown = boxes.map((box, after) =>
           box ? shareShown(shot, layer, box, window.from + after, wholePicture(this.style.format)) : 1,

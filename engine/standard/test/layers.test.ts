@@ -65,7 +65,7 @@ describe('a picture', () => {
     const parts = { north: { left: 0, top: 0, width: 1, height: 0.5 } }
     const shot = shotWith({ layers: [{ ...map, area, parts }] })
     // Half the width is 540 pixels, so it is 270 tall, in the middle of 960.
-    expect(sightOf(shot, {}).anchors['map.north']?.[0]).toEqual([540, 480 + 345, 1080, 480 + 345 + 135])
+    expect(sightOf(shot, {}).parts['map.north']?.[0]).toEqual([540, 480 + 345, 1080, 480 + 345 + 135])
   })
 
   test('that nobody gave, or that does not say how large it is, is named', () => {
@@ -99,7 +99,7 @@ describe('every layer', () => {
       ...stage,
       name: 'after',
       area: right,
-      cast: { other: { id: 'instrument.gate' } },
+      cast: { other: { id: 'library/gate' } },
       lightFor: 'other.whole',
     }
     const shot = shotWith({
@@ -128,7 +128,7 @@ describe('what a viewer can still see', () => {
     const every = Array.from({ length: shot.durationInFrames }, (): [number, number, number, number] => [
       300, 450, 780, 1050,
     ])
-    const sight: Sight = { anchors: { 'gate.whole': every }, hidden: { 'gate.whole': [[0, 0]] } }
+    const sight: Sight = { parts: { 'gate.whole': every }, hidden: { 'gate.whole': [[0, 0]] } }
     return new SurveyReview(style).examine(shot, sightOf(shot, { stage: sight })).problems.map(({ check }) => check)
   }
 
@@ -206,7 +206,7 @@ describe('a subject is judged while the viewer has it', () => {
   const second = {
     ...scene,
     name: 'after',
-    cast: { other: { id: 'instrument.gate' } },
+    cast: { other: { id: 'library/gate' } },
     lightFor: 'other.whole',
     area: halves[1],
   }
@@ -222,7 +222,7 @@ describe('a subject is judged while the viewer has it', () => {
   const hidden = (change: Partial<Shot>): string[] => {
     const shot = shotWith({ layers: both, seconds: Seconds, ...change })
     const boxes = (top: number) => Array.from({ length: 200 }, (): Edges => [300, top, 780, top + 400])
-    const sight: Sight = { anchors: { 'gate.whole': boxes(300), 'other.whole': boxes(1300) }, hidden: {} }
+    const sight: Sight = { parts: { 'gate.whole': boxes(300), 'other.whole': boxes(1300) }, hidden: {} }
     return new SurveyReview(style)
       .examine(shot, sight)
       .problems.flatMap(({ check, text }) => (check === 'subject-hidden' ? [text.split('"')[1] ?? ''] : []))
@@ -305,8 +305,8 @@ describe('what a kind of layer gets wrong is said by name', () => {
     expect(compileWith(() => ({ ...still, parts: ['map.whole'] }), [map, { kind: 'yard/odd' }])).toThrow(
       '"odd" offers "map.whole"',
     )
-    const driver = { summary: '', positions: { low: 0 }, start: 'low', mix: 'add', declare: '' } as const
-    expect(compileWith(() => ({ ...still, controls: [{ target: 'odd.opacity', driver }] }))).toThrow(
+    const dial = { summary: '', positions: { low: 0 }, rest: 'low', mix: 'add' } as const
+    expect(compileWith(() => ({ ...still, controls: [{ target: 'odd.opacity', ...dial }] }))).toThrow(
       'offers "odd.opacity"',
     )
   })
@@ -373,7 +373,7 @@ describe('two stages side by side', () => {
     ...stage,
     name: 'after',
     area: { ...upper, top: 0.5 },
-    cast: { other: { id: 'instrument.gate' } },
+    cast: { other: { id: 'library/gate' } },
     lightFor: 'other.whole',
     camera: { on: 'other.whole', framing: 'near' },
   } as Layer

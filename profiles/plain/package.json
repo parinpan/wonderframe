@@ -7,6 +7,8 @@
   "dependencies": {
     "@wonderframe/compositor-remotion": "*",
     "@wonderframe/core": "*",
+    "@wonderframe/pack-staging": "*",
+    "@wonderframe/renderer-blender": "*",
     "react": "19.3.1"
   }
 }

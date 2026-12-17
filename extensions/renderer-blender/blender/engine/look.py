@@ -63,25 +63,48 @@ class Grade:
         )
 
 
+class Wardrobe:
+    """A look, as one resource asks it for surfaces. A dressed one gets others than it asks for, and never knows."""
+
+    def __init__(self, look: "Look", worn: dict[str, str]) -> None:
+        self._look, self._worn = look, worn
+        self.used: set[str] = set()
+
+    def surface(self, role: str, name: str | None = None, *, along: str | None = None) -> bpy.types.Material:
+        """Find or make the material for a role. A name sets one piece apart, such as a single board."""
+        if role not in self._worn:
+            raise KeyError(f"its definition does not say that it has a surface for {role}")
+        self.used.add(role)
+        return self._look.surface(self._worn[role], name, along=along)
+
+    def lamp(self, location: Place, power: float, radius: float) -> None:
+        """Place a small practical light, if this look has any."""
+        self._look.lamp(location, power, radius)
+
+
 class Look:
-    """What a resource and the stage may ask of a profile. It holds only what this shot uses."""
+    """What the stage may ask of a profile. It holds only what this shot uses."""
 
     def __init__(self, scene: bpy.types.Scene, told: Told) -> None:
         self.scene = scene
         self.grade = Grade.from_told(told["grade"])
         self.aperture_blades: int = told["apertureBlades"]
         self._told = _painted(told)
-        self._made: dict[str, bpy.types.Material] = {}
+        self._made: dict[tuple[str, str], bpy.types.Material] = {}
+
+    def worn(self, surfaces: dict[str, str]) -> Wardrobe:
+        """Return what one resource may ask for, by what its own surfaces are for."""
+        return Wardrobe(self, surfaces)
 
     def surface(self, role: str, name: str | None = None, *, along: str | None = None) -> bpy.types.Material:
         """Find or make the material for a role. A name sets one piece apart, such as a single board."""
-        if role not in self._told["surfaces"]:
-            raise KeyError(f"no resource in this shot says that it has a surface for {role}")
         piece = Piece(name or role, role, along)
-        if piece.name not in self._made:
+        # By role too, so that two things with a board of the same name may be of different wood.
+        key = (role, piece.name)
+        if key not in self._made:
             recipe, values = _recipe("surfaces", self._told["surfaces"][role])
-            self._made[piece.name] = recipe.make(piece, **values)
-        return self._made[piece.name]
+            self._made[key] = recipe.make(piece, **values)
+        return self._made[key]
 
     def lamp(self, location: Place, power: float, radius: float) -> None:
         """Place a small practical light, if this look has any."""

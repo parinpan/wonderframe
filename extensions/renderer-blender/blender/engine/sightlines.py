@@ -9,7 +9,7 @@ from .stage import Stage
 
 type Edges = tuple[float, float, float, float]
 
-GRID = 24  # sight lines across an anchor, each way
+GRID = 24  # sight lines across a part, each way
 
 
 class SightLines:
@@ -29,7 +29,7 @@ class SightLines:
         return min(across), min(down), max(across), max(down)
 
     def hidden_share(self, target: str) -> float:
-        """Judge how much of an anchor something else covers, on a grid of sight lines through the picture."""
+        """Judge how much of a part something else covers, on a grid of sight lines through the picture."""
         area = self.box(target)
         if area is None:
             return 1.0

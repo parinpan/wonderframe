@@ -25,10 +25,11 @@ export class FactReview {
     const stages = stagesIn(shot)
     return stages.flatMap(({ cast, controls }) =>
       Object.entries(controls).flatMap(([alias, tracks]) => {
-        const drivers = this.catalogue.find(cast[alias]?.id ?? '')?.drivers ?? {}
+        const controlsOf = this.catalogue.find(cast[alias]?.id ?? '')?.definition
+        const defined = controlsOf && 'controls' in controlsOf ? controlsOf.controls : {}
         return Object.entries(tracks)
           .filter(([, values]) => values.some((value) => value !== values[0]))
-          .map(([name]) => ({ name, declare: drivers[name]?.declare ?? '' }))
+          .map(([name]) => ({ name, declare: defined?.[name]?.declare ?? '' }))
           .filter(({ declare }) => declare !== '' && !simplifications.includes(declare))
           .map(({ name, declare }) => `${shot.id}: "${alias}.${name}" bends the facts; declare "${declare}"`)
       }),

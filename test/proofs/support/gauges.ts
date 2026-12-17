@@ -18,13 +18,13 @@ export const GAUGES: Additions = {
 const LAYER = `
   import { defineLayer } from '@wonderframe/core'
   import { z } from 'zod'
-  const FILLS = { summary: 'How full it is', positions: { empty: 0, full: 1 }, start: 'empty', mix: 'exclusive', declare: '' }
+  const FILLS = { summary: 'How full it is', positions: { empty: 0, full: 1 }, rest: 'empty', mix: 'exclusive' }
   export default defineLayer({
     data: z.strictObject({ colour: z.string() }),
     open: ({ colour }, { name }) => ({
       members: [],
       parts: [name + '.whole'],
-      controls: [{ target: name + '.level', driver: FILLS }],
+      controls: [{ target: name + '.level', ...FILLS }],
       finish: ({ frames, track }) => ({
         plan: null,
         source: {

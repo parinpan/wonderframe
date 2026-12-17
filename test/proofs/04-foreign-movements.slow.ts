@@ -25,10 +25,10 @@ const FILES = {
     })`,
   /** Turns as far as something else is high, some frames late. */
   'watch.ts': `
-    import { AnchorSchema, ControlSchema, defineVerb } from '@wonderframe/core'
+    import { PartSchema, ControlSchema, defineVerb } from '@wonderframe/core'
     import { z } from 'zod'
     export default defineVerb({
-      data: z.strictObject({ target: ControlSchema, on: AnchorSchema, late: z.number() }),
+      data: z.strictObject({ target: ControlSchema, on: PartSchema, late: z.number() }),
       play({ target, on, late }, score) {
         const place = score.place(on, late)
         score.control(target).layer((frame) => place(frame - late)[2])
@@ -40,7 +40,10 @@ const FILES = {
       blanks: { what: 'text', seconds: 'number' },
       steps: [
         { actions: [{ verb: 'run', target: '{what}', to: 'up', seconds: '{seconds}', curve: 'tricks/thud' }] },
-        { afterSeconds: ['{seconds}'], actions: [{ verb: 'run', target: '{what}', to: 'down', seconds: '{seconds}' }] },
+        {
+          afterSeconds: ['{seconds}'],
+          actions: [{ verb: 'run', target: '{what}', to: 'down', seconds: '{seconds}', curve: 'snap' }],
+        },
       ],
     },
   }),
@@ -80,9 +83,8 @@ afterAll(() => workspace.remove())
 /** Where the ball is in the picture when the film opens. */
 async function ballIn(id: string) {
   const studio = await workspace.studio(id)
-  await studio.refreshCatalogue()
   const { surveys } = await studio.survey()
-  const [left, top, right, bottom] = surveys[0]?.anchors['ball.whole']?.[0] ?? [0, 0, 0, 0]
+  const [left, top, right, bottom] = surveys[0]?.parts['ball.whole']?.[0] ?? [0, 0, 0, 0]
   return { x: (left + right) / 2, y: (top + bottom) / 2, width: right - left }
 }
 
@@ -105,7 +107,6 @@ test('the camera moves around its view by what its units say', async () => {
 
 test('a verb follows something where the renderer measured it, late', async () => {
   const studio = await workspace.studio('alive')
-  await studio.refreshCatalogue()
   const [stage] = (await studio.compile()).shots.flatMap(stagesIn)
   const spin = stage?.controls.ball?.spin ?? []
   const hop = stage?.controls.other?.hop ?? []

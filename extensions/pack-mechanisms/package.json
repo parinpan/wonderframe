@@ -1,0 +1,13 @@
+{
+  "name": "@wonderframe/pack-mechanisms",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Machines cut open to be explained, and how they move.",
+  "wonderframe": {
+    "phrases": "./phrases.json"
+  },
+  "dependencies": {
+    "@wonderframe/renderer-blender": "*"
+  }
+}

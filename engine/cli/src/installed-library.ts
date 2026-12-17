@@ -6,6 +6,8 @@ import {
   type Curve,
   type LayerKind,
   type Library,
+  type Meaning,
+  MeaningsSchema,
   NameSchema,
   type Phrase,
   PhraseSchema,
@@ -33,6 +35,9 @@ interface Lists {
   readonly layerFiles: Map<string, string>
   /** Files that play sources, in one compositor. */
   readonly playerFiles: Map<string, string>
+  readonly meanings: Map<string, Meaning>
+  /** What names mean in any look, by the kind of name. */
+  readonly vocabulary: Map<string, string[]>
 }
 
 /** The movements and kinds of layer one film may use. Reading the lists runs no code; a file is loaded when it is used. */
@@ -56,6 +61,8 @@ export class InstalledLibrary implements Library {
       phrases: new Map(),
       layerFiles: new Map(),
       playerFiles: new Map(),
+      meanings: new Map(),
+      vocabulary: new Map(),
     }
     for (const shelf of shelves) await list(shelf, lists, compositor)
     return new InstalledLibrary(lists, 0)
@@ -81,6 +88,15 @@ export class InstalledLibrary implements Library {
   /** Where each player is. A compositor loads them itself, in its own way. */
   get players(): Readonly<Record<string, string>> {
     return Object.fromEntries(this.lists.playerFiles)
+  }
+
+  /** What a film may ask for by meaning. */
+  get meanings(): Readonly<Record<string, Meaning>> {
+    return Object.fromEntries(this.lists.meanings)
+  }
+
+  get vocabulary(): Readonly<Record<string, readonly string[]>> {
+    return Object.fromEntries(this.lists.vocabulary)
   }
 
   async layer(name: string): Promise<LayerKind | undefined> {
@@ -123,28 +139,47 @@ export class InstalledLibrary implements Library {
   }
 }
 
-async function list({ owner, folder, adds }: Shelf, lists: Lists, compositor: string): Promise<void> {
-  const named = (name: string) => (owner === null ? name : `${owner}/${name}`)
-  const { verbFiles, curveFiles, phrases, layerFiles, playerFiles } = lists
-  const files: readonly (readonly [Map<string, string>, Readonly<Record<string, string>> | undefined])[] = [
-    [verbFiles, adds.verbs],
-    [curveFiles, adds.curves],
-    [layerFiles, adds.layers],
-    [playerFiles, adds.players?.[compositor]],
-  ]
-  for (const [place, added = {}] of files) {
-    for (const [name, file] of Object.entries(added)) {
-      place.set(named(name), join(folder, file))
-    }
-  }
+async function list(shelf: Shelf, lists: Lists, compositor: string): Promise<void> {
+  const { folder, adds } = shelf
+  listFiles(shelf, lists, compositor)
   // Anything else fails by name as soon as a film uses it. A player would fail only once every layer is drawn.
   for (const [name, file] of Object.entries(adds.players?.[compositor] ?? {})) {
     if (!(await exists(join(folder, file))))
-      throw new Error(`the player "${named(name)}" should be ${file}, and is not there`)
+      throw new Error(`the player "${nameIn(shelf, name)}" should be ${file}, and is not there`)
   }
-  if (adds.phrases === undefined) return
-  for (const [name, phrase] of Object.entries(await readData(join(folder, adds.phrases), PhrasesSchema))) {
-    if (verbFiles.has(named(name))) throw new Error(`"${named(name)}" is both a verb and a phrase`)
-    phrases.set(named(name), phrase)
+  if (adds.meanings !== undefined) await listMeanings(shelf, join(folder, adds.meanings), lists)
+  if (adds.phrases !== undefined) await listPhrases(shelf, join(folder, adds.phrases), lists)
+}
+
+function nameIn({ owner }: Shelf, name: string): string {
+  return owner === null ? name : `${owner}/${name}`
+}
+
+function listFiles(shelf: Shelf, lists: Lists, compositor: string): void {
+  const { folder, adds } = shelf
+  const files: readonly (readonly [Map<string, string>, Readonly<Record<string, string>> | undefined])[] = [
+    [lists.verbFiles, adds.verbs],
+    [lists.curveFiles, adds.curves],
+    [lists.layerFiles, adds.layers],
+    [lists.playerFiles, adds.players?.[compositor]],
+  ]
+  for (const [place, added = {}] of files) {
+    for (const [name, file] of Object.entries(added)) place.set(nameIn(shelf, name), join(folder, file))
+  }
+}
+
+async function listMeanings(shelf: Shelf, file: string, { meanings, vocabulary }: Lists): Promise<void> {
+  const { fits = {}, names = {} } = await readData(file, MeaningsSchema)
+  for (const [name, meaning] of Object.entries(fits)) meanings.set(nameIn(shelf, name), meaning)
+  for (const [kind, all] of Object.entries(names)) {
+    vocabulary.set(kind, [...(vocabulary.get(kind) ?? []), ...Object.keys(all)])
+  }
+}
+
+async function listPhrases(shelf: Shelf, file: string, { verbFiles, phrases }: Lists): Promise<void> {
+  for (const [name, phrase] of Object.entries(await readData(file, PhrasesSchema))) {
+    const full = nameIn(shelf, name)
+    if (verbFiles.has(full)) throw new Error(`"${full}" is both a verb and a phrase`)
+    phrases.set(full, phrase)
   }
 }

@@ -28,12 +28,16 @@ const FPS = style.format.fps
 /** A shot's first value is for one frame before it opens. */
 const at = (frame: number) => frame + 1
 
-const { slide } = gate.drivers
+const { slide } = gate.definition.controls
 const swinging: Resource = {
   ...gate,
-  drivers: {
-    ...gate.drivers,
-    ...(slide && { sway: { ...slide, mix: 'add' }, stretch: { ...slide, mix: 'multiply', start: 'open' } }),
+  definition: {
+    ...gate.definition,
+    controls: {
+      slide,
+      sway: { ...slide, mix: 'add' },
+      stretch: { ...slide, mix: 'multiply', default: { ...slide.default, start: 'open' } },
+    },
   },
 }
 const catalogue = new Catalogue([swinging, room])
@@ -418,7 +422,7 @@ describe('following', () => {
   }
   // It watches another gate: nothing may follow a part of itself.
   const two = (actions: readonly Action[], places?: MeasuredPlaces, verbs: Record<string, Verb> = {}) => {
-    const cast = { gate: { id: 'instrument.gate' }, other: { id: 'instrument.gate' } }
+    const cast = { gate: { id: 'library/gate' }, other: { id: 'library/gate' } }
     const film = gateFilm({ say: undefined, seconds: 2, cast, beats: [{ cue: 'start', actions: [...actions] }] })
     const compiler = new ProductionCompiler(catalogue, style, withStandard({ verbs: { watch, ...verbs } }))
     return only(compiler.compile(film, words, { speech: {}, ...(places && { places: { one: places } }) }))

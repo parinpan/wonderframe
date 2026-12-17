@@ -1,13 +1,12 @@
 import { cp, mkdir, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import { AssetLibrary, Installed, ProjectFolder, Studio, Workspace } from '@wonderframe/cli'
+import { Installed, ProjectFolder, Studio, Workspace } from '@wonderframe/cli'
 import type { Action, Additions, ProjectChoices } from '@wonderframe/core'
 import type { BlenderRenderer } from '@wonderframe/renderer-blender'
-import { stagesIn } from '@wonderframe/standard'
 import { packages, ROOT } from '../../repository'
 import { IsolatedCopy } from './isolated-copy'
 
-const FUZZY = join(ROOT, 'test/proofs/parts/blender/fuzzy')
+const FUZZY = join(ROOT, 'test/proofs/parts/resources')
 /** Soft light, grey things, nothing over the pictures, and standards that object to nothing. */
 export const DAYLIGHT = join(ROOT, 'test/proofs/parts/profiles/daylight')
 
@@ -29,16 +28,23 @@ function choicesOf(film: InventedFilm): ProjectChoices {
   return { summary: 'Invented', keywords: [], language: 'en', ...tools, id, profile, format, reviews, packs }
 }
 
-const HOP: Action = { verb: 'run', target: 'ball.hop', to: 'up' }
+const HOP: Action = { verb: 'run', target: 'ball.hop', to: 'up', seconds: 0.3, curve: 'snap' }
 
 function productionOf(film: InventedFilm): object {
   const { id, seconds, actions = [HOP], framing = 'wide', inFront = [], isFlat = false } = film
   const beats = [{ cue: 'up', actions }]
   const camera = { on: 'ball.whole', framing }
-  const cast = { ball: { id: 'thing.ball' }, other: { id: 'thing.ball' } }
+  const ball = { id: `${id}/ball` }
+  const begin = Object.fromEntries(
+    ['ball', 'other'].flatMap((name) => [
+      [`${name}.spin`, 'home'],
+      [`${name}.hop`, 'down'],
+    ]),
+  )
   const shown = { light: 'interior', lightFor: 'ball.whole', guide: 'lamp', creep: 'slow' }
-  const stage = { kind: 'stage', set: { id: 'set.table' }, cast, camera, ...shown }
-  return { id, shots: [{ id: 'hop', layers: isFlat ? inFront : [stage, ...inFront], say: 'line', seconds, beats }] }
+  const stage = { kind: 'stage', set: { id: `${id}/table` }, cast: { ball, other: ball }, camera, ...shown }
+  const staged = isFlat ? { layers: inFront } : { layers: [stage, ...inFront], begin }
+  return { id, shots: [{ id: 'hop', ...staged, say: 'line', seconds, beats }] }
 }
 
 /** Invented films in a workspace of their own, made with the repository's real extensions and profiles. */
@@ -96,7 +102,7 @@ export class InventedWorkspace {
   private async add(film: InventedFilm): Promise<void> {
     const path = join(this.where.projects, film.id)
     await mkdir(join(path, 'words'), { recursive: true })
-    await cp(FUZZY, join(path, `assets/blender/${film.id}_assets`), { recursive: true })
+    await cp(FUZZY, join(path, 'resources'), { recursive: true })
     const files = {
       'project.json': choicesOf(film),
       'production.json': productionOf(film),
@@ -112,18 +118,16 @@ export async function openFilm(root: string, id: string): Promise<string> {
   const folder = new ProjectFolder(id, where.projects)
   const project = await new Installed(where).open(folder)
   const places = { root, cacheFolder: where.cacheOf(id), outputFolder: where.outputOf(id) }
-  const context = { ...places, profile: project.profile, profileFolder: project.profileFolder, assets: project.assets }
+  const context = { ...places, profile: project.profile, profileFolder: project.profileFolder, owners: project.owners }
   // The contract has no keys, but this renderer does, and they cover everything that can change a picture.
   const renderer = project.renderers[0]?.part.start(context) as BlenderRenderer
 
-  const library = new AssetLibrary(project.assets)
-  await library.refresh([renderer])
-  const catalogue = await library.read()
-  const cut = await new Studio(folder, project, places).compile()
+  const studio = new Studio(folder, project, places)
+  const cut = await studio.compile()
+  const catalogue = await studio.catalogueOf(cut)
+  const drawings = (await studio.everythingDrawn()).map(({ drawing }) => drawing)
   const keys = await Promise.all(
-    cut.shots
-      .flatMap(stagesIn)
-      .map(async (stage) => (await renderer.identify('plates', stage, catalogue, 'final')).key),
+    drawings.map(async (drawing) => (await renderer.identify('plates', drawing, 'final')).key),
   )
   const subject = { cut, catalogue, projectPath: folder.path }
   const said = (await Promise.all(project.reviews.map((review) => review.examine(subject)))).flat()

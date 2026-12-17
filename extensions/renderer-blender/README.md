@@ -12,13 +12,36 @@ In `profile.json`, `extensions` has an entry for `renderer-blender`. `src/look.t
 - A guide or `lamps` may be `null`: this look answers with nothing, on purpose.
 - **A shot depends only on what it uses:** those recipes, and those values. A new colour or light redraws nothing that does not have it.
 
-## For a project's assets
+## For a resource
 
-Sources go in `<pack>/blender/<pack id>/`, one file per resource, published with `@resource(Contract(...))`.
+It reads the form `blender`: a Python file beside `resource.json`, with `build(look, **options)`. Options arrive as `resource.json` names them, with `_` for `-`.
 
-- A resource is a class. It builds in `__init__`, names its parts in `anchors`, and moves only in `pose(...)`, which sets every control and is a pure function.
+```python
+"""A kettle with a lid that lifts."""
+
+from engine import geometry as g
+from engine.look import Wardrobe
+
+
+class Kettle:
+    def __init__(self, look: Wardrobe, size: str) -> None:
+        self.lid = g.rounded_box("Lid", (-1, -1, 2), (1, 1, 2.2), 0.05, look.surface("metal-bright"))
+        self.parts = {"whole": [self.lid], "lid": [self.lid]}  # every name in "parts", and the objects it stands for
+        self.marks = {"spout": g.empty("Spout", (1.4, 0, 1.5))}  # only if it has any
+        self.moving = [self.lid]  # everything that `pose` moves
+
+    def pose(self, lid: float) -> None:  # every control, always together
+        self.lid.location.z = 0.8 * lid
+
+
+def build(look: Wardrobe, size: str) -> Kettle:
+    return Kettle(look, size)
+```
+
+- `pose` is a pure function: it sets everything from its numbers alone. One without controls needs no `pose` and no `moving`.
 - Geometry comes from `engine.geometry`, cuts and edges from `engine.cutting`, and surfaces from `look.surface(role)`. Never pick a colour.
-- Every role it asks for is in its `slots`. Asking for another stops the render.
+- Another file of its own is `from .spout import bend`. One of another resource is `from assets.<owner>.<name>.<file> import ...`, with `_` for `-`, if its owner declares that it depends on that pack.
+- Where it stands, how it is turned and how large it is are the film's to say. Build around the origin.
 - List every file it opens under `data`. A render stops if a part opens one that nobody declared, wherever it is, or calls one of Blender's importers, which cannot be watched.
 
 ## Inside

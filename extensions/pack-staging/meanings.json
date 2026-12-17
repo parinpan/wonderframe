@@ -1,0 +1,19 @@
+{
+  "fits": {
+    "tabletop": {
+      "summary": "A level top at height 0, centred, wide enough to stand a thing on and show around it",
+      "level": { "height": 0, "width": 3, "depth": 2, "within": 0.01, "share": 0.9 }
+    }
+  },
+  "names": {
+    "Light": { "interior": "Indoors, with the subject clearly lit and the room behind it quieter" },
+    "Guide": { "lamp": "Something bright, near what matters now, that moves when that changes" },
+    "Creep": { "slow": "The camera comes closer during a whole shot, too slowly to notice" },
+    "Framing": {
+      "wide": "All of it, with some of where it is",
+      "hero": "All of it, close and handsome",
+      "explain": "Level and square on, so that shapes can be compared",
+      "detail": "One part of it, filling the picture"
+    }
+  }
+}

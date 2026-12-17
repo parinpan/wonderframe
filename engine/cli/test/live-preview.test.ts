@@ -57,15 +57,15 @@ class Keeper {
       ...plain,
       start: (context) => {
         const session = plain.start(context)
-        const survey: typeof session.survey = async (drawing, catalogue, options) => {
+        const survey: typeof session.survey = async (drawing, options) => {
           if (this.neverMeasures) await this.measure(options.stop)
           this.measured.add(JSON.stringify(drawing))
-          return session.survey(drawing, catalogue, options)
+          return session.survey(drawing, options)
         }
         return {
           ...session,
           survey,
-          draw: async (drawing, _, quality, frames, stop) => {
+          draw: async (drawing, quality, frames, stop) => {
             this.log.push(`${stagePlanOf(drawing).id} ${quality}`)
             if (this.trouble) throw new Error(this.trouble)
             if (quality === 'draft' && this.draftsWait) {
@@ -86,12 +86,10 @@ class Keeper {
 
   private kept(session: RenderSession): KeptWork {
     return {
-      survey: async (drawing, catalogue) =>
-        this.measured.has(JSON.stringify(drawing))
-          ? session.survey(drawing, catalogue, { isCalibrated: false })
-          : undefined,
+      survey: async (drawing) =>
+        this.measured.has(JSON.stringify(drawing)) ? session.survey(drawing, { isCalibrated: false }) : undefined,
       places: async () => undefined,
-      pictures: async (drawing, _, frames) => {
+      pictures: async (drawing, frames) => {
         await pause(this.findingMs)
         const here = this.drawn.get(JSON.stringify(drawing))
         const before: Standing = this.drawn.size > 0 ? 'old' : 'none'
@@ -139,7 +137,6 @@ async function open(keeper: Keeper, window: ReturnType<typeof watching>, reviews
   const folder = new ProjectFolder('tea', scratch)
   const places = { root: scratch, cacheFolder: join(scratch, 'cache'), outputFolder: join(scratch, 'out') }
   const openStudio = () => new Studio(folder, project, places)
-  await openStudio().refreshCatalogue()
   return { openStudio, done: () => new LivePreview(folder.path, openStudio).run() }
 }
 

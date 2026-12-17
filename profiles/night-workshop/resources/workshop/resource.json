@@ -1,0 +1,19 @@
+{
+  "summary": "Workshop interior: timber bench, crowded shelf, small lamps far behind.",
+  "tags": ["interior", "explain", "bench"],
+  "licence": "original",
+  "fits": ["staging/tabletop"],
+  "parts": { "bench": "The bench top", "shelf": "The shelf on the far wall" },
+  "marks": { "bench": "The middle of the bench top" },
+  "options": { "shelf": { "values": ["high", "low"] } },
+  "surfaces": {
+    "timber": "The bench and the shelf",
+    "wall": "The far wall",
+    "ware-a": "Jars",
+    "ware-b": "Bottles",
+    "ware-c": "Books",
+    "mechanism": "Brass jars",
+    "flame": "Small lamps on the shelf"
+  },
+  "forms": { "blender": "./workshop.py" }
+}

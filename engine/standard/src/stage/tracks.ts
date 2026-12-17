@@ -45,7 +45,7 @@ export class StageTracks {
     this.glances.push(glances)
     return {
       attend: (on, moment, curve) => {
-        this.cast.requireAnchor(on)
+        this.cast.requirePart(on)
         glances.directed.push({ ...moment, on, curve })
       },
       travel: ({ on, framing }, moment, curve) => {
@@ -68,7 +68,7 @@ export class StageTracks {
   }
 
   private travel({ framing: name, ...move }: Curved<Focus> & { readonly framing: string }): void {
-    this.cast.requireAnchor(move.on)
+    this.cast.requirePart(move.on)
     const framing = lookUp(this.framings, name)
     if (!framing) this.report(`the profile has no framing "${name}"`)
     this.camera.add({ ...move, framing: framing ?? NOWHERE })

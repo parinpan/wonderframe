@@ -1,4 +1,4 @@
-import type { CutShot, Drawing, Focus, Rectangle, Track } from '@wonderframe/core'
+import type { CutShot, Drawing, Focus, Rectangle, ResourceUse, Stand, Track } from '@wonderframe/core'
 
 /** What this kind of layer is called, and what a renderer says it draws. */
 export const STAGE = 'stage'
@@ -22,13 +22,12 @@ export interface CameraMove extends Focus {
 /** Something travelling, and the share of the way it has got on each keyed frame. */
 export type Travelling<M extends Focus> = M & { readonly progress: Track }
 
-export interface ResolvedPart {
-  readonly id: string
-  readonly version: string
-  readonly module: string
-  readonly options: Readonly<Record<string, string>>
-  /** What its surfaces are for. A look says what each is made of. */
-  readonly surfaces: readonly string[]
+/** One shape to build. `id` is the shape itself, whatever it is dressed as. */
+export interface ResolvedPart extends ResourceUse {
+  /** What it stands on and moves with. Null when it stands where it was made, and `on` is null when only its place is told. */
+  readonly stand: (Omit<Stand, 'on'> & { readonly on: string | null }) | null
+  /** What the film calls for, where that dresses something else. */
+  readonly as?: string
 }
 
 /** All a renderer needs to play a stage. Every value is worked out, so a renderer has no timing of its own. Whatever is in here is in its cache key. */
@@ -41,7 +40,10 @@ export interface StagePlan {
   readonly durationInFrames: number
   readonly size: { readonly width: number; readonly height: number }
   readonly pictureArea: Rectangle
-  readonly set: ResolvedPart
+  /**
+   * Every shape on the stage, by its path: the set by the name of the stage, then the cast, each followed by what it
+   * contains. A shape knows nothing of what it stands on.
+   */
   readonly cast: Readonly<Record<string, ResolvedPart>>
   /** The name of the light, if there is any. */
   readonly light: string | null
@@ -53,7 +55,7 @@ export interface StagePlan {
   readonly creep: number
   /** The frame that the first value of every track is for. */
   readonly firstKey: number
-  /** By cast member, then control. */
+  /** By the path of a shape, then control. */
   readonly controls: Readonly<Record<string, Readonly<Record<string, Track>>>>
   /** How the camera moves around whatever view it has: only those that something moves. See `camera.ts`. */
   readonly around: Readonly<Record<string, Track>>
@@ -68,7 +70,7 @@ export interface StagePlan {
 }
 
 /** For renderers that draw stages. */
-export function stagePlanOf({ kind, plan }: Drawing): StagePlan {
+export function stagePlanOf({ kind, plan }: Pick<Drawing, 'kind' | 'plan'>): StagePlan {
   if (kind !== STAGE) throw new Error(`this renderer draws a ${STAGE}, and was given a ${kind}`)
   // Made by `layers/stage.ts` in the same command, so it is what it says.
   return plan as StagePlan

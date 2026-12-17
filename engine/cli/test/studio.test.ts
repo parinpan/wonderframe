@@ -32,13 +32,11 @@ const chosen = (part: Renderer) => [{ name: 'any', part }]
 
 async function studioFor(choices: Partial<Project> = {}): Promise<Studio> {
   const project = await makeProject(scratch, choices)
-  const studio = new Studio(new ProjectFolder('tea', scratch), project, {
+  return new Studio(new ProjectFolder('tea', scratch), project, {
     root: scratch,
     cacheFolder: join(scratch, 'cache'),
     outputFolder: join(scratch, 'out'),
   })
-  await studio.refreshCatalogue()
-  return studio
 }
 
 describe('the engine makes a film from nothing but a project and its choices', () => {
@@ -167,8 +165,7 @@ describe('checking after an edit', () => {
             return session.survey(...request)
           },
           kept: {
-            survey: async (scene, catalogue) =>
-              kept ? session.survey(scene, catalogue, { isCalibrated: false }) : undefined,
+            survey: async (scene) => (kept ? session.survey(scene, { isCalibrated: false }) : undefined),
             places: async () => undefined,
             pictures: async () => ({ source: { player: 'frames', files: {}, isKept: true, data: null }, standing: [] }),
           },
@@ -234,12 +231,12 @@ describe('checking after an edit', () => {
     await (await studioFor()).writeSchema()
     const { $defs } = JSON.parse(await readFile(join(scratch, 'cache/production.schema.json'), 'utf8'))
     expect($defs).toMatchObject({
-      Anchor: { enum: ['kettle.lid', 'kettle.whole'] },
+      Part: { enum: ['kettle.lid', 'kettle.whole'] },
       Control: { enum: expect.arrayContaining(['stage.orbit', 'kettle.lid']) },
       Position: { enum: ['hidden', 'home', 'off', 'on', 'shown'] },
       Framing: { enum: ['any'] },
       WordsKey: { enum: ['boil', 'lid'] },
-      ResourceId: { enum: ['set.kitchen', 'thing.kettle'] },
+      ResourceId: { enum: ['tea/kettle', 'tea/kitchen'] },
     })
     expect(JSON.stringify($defs.Layer)).toMatch(/"const":"picture".*"const":"stage"/)
     const offered = JSON.stringify($defs.Action)
@@ -253,7 +250,7 @@ test('what is followed is measured, and then everything is worked out again with
     ...renderer(),
     start: (context) => ({
       ...renderer().start(context),
-      places: async (drawing, _, targets) => {
+      places: async (drawing, targets) => {
         const { firstKey, durationInFrames } = stagePlanOf(drawing)
         asked.push(targets)
         const track = Array.from({ length: durationInFrames + 10 }, () => [7, 0, 0] as const)
@@ -286,17 +283,24 @@ test('what is followed is measured, and then everything is worked out again with
   await writeFile(file, JSON.stringify(production))
   const places = { root: scratch, cacheFolder: join(scratch, 'cache'), outputFolder: join(scratch, 'out') }
   const studio = new Studio(new ProjectFolder('tea', scratch), { ...project, library: following }, places)
-  await studio.refreshCatalogue()
   const { shots } = await studio.compile()
   expect(asked).toEqual([['kettle.lid']])
   expect(new Set(shots.flatMap(stagesIn)[1]?.around.orbit)).toEqual(new Set([7]))
 })
 
-test('a catalogue is refused once the sources it describes have changed', async () => {
+test('a resource is found wherever its owner keeps it, and one that is wrong or missing is named', async () => {
   const studio = await studioFor()
-  await expect(studio.catalogue()).resolves.toBeDefined()
-  await writeFile(join(scratch, 'tea/assets/models/kettle.txt'), 'a teapot')
-  await expect(studio.catalogue()).rejects.toThrow(/--refresh/)
+  const boil = async (id: string) => {
+    const file = join(scratch, 'tea/production.json')
+    const production = JSON.parse(await readFile(file, 'utf8'))
+    for (const { layers } of production.shots) for (const { cast } of layers) if (cast?.kettle) cast.kettle.id = id
+    await writeFile(file, JSON.stringify(production))
+    return studio.compile()
+  }
+  await expect(boil('tea/pot')).rejects.toThrow('tea/pot')
+  await expect(boil('milk/jug')).rejects.toThrow('milk')
+  await writeFile(join(scratch, 'tea/resources/kettle/resource.json'), '{ "summary": "Half a kettle" }')
+  await expect(boil('tea/kettle')).rejects.toThrow('resource.json')
 })
 
 describe('recording a voice', () => {
@@ -371,7 +375,6 @@ test('jobs are timed in a cache of their own, and one changed word reaches the p
     },
   }
   const project = await makeProject(scratch, { compositor: watched })
-  await (await studioFor()).refreshCatalogue()
   const cacheFolder = join(scratch, 'cache')
   const places = { root: scratch, cacheFolder, outputFolder: join(scratch, 'out') }
   const times = await timeJobs(new ProjectFolder('tea', scratch), project, places)
