@@ -7,4 +7,5 @@ No single linter we know of covers both TypeScript and Python well. Wrappers tha
 - **Biome, not ESLint with Prettier:** one tool and one file do both jobs, and it does not need the TypeScript compiler's API.
 - **Ruff, pinned in `ruff.toml` and run through `uv`:** nothing is installed into Blender's Python. Changing the version means changing it in `package.json` too; Ruff refuses to run if they differ.
 - **No Python type checker yet.** Signatures are annotated and Ruff requires it, but nothing verifies them. Blender ships no types for `bpy`, so a checker would mostly see `Any`.
-- **Complexity limits:** 12 in TypeScript and 8 in Python. `episode-review.ts` is exempt, because it belongs to the first engine.
+- **Complexity limits:** 12 in TypeScript and 8 in Python.
+- **A finished project may opt out** with its own nested configuration, so old work stays as it was.

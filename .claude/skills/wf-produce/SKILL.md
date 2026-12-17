@@ -1,22 +1,28 @@
 ---
 name: wf-produce
-description: Make or change a Wonderframe video with the production engine - declare shots, words and facts in productions/, storyboard, check, draft and review. Use for every new video, and for new library assets or profiles.
+description: Make or change a Wonderframe production with the wf command - set up a project, declare shots and words, storyboard, check, draft. Use for any work in projects/ that renders a video, whatever its subject or style.
 ---
 
-# Produce a video
+# Make a production
 
-Read `docs/engine.md` first. `productions/padlock` is the model to copy.
+This covers the engine only. **What to make and what counts as good come from the project and its profile**, so read these first:
 
-1. **Facts** in `facts.json`, each with a source you opened. Declare everything the picture bends.
-2. **Words** in `words/en.json`. Mark the word each movement should land on: `The wrong {push}key pushes`.
-3. **Library:** `npm run wf resources -- <terms>`. Extend before you add. A missing movement is a new control on an asset, never code in a production.
-4. **Shots** in `production.ts`. One idea each. Change angle or size between shots. Show failure as well as success.
-5. `npm run wf board <id>` and look at it. Fix staging here, where it costs seconds.
-6. `npm run wf frames <id> --frames=...` for a few full-quality stills. Open them at full size.
-7. `npm run wf draft <id>`, then make a contact sheet and look at the motion.
-8. **Muted test:** give a fresh agent frames without words and ask what they explain. Fix what it misreads, and report its answer as given.
-9. Show the owner. Never render a final or record narration before they approve.
+1. `projects/<id>/CLAUDE.md`, its `project.ts`, and the workflow it names.
+2. The `CLAUDE.md` of its profile.
+3. `docs/engine.md` for the vocabulary.
 
-Silence a check only with `allow` and a true reason. A subject is usually hidden because attention stayed on it too long.
+For a new project, ask the owner for the purpose, the profile and the format. Never reuse the last project's by habit.
 
-Finish with `npm run check`, `npm run wf bench <id>`, a line in `docs/lessons.md` for each mistake, and the Moon checksum check in `CLAUDE.md`.
+## Steps
+
+1. Words in `words/<language>.json`. Mark the word each movement should land on: `Lift the {lid}lid`.
+2. `npm run wf resources <id> -- <terms>`: what can these assets already do? A missing movement is a new control on an asset, never code in a production.
+3. Shots in `production.ts`.
+4. `npm run wf board <id>`, and look at it. Fix staging here, where it costs seconds.
+5. `npm run wf frames <id> -- --frames=...` for a few full-quality stills. Open them at full size.
+6. `npm run wf draft <id>`. Look at the motion, not only at stills.
+7. Show the owner. Never record a voice or render a final before they approve.
+
+Silence a check only with `allow` and a true reason.
+
+Finish with `npm run check` and, if rendering code or an asset changed, `npm run wf bench <id>`. Record mistakes where they belong: `docs/lessons.md` if any film could have made them, otherwise with the project, profile or extension.

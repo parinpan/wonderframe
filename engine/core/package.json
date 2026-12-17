@@ -1,0 +1,11 @@
+{
+  "name": "@wonderframe/core",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "What a production is, and the contracts everything replaceable must meet. Runs anywhere.",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

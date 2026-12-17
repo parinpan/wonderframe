@@ -1,0 +1,97 @@
+import { defineEpisode } from '#stage/episode'
+
+export const episode = defineEpisode({
+  id: 'moon-same-side',
+  title: 'Why we only see one side of the Moon',
+  durationSeconds: 30,
+  scenes: [
+    {
+      id: 'hook',
+      template: 'surface-view',
+      props: { body: 'moon', character: 'pip', note: 'Moon shown larger than life' },
+      narration:
+        "Look up at the {reveal}Moon tonight. It's {point}almost exactly the face your ancestors saw.",
+      performance: [
+        { clip: 'idle', at: 'start' },
+        { clip: 'look', at: 'reveal' },
+        { clip: 'point', at: 'point' },
+      ],
+      leadInSeconds: 0.5,
+      tailSeconds: 0.2,
+      opening: 'fade',
+    },
+    {
+      id: 'no-spin',
+      template: 'orbit',
+      props: {
+        primary: 'earth',
+        satellite: 'moon',
+        spin: 'none',
+        startDegrees: 210,
+        revolutions: 1,
+        heading: 'If the Moon didn’t spin',
+        note: 'Sizes to scale. Distance shortened. Earth’s daily spin not shown.',
+      },
+      narration:
+        "It seems like the Moon {depart}doesn't spin. But if it didn't, we'd see every side.",
+      leadInSeconds: 0.2,
+      tailSeconds: 0.3,
+      holdWeight: 1.5,
+      opening: 'fade',
+    },
+    {
+      id: 'locked',
+      template: 'orbit',
+      props: {
+        primary: 'earth',
+        satellite: 'moon',
+        spin: 'synchronous',
+        startDegrees: 210,
+        revolutions: 1,
+        heading: 'What really happens',
+        counter: { to: 27.3, unit: 'days' },
+        note: 'Sizes to scale. Distance shortened. Earth’s daily spin not shown.',
+      },
+      narration:
+        'In fact, it {depart}turns exactly once per orbit: about twenty-seven days.',
+      leadInSeconds: 0.2,
+      tailSeconds: 0.3,
+      holdWeight: 1.5,
+      opening: 'cut',
+    },
+    {
+      id: 'braking',
+      template: 'orbit',
+      props: {
+        primary: 'earth',
+        satellite: 'moon',
+        spin: 'braking',
+        startDegrees: 210,
+        revolutions: 0.6,
+        heading: 'Long ago',
+        note: 'Illustration: the slowdown is greatly sped up.',
+      },
+      narration: "Earth's {depart}gravity slowed its spin until the two matched.",
+      leadInSeconds: 0.2,
+      tailSeconds: 0.2,
+      opening: 'cut',
+    },
+    {
+      id: 'true-scale',
+      template: 'true-scale',
+      props: {
+        primary: 'earth',
+        satellite: 'moon',
+        distanceKm: 384_400,
+        distanceLabel: '384,400 km on average',
+        term: 'Tidal locking',
+        note: 'Sizes and distance to scale.',
+      },
+      narration: "That's {term}tidal locking.",
+      leadInSeconds: 0.6,
+      tailSeconds: 2.6,
+      holdWeight: 6,
+      opening: 'fade',
+    },
+  ],
+})

@@ -4,17 +4,17 @@
   "type": "module",
   "description": "The world, one frame at a time.",
   "workspaces": [
-    "packages/*",
-    "episodes/*",
-    "productions/*",
-    "studio"
+    "engine/*",
+    "extensions/*",
+    "profiles/*",
+    "projects/*"
   ],
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "studio": "npm run studio --workspace @wonderframe/studio",
-    "wf": "tsx packages/pipeline/src/cli.ts",
+    "prepare": "git config core.hooksPath .githooks",
+    "wf": "tsx engine/cli/src/cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "lint": "biome check && npm run ruff -- check && npm run ruff -- format --check",
@@ -27,9 +27,11 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@types/three": "^0.187.0",
+    "@wonderframe/cli": "*",
+    "@wonderframe/core": "*",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
   }
 }

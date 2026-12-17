@@ -16,13 +16,6 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": [
-    "packages/*/src",
-    "packages/*/test",
-    "episodes/*/*.ts",
-    "productions/*/*.ts",
-    "studio/src",
-    "studio/*.ts",
-    "vitest.config.ts"
-  ]
+  "include": ["engine", "extensions", "profiles", "projects", "test", "vitest.config.ts"],
+  "exclude": ["**/node_modules", "**/plates"]
 }

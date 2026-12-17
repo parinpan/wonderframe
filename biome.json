@@ -1,20 +1,7 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
-    "includes": [
-      "**",
-      "!packages/film",
-      "!packages/stage",
-      "!packages/assets",
-      "!packages/style",
-      "!episodes",
-      "!references",
-      "!out",
-      "!.wonderframe",
-      "!.claude",
-      "!packages/library/catalogue.json",
-      "!**/*.generated.ts"
-    ]
+    "includes": ["**", "!out", "!.wonderframe", "!**/.claude", "!**/catalogue.json", "!**/*.generated.ts"]
   },
   "formatter": {
     "indentStyle": "space",
@@ -56,7 +43,8 @@
         "noUnusedImports": "error",
         "noUnusedVariables": "error",
         "noUnusedPrivateClassMembers": "error",
-        "noUnusedFunctionParameters": "error"
+        "noUnusedFunctionParameters": "error",
+        "noUndeclaredDependencies": "error"
       },
       "style": {
         "noNonNullAssertion": "error",
@@ -85,6 +73,12 @@
                   "kind": "objectLiteralProperty"
                 },
                 "match": ".*"
+              },
+              {
+                "selector": {
+                  "kind": "typeProperty"
+                },
+                "formats": ["camelCase", "PascalCase", "CONSTANT_CASE"]
               }
             ]
           }
@@ -101,11 +95,11 @@
   },
   "overrides": [
     {
-      "includes": ["packages/pipeline/src/episode-review.ts"],
+      "includes": ["**/test/**", "vitest.config.ts"],
       "linter": {
         "rules": {
-          "complexity": {
-            "noExcessiveCognitiveComplexity": "off"
+          "correctness": {
+            "noUndeclaredDependencies": "off"
           }
         }
       }

@@ -1,0 +1,166 @@
+import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { FilmIngredients, Narrator, Project } from '@wonderframe/core'
+import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { Benchmark, type Measurement } from '../src/benchmark'
+import { concurrently } from '../src/concurrently'
+import { ProjectFolder } from '../src/project-folder'
+import { RecordingSession } from '../src/recording-session'
+import { Studio } from '../src/studio'
+import { compositor, makeProject, PROFILE, renderer } from './support/stand-ins'
+
+let scratch = ''
+beforeEach(async () => {
+  scratch = await mkdtemp(join(tmpdir(), 'wonderframe-test-'))
+})
+afterEach(() => rm(scratch, { recursive: true }))
+
+async function studioFor(choices: Partial<Project> = {}): Promise<Studio> {
+  const project = await makeProject(scratch, choices)
+  const studio = new Studio(new ProjectFolder('tea', scratch), project, {
+    root: scratch,
+    cacheFolder: join(scratch, 'cache'),
+    outputFolder: join(scratch, 'out'),
+  })
+  await studio.refreshCatalogue()
+  return studio
+}
+
+describe('the engine makes a film from nothing but a project and its choices', () => {
+  test('any renderer and compositor will do', async () => {
+    const rendered: string[] = []
+    const received: FilmIngredients[] = []
+    const studio = await studioFor({ renderer: renderer(rendered), compositor: compositor(received) })
+    await studio.film('draft')
+    expect(rendered).toEqual(['boil draft 37', 'wait draft 50'])
+    const [film] = received
+    expect(film?.cut.shots.map(({ speech }) => speech?.text ?? null)).toEqual(['Lift the lid.', null])
+    expect(film?.style).toMatchObject({ id: 'test', format: { id: 'square' } })
+    expect(film?.style).not.toHaveProperty('looks')
+  })
+
+  test('another profile changes the film, not the project', async () => {
+    const received: FilmIngredients[] = []
+    const { pacing } = PROFILE
+    const slower = { ...PROFILE, id: 'slower', pacing: { ...pacing, tailSeconds: 2 } }
+    await (await studioFor({ compositor: compositor(received) })).film('draft')
+    await (await studioFor({ compositor: compositor(received), profile: slower })).film('draft')
+    const [first, second] = received.map(({ name, cut }) => ({ name, frames: cut.durationInFrames }))
+    expect(second?.name).not.toBe(first?.name)
+    expect(second?.frames).toBeGreaterThan(first?.frames ?? 0)
+  })
+
+  test('only the reviews a project chose can stop it', async () => {
+    await expect((await studioFor()).survey()).resolves.toBeDefined()
+    const strict = { id: 'strict', examine: async () => ['boil: no kettle is this quiet'] }
+    await expect((await studioFor({ reviews: [strict] })).survey()).rejects.toThrow(/no kettle is this quiet/)
+  })
+
+  test('what an extension leaves out is refused plainly', async () => {
+    const studio = await studioFor()
+    await expect(studio.measure('final')).rejects.toThrow(/stand-in cannot time its frames/)
+    await expect(studio.preview()).rejects.toThrow(/no interactive preview/)
+    await expect(studio.open('boil')).rejects.toThrow(/cannot save/)
+  })
+})
+
+describe('a project folder', () => {
+  const declare = async (text: string) => {
+    await makeProject(scratch)
+    await writeFile(join(scratch, 'tea/project.ts'), text)
+    return new ProjectFolder('tea', scratch).project()
+  }
+
+  test('must say how it is made', async () => {
+    await makeProject(scratch)
+    await expect(new ProjectFolder('tea', scratch).project()).rejects.toThrow(/no project.ts/)
+  })
+
+  test('never falls back on a look of ours', async () => {
+    await expect(declare(`export default { id: 'tea', language: 'en' }`)).rejects.toThrow(/does not choose a profile/)
+  })
+})
+
+test('a catalogue is refused once the sources it describes have changed', async () => {
+  const studio = await studioFor()
+  await expect(studio.catalogue()).resolves.toBeDefined()
+  await writeFile(join(scratch, 'tea/assets/models/kettle.txt'), 'a teapot')
+  await expect(studio.catalogue()).rejects.toThrow(/--refresh/)
+})
+
+describe('recording a voice', () => {
+  const spoken: string[] = []
+  const narrator: Narrator = {
+    id: 'stand-in',
+    fingerprint: 'v1',
+    async speak({ text }) {
+      spoken.push(text)
+      const times = [...text].map((_, index) => index + 1)
+      const audio = new TextEncoder().encode(text)
+      return { audio, fileType: 'wav', characterStartSeconds: times, characterEndSeconds: times }
+    },
+  }
+  const signal = new AbortController().signal
+  const session = (...texts: string[]) =>
+    new RecordingSession(
+      new ProjectFolder('tea', scratch),
+      narrator,
+      texts.map((text, index) => ({ key: `line-${index}`, text })),
+    )
+
+  beforeEach(async () => {
+    spoken.length = 0
+    await makeProject(scratch)
+  })
+
+  test('says what is missing without speaking', async () => {
+    expect(await session('One.', 'Two.').missing()).toEqual(['line-0', 'line-1'])
+    expect(spoken).toEqual([])
+  })
+
+  test('pays for a take once, and again only when the words around it change', async () => {
+    await session('One.', 'Two.', 'Three.').record(signal)
+    expect(spoken).toEqual(['One.', 'Two.', 'Three.'])
+    await access(join(scratch, 'tea/narration/line-0.wav'))
+    expect((await session('One.', 'Two.', 'Three.').record(signal)).recorded).toEqual([])
+    const edited = await session('One.', 'Two.', 'Four.').record(signal)
+    expect(edited).toEqual({ recorded: ['line-1', 'line-2'], reused: ['line-0'] })
+  })
+
+  test('a film with a voice may not lose it', async () => {
+    const studio = await studioFor()
+    await session('Something older.').record(signal)
+    await expect(studio.film('draft')).rejects.toThrow(/lose its voice:\n {2}boil/)
+  })
+})
+
+test('work is shared out a few at a time, and answers keep their order', async () => {
+  let running = 0
+  let most = 0
+  const doubled = await concurrently([5, 1, 4, 2, 3], 2, async (item) => {
+    running += 1
+    most = Math.max(most, running)
+    await new Promise((resolve) => setTimeout(resolve, item))
+    running -= 1
+    return item * 2
+  })
+  expect(doubled).toEqual([10, 2, 8, 4, 6])
+  expect(most).toBe(2)
+})
+
+describe('a benchmark', () => {
+  const measured = (frame: number): Measurement[] => [
+    { shot: 'one', quality: 'final', cost: { frame, peakMemoryGb: 2 } },
+  ]
+
+  test('objects only when a frame takes clearly longer, and judges each look by itself', async () => {
+    const benchmark = new Benchmark(scratch, 'test')
+    expect(await benchmark.compare(measured(6))).toEqual(['test/one/final has no baseline yet'])
+    await benchmark.accept(measured(6), 'the first one')
+    expect(await benchmark.compare(measured(6.5))).toEqual([])
+    expect(await benchmark.compare(measured(8))).toEqual([expect.stringContaining('8 s a frame, was 6 s')])
+    expect(await new Benchmark(scratch, 'other').compare(measured(6))).toEqual([expect.stringContaining('no baseline')])
+    expect(await readFile(join(scratch, 'baseline.json'), 'utf8')).toContain('the first one')
+  })
+})

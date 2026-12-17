@@ -1,0 +1,91 @@
+import type { Layer, Package, TextFile } from './repository'
+
+/*
+ * The architecture, as functions that name whatever breaks it. They take plain data,
+ * so each can be shown to fail as well as to pass.
+ */
+
+const MAY_USE: Readonly<Record<Layer, readonly Layer[]>> = {
+  engine: ['engine'],
+  extensions: ['engine'],
+  profiles: ['engine', 'extensions'],
+  projects: ['engine', 'extensions', 'profiles'],
+}
+
+/** Dependencies that point up, sideways between extensions, profiles or projects, or at nothing. */
+export function forbiddenDependencies(packages: readonly Package[]): string[] {
+  const byName = new Map(packages.map((each) => [each.name, each]))
+  return packages.flatMap(({ name, layer, dependencies }) =>
+    dependencies
+      .filter((dependency) => dependency.startsWith('@wonderframe/'))
+      .filter((dependency) => {
+        const target = byName.get(dependency)
+        return !(target && MAY_USE[layer].includes(target.layer))
+      })
+      .map((dependency) => `${name} may not depend on ${dependency}`),
+  )
+}
+
+/** Relative imports that leave the package they are in, and so escape the manifest. */
+export function escapingImports(files: readonly TextFile[]): string[] {
+  return files.flatMap(({ path, text }) => {
+    // engine/core/src/a.ts sits two folders inside its package's parent, so its package is the first two parts.
+    const depthInPackage = path.split('/').length - 'layer/package/file'.split('/').length
+    return [...text.matchAll(/from '((?:\.\.\/)+)[^']*'/g)]
+      .filter(([, climb = '']) => climb.length / '../'.length > depthInPackage)
+      .map(([statement]) => `${path}: ${statement}`)
+  })
+}
+
+/** Python in an asset pack or a look that imports anything of ours besides the renderer's engine and itself. */
+export function foreignPython(files: readonly TextFile[], ours: ReadonlySet<string>): string[] {
+  return files.flatMap(({ path, text }) => {
+    const parts = path.split('/')
+    const own = parts[parts.indexOf('blender') + 1]
+    return [...text.matchAll(/^[ \t]*(?:from|import)[ \t]+(\w+)/gm)]
+      .map(([, module = '']) => module)
+      .filter((module) => ours.has(module) && module !== own && module !== 'engine')
+      .map((module) => `${path} imports ${module}`)
+  })
+}
+
+/**
+ * Names that only a project or a profile may use: its folder's name and the keywords in its manifest.
+ * A profile with an everyday word for a name is caught by its package name alone.
+ */
+export function ownedNames(packages: readonly Package[]): string[] {
+  return packages
+    .filter(({ layer }) => layer === 'projects' || layer === 'profiles')
+    .flatMap(({ layer, folder, name, keywords }) => {
+      const isEverydayWord = layer === 'profiles' && !folder.includes('-')
+      return [name.replace('@wonderframe/', ''), ...(isEverydayWord ? [] : [folder]), ...keywords]
+    })
+}
+
+/** Where a name is used, however it is spelled: `night-workshop`, `night_workshop`, `nightWorkshop`. */
+export function mentions(files: readonly TextFile[], names: readonly string[]): string[] {
+  const spellings = names.map((name) => ({
+    name,
+    pattern: new RegExp(`(?<![a-z])${name.split(/[-_ ]/).join('[-_ ]?')}s?(?![a-z])`, 'i'),
+  }))
+  return files.flatMap(({ path, text }) =>
+    spellings.filter(({ pattern }) => pattern.test(text)).map(({ name }) => `${path} mentions "${name}"`),
+  )
+}
+
+/** Colours typed into places that may not have taste. */
+export function colours(files: readonly TextFile[]): string[] {
+  return files.filter(({ text }) => /#[0-9a-f]{6}\b|\brgba?\(/i.test(text)).map(({ path }) => path)
+}
+
+/** Assets that decide how a surface looks, rather than what it is for. */
+export function styledAssets(files: readonly TextFile[]): string[] {
+  return files.filter(({ text }) => /srgb|#[0-9a-f]{6}\b|palette|ShaderNode/i.test(text)).map(({ path }) => path)
+}
+
+/** Anything but a declaration in a production file. */
+export function logic(files: readonly TextFile[]): string[] {
+  return files
+    .filter(({ text }) => /=>|\bfunction\b|\bif\b|\bfor\b|\blet\b|Math\./.test(text.replace(/^import .*$/gm, '')))
+    .map(({ path }) => path)
+}

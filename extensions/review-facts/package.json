@@ -1,0 +1,12 @@
+{
+  "name": "@wonderframe/review-facts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "For projects that make claims: every shot rests on a sourced fact, and whatever the picture bends is admitted.",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@wonderframe/core": "*",
+    "zod": "^4.6.7"
+  }
+}

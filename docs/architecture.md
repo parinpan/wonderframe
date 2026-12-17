@@ -1,0 +1,57 @@
+# Architecture
+
+Wonderframe is built like a game engine. The engine plays productions; it does not know any.
+
+```
+projects ──▶ profiles ──▶ extensions ──▶ engine
+   └──────────────┴───────────────┴──────────▲
+```
+
+Arrows show what may depend on what. Nothing points at a project.
+
+## What happens when you run a command
+
+1. `wf` loads `projects/<id>/project.ts`, which imports every choice as an object. A missing choice stops it.
+2. `fitProfile` fits the chosen profile to the chosen format. Sizes scale with the picture.
+3. The project starts its renderer and compositor. Each reads its own entry in the profile's `looks`, which the engine passes on unread.
+4. The compiler turns shots, words and timing into a plan of plain data.
+5. The project's reviews examine the plan, and the renderer surveys it: where is everything, how big, how hidden? The profile's `standards` decide what is good enough.
+6. The renderer makes plates, and the compositor finishes the film through the profile's skin.
+
+## The contracts
+
+They are in `engine/core/src/extensions.ts`.
+
+| Contract     | Job                                    | Optional parts         |
+| ------------ | -------------------------------------- | ---------------------- |
+| `Renderer`   | Plans to plates, and surveys           | Time frames, save shot |
+| `Compositor` | Plates, words and sound to a film      | Interactive preview    |
+| `Narrator`   | Text to audio, with a time per letter  |                        |
+| `Review`     | A standard that can stop a film        |                        |
+| `AssetPack`  | A folder of resources with contracts   |                        |
+| `Profile`    | Every creative value, and the `looks`  |                        |
+| `Format`     | Picture size, frame rate and safe area |                        |
+
+A workflow is an extension made of skills. A project names it in its `CLAUDE.md`.
+
+## Isolation
+
+- **Choice:** objects are imported, not looked up by name, so a typing mistake fails to compile.
+- **Files:** each project has its own `.wonderframe/<id>/` and `out/<id>/`. Another look goes to `out/<id>/as-<profile>/`.
+- **Cache:** a plate's key covers the code, look and data that can change it, and nothing else.
+- **Benchmarks:** kept per project and per profile, because neither can be compared with another.
+
+## What keeps it this way
+
+| Rule                                                 | Enforced by                                              |
+| ---------------------------------------------------- | -------------------------------------------------------- |
+| Packages depend only downwards                       | `test/architecture.test.ts`, on manifests                |
+| Code imports only what its manifest declares         | Biome `noUndeclaredDependencies`, and a test for Python  |
+| Shared code and documents name no project or profile | A test that reads the names from the projects themselves |
+| The engine and extensions hold no colour             | `test/architecture.test.ts`                              |
+| The engine works with parts it has never seen        | `engine/cli/test/studio.test.ts`, on invented stand-ins  |
+| Every profile is complete and independent            | `test/architecture.test.ts`                              |
+| Nothing new appears outside the four layers          | `test/architecture.test.ts`                              |
+| None of this is skipped                              | The pre-commit hook runs `npm run check`                 |
+
+A test cannot recognise every stylistic habit. The question in `CLAUDE.md`, "Where does this belong?", covers the rest.

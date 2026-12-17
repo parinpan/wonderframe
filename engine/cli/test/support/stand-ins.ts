@@ -1,0 +1,165 @@
+import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import type { Compositor, FilmIngredients, Profile, Project, Renderer, Resource, Survey } from '@wonderframe/core'
+
+/** A subject nobody has made a film about, so nothing here can lean on one that exists. */
+const KETTLE: Resource = {
+  id: 'thing.kettle',
+  kind: 'thing',
+  mood: '',
+  version: '1.0.0',
+  status: 'provisional',
+  summary: 'A kettle',
+  tags: ['tea'],
+  module: 'kettle',
+  anchors: { whole: 'All of it', lid: 'The lid' },
+  drivers: {
+    lid: { summary: 'Lifts', positions: { on: 0, off: 1 }, start: 'on', seconds: 0.5, ease: 'settle', declare: '' },
+  },
+  options: {},
+  reveals: {},
+  slots: {},
+  data: [],
+  sources: [],
+}
+const KITCHEN: Resource = { ...KETTLE, id: 'set.kitchen', kind: 'set', anchors: {}, drivers: {} }
+
+export const FORMAT = {
+  id: 'square',
+  width: 1080,
+  height: 1080,
+  fps: 25,
+  safeArea: { left: 50, top: 50, width: 980, height: 980 },
+}
+
+export const PROFILE: Profile = {
+  id: 'test',
+  version: '1.0.0',
+  status: 'provisional',
+  looks: {},
+  framings: ['any'],
+  pacing: {
+    leadSeconds: 0,
+    tailSeconds: 0.5,
+    anticipationSeconds: 0,
+    labelSeconds: 1,
+    cameraSeconds: 1,
+    attentionSeconds: 0.2,
+    readingSeconds: 1,
+    maximumSeconds: 60,
+  },
+  speech: { secondsPerCharacter: 0.05, pauseSeconds: {}, volume: 1 },
+  type: {
+    family: 'Any',
+    captions: {
+      px: 40,
+      weight: 400,
+      lineHeight: 1,
+      lines: 1,
+      place: 'bottom',
+      clearance: 0.5,
+      longestPhrase: 40,
+      shortestPhrase: 10,
+    },
+    labels: { px: 30, weight: 400, lineHeight: 1, letterWidth: 0.5, gapPx: 20, widthPx: 300 },
+  },
+  colour: { ink: '#000000', paper: '#ffffff', stress: '#ff0000' },
+  standards: {
+    longestStillSeconds: 60,
+    mostHidden: 0.5,
+    mostOutside: 0.5,
+    smallestSubjectPx: 10,
+    smallestGapPx: 5,
+    mostCovering: 1,
+  },
+}
+
+/** Sees everything clearly and renders nothing. */
+export function renderer(rendered: string[] = []): Renderer {
+  return {
+    id: 'stand-in',
+    start: () => ({
+      describe: async () => [KETTLE, KITCHEN],
+      survey: async ({ id, cast, durationInFrames }): Promise<Survey> => {
+        const every = Array.from({ length: durationInFrames }, (): [number, number, number, number] => [
+          300, 300, 700, 700,
+        ])
+        const names = Object.keys(cast).flatMap((alias) => [`${alias}.whole`, `${alias}.lid`])
+        return {
+          shot: id,
+          seconds: 0,
+          anchors: Object.fromEntries(names.map((name) => [name, every])),
+          hidden: Object.fromEntries(names.map((name) => [name, [[0, 0]]])),
+        }
+      },
+      plates: async ({ id }, _, quality, frames) => {
+        rendered.push(`${id} ${quality} ${frames.length}`)
+        return `/plates/${id}`
+      },
+    }),
+  }
+}
+
+/** Keeps what it was given instead of making a film of it. */
+export function compositor(received: FilmIngredients[] = []): Compositor {
+  return {
+    id: 'stand-in',
+    start: () => ({
+      boardFrames: () => [0, 1],
+      prepare: async (ingredients) => {
+        received.push(ingredients)
+        const nothing = async () => undefined
+        return { video: nothing, still: nothing, storyboard: nothing }
+      },
+    }),
+  }
+}
+
+const PRODUCTION = {
+  id: 'tea',
+  shots: [
+    {
+      id: 'boil',
+      set: { id: 'set.kitchen' },
+      cast: { kettle: { id: 'thing.kettle' } },
+      say: 'boil',
+      camera: { on: 'kettle.whole', framing: 'any' },
+      beats: [{ cue: 'lid', actions: [{ verb: 'run', target: 'kettle.lid', to: 'off' }] }],
+    },
+    {
+      id: 'wait',
+      set: { id: 'set.kitchen' },
+      cast: { kettle: { id: 'thing.kettle' } },
+      seconds: 2,
+      camera: { on: 'kettle.whole', framing: 'any' },
+      beats: [],
+    },
+  ],
+}
+
+const FILES = {
+  'production.ts': `export default ${JSON.stringify(PRODUCTION)}`,
+  'words/en.json': JSON.stringify({ boil: 'Lift the {lid}lid.' }),
+  'assets/models/kettle.txt': 'a kettle',
+}
+
+/** Writes a complete project on an invented subject, and returns the choices it makes. */
+export async function makeProject(root: string, choices: Partial<Project> = {}): Promise<Project> {
+  const path = join(root, 'tea')
+  for (const [name, text] of Object.entries(FILES)) {
+    await mkdir(dirname(join(path, name)), { recursive: true })
+    await writeFile(join(path, name), text)
+  }
+  return {
+    id: 'tea',
+    profile: PROFILE,
+    format: FORMAT,
+    language: 'en',
+    renderer: renderer(),
+    compositor: compositor(),
+    narrator: null,
+    assets: [{ id: 'models', path: join(path, 'assets') }],
+    reviews: [],
+    ...choices,
+  }
+}

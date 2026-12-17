@@ -1,0 +1,182 @@
+import { readdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { AssetLibrary, ProjectFolder } from '@wonderframe/cli'
+import { type Profile, ProfileSchema } from '@wonderframe/core'
+import { describe, expect, test } from 'vitest'
+import { exists, LAYERS, livingProjects, packages, ROOT, textFiles } from './repository'
+import {
+  colours,
+  escapingImports,
+  forbiddenDependencies,
+  foreignPython,
+  logic,
+  mentions,
+  ownedNames,
+  styledAssets,
+} from './rules'
+
+const all = await packages()
+const projects = all.filter(({ layer }) => layer === 'projects')
+const CODE = /\.(ts|tsx|py)$/
+const SHARED_CODE = ['engine', 'extensions']
+/** Everything an agent or a person reads as true for every film. */
+const SHARED_WORDS = [
+  ...SHARED_CODE,
+  'docs',
+  '.claude',
+  '.githooks',
+  'CLAUDE.md',
+  'README.md',
+  'package.json',
+  'biome.json',
+  'ruff.toml',
+  'tsconfig.json',
+  'vitest.config.ts',
+  '.env.example',
+]
+/** Remotion wrote these skills, not us. */
+const WRITTEN_BY_OTHERS = /^extensions\/compositor-remotion\/\.claude\//
+const READABLE = /\.(ts|tsx|py|md|json|toml|example)$|pre-commit$/
+
+const living = await livingProjects(all)
+
+describe('dependencies point one way', () => {
+  test('between packages', () => expect(forbiddenDependencies(all)).toEqual([]))
+
+  test('and nothing climbs out of its package', async () => {
+    expect(escapingImports(await textFiles(LAYERS, /\.tsx?$/))).toEqual([])
+  })
+
+  test('in Python too', async () => {
+    const packs = await Promise.all(
+      living.map(async (id) => (await new ProjectFolder(id).project()).assets.map((pack) => pack.id)),
+    )
+    const looks = (await textFiles(['profiles'], /\/blender\/\w+\/__init__\.py$/)).map(
+      ({ path }) => path.split('/').at(-2) ?? '',
+    )
+    const files = await textFiles(['profiles', ...living.map((id) => `projects/${id}/assets`)], /\.py$/)
+    expect(files.length).toBeGreaterThan(0)
+    expect(foreignPython(files, new Set(['engine', ...packs.flat(), ...looks]))).toEqual([])
+  })
+})
+
+describe('shared code and documents belong to no film and no look', () => {
+  test('they name no project and no profile', async () => {
+    const files = (await textFiles(SHARED_WORDS, READABLE)).filter(({ path }) => !WRITTEN_BY_OTHERS.test(path))
+    expect(files.length).toBeGreaterThan(80)
+    expect(mentions(files, ownedNames(all))).toEqual([])
+  })
+
+  test('they choose no colour', async () => {
+    const sources = (await textFiles(SHARED_CODE, CODE)).filter(({ path }) => !path.includes('/test/'))
+    expect(colours(sources)).toEqual([])
+  })
+
+  test('nothing lives outside the four layers', async () => {
+    const entries = await readdir(ROOT, { withFileTypes: true })
+    const folders = entries
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+      .map(({ name }) => name)
+    expect(folders.filter((name) => ![...LAYERS, 'docs', 'test', 'node_modules', 'out'].includes(name))).toEqual([])
+  })
+})
+
+describe('every profile stands alone', () => {
+  const profiles = all.filter(({ layer }) => layer === 'profiles')
+
+  test('there are at least two, so that "interchangeable" means something', () => {
+    expect(profiles.length).toBeGreaterThan(1)
+  })
+
+  test.each(profiles.map(({ name, folder }) => [folder, name]))('%s states everything itself', async (folder, name) => {
+    const { default: profile } = (await import(name)) as { default: Profile }
+    expect(ProfileSchema.parse(profile).id).toBe(folder)
+    expect(await exists(join(ROOT, 'profiles', folder, 'CLAUDE.md'))).toBe(true)
+  })
+})
+
+describe('every project', () => {
+  test.each(projects.map(({ folder }) => [folder]))('%s has its own instructions', async (folder) => {
+    expect(await exists(join(ROOT, 'projects', folder, 'CLAUDE.md'))).toBe(true)
+  })
+
+  test.each(living.map((id) => [id]))('%s makes every choice, and its assets are described as they are', async (id) => {
+    const project = await new ProjectFolder(id).project()
+    const catalogue = await new AssetLibrary(project.assets).read()
+    expect(catalogue.search([]).length).toBeGreaterThan(0)
+    for (const pack of project.assets) {
+      const names = await readFile(join(pack.path, 'names.generated.ts'), 'utf8')
+      expect(names).toBe((await new AssetLibrary([pack]).read()).toTypeScript())
+    }
+  })
+
+  test.each(living.map((id) => [id]))(
+    '%s declares its shots, and lets its profile choose how they look',
+    async (id) => {
+      const production = await new ProjectFolder(id).production()
+      expect(JSON.parse(JSON.stringify(production))).toEqual(production)
+      expect(logic(await textFiles([`projects/${id}/production.ts`], /./))).toEqual([])
+      expect(styledAssets(await textFiles([`projects/${id}/assets`], CODE))).toEqual([])
+    },
+  )
+})
+
+describe('these rules notice what they are for', () => {
+  const blank = { folder: 'x', keywords: [], dependencies: [] }
+  const core = { ...blank, layer: 'engine', name: '@wonderframe/core' } as const
+  const look = { ...blank, layer: 'profiles', folder: 'night-shift', name: '@wonderframe/profile-night-shift' } as const
+  const film = {
+    ...blank,
+    layer: 'projects',
+    folder: 'tea',
+    name: '@wonderframe/project-tea',
+    keywords: ['Earl'],
+  } as const
+
+  test.each([
+    ['an engine that loads a look', { ...core, dependencies: [look.name] }],
+    ['a look that inherits from another', { ...look, name: '@wonderframe/profile-dawn', dependencies: [look.name] }],
+    ['a film that borrows from another', { ...film, name: '@wonderframe/project-milk', dependencies: [film.name] }],
+    [
+      'a package that does not exist',
+      { ...film, name: '@wonderframe/project-milk', dependencies: ['@wonderframe/style'] },
+    ],
+  ])('%s', (_, guilty) => {
+    expect(forbiddenDependencies([core, look, film, guilty])).toHaveLength(1)
+  })
+
+  test.each([
+    ['nightShift'],
+    ['night_shift'],
+    ['the Night Shift look'],
+    ['profile-night-shift'],
+    ['projects/tea'],
+    ['Earl waves'],
+  ])('shared text that says "%s"', (text) => {
+    expect(mentions([{ path: 'docs/x.md', text }], ownedNames([look, film]))).not.toEqual([])
+  })
+
+  test('but not words that only look similar', () => {
+    expect(mentions([{ path: 'docs/x.md', text: 'a team, steadily, one night' }], ownedNames([look, film]))).toEqual([])
+  })
+
+  test('an import that climbs into another package', () => {
+    const file = (text: string) => [{ path: 'engine/core/src/a.ts', text }]
+    expect(escapingImports(file("import x from '../../cli/src/x'"))).toHaveLength(1)
+    expect(escapingImports(file("import x from '../x'"))).toEqual([])
+  })
+
+  test('an asset that reaches for a look', () => {
+    const file = {
+      path: 'projects/tea/assets/blender/tea_assets/cup.py',
+      text: 'from engine import geometry\nfrom dusk import palette\n',
+    }
+    expect(foreignPython([file], new Set(['engine', 'dusk', 'tea_assets']))).toEqual([expect.stringContaining('dusk')])
+    expect(styledAssets([file])).toHaveLength(1)
+  })
+
+  test('a colour or a condition where none belongs', () => {
+    expect(colours([{ path: 'a.ts', text: "fill: '#ff8800'" }])).toHaveLength(1)
+    expect(logic([{ path: 'production.ts', text: 'shots.map((shot) => shot)' }])).toHaveLength(1)
+  })
+})

@@ -2,9 +2,8 @@
 required-version = "==0.17.7"
 target-version = "py313"
 line-length = 120
-src = ["packages/renderer-blender/blender", "packages/library/blender", "packages/profile-night-workshop/blender"]
-# The first engine made the Moon videos. Its files are kept exactly as they were.
-extend-exclude = ["packages/film", "packages/assets", "episodes", "references", "out", ".wonderframe", "*.md"]
+src = ["extensions/*/blender", "profiles/*/blender", "projects/*/assets/blender"]
+extend-exclude = ["out", ".wonderframe", "*.md"]
 
 [lint]
 select = [

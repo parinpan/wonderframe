@@ -1,0 +1,19 @@
+{
+  "name": "@wonderframe/project-padlock",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "How a key opens a lock.",
+  "keywords": [
+    "padlock",
+    "shear line"
+  ],
+  "dependencies": {
+    "@wonderframe/compositor-remotion": "*",
+    "@wonderframe/core": "*",
+    "@wonderframe/formats-social": "*",
+    "@wonderframe/profile-night-workshop": "*",
+    "@wonderframe/renderer-blender": "*",
+    "@wonderframe/review-facts": "*"
+  }
+}

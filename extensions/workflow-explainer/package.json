@@ -1,0 +1,7 @@
+{
+  "name": "@wonderframe/workflow-explainer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A way of working for short films that explain one idea. Skills only, no code."
+}

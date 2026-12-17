@@ -1,50 +1,56 @@
 # Wonderframe
 
-Educational animation films for TikTok, Reels and Shorts. _The world, one frame at a time._
+A video production engine, and the productions made with it. **It has no subject, style or workflow of its own.** Think of a game engine: films use it, and none of them may shape it.
 
-**Artistic quality outranks speed. A successful render is not a successful film.** The benchmark is a professionally produced animated film, never a Three.js demo, an animated slide or generic AI video.
+## Four layers
 
-## Two engines, for now
+| Layer         | Holds                                                                    | May depend on                     |
+| ------------- | ------------------------------------------------------------------------ | --------------------------------- |
+| `engine/`     | What a production is, how it compiles, the contracts, the `wf` command   | Nothing here                      |
+| `extensions/` | Replaceable parts: renderers, compositors, narrators, reviews, workflows | Engine                            |
+| `profiles/`   | Creative standards: look, light, lens, pace, type, skills for judging it | Engine, extensions                |
+| `projects/`   | One production each: its choices, assets, words, rules and approvals     | Everything except another project |
 
-**New videos use the production engine: read `docs/engine.md` and the `wf-produce` skill.** Videos are declared in `productions/`, never programmed. `packages/film`, `stage`, `assets`, `style` and `episodes/` made the two Moon videos; leave them alone. Moon plates and MP4s are read-only: `shasum -a 256 -c --quiet references/moon.sha256` must pass.
+Nothing depends on a project. `docs/architecture.md` explains why, and `test/architecture.test.ts` fails when it is broken.
 
-- Engine, library, profiles and productions stay separate. `boundaries.test.ts` enforces it.
-- An asset names what a surface is for; only a profile chooses how it looks.
-- When something goes wrong, fix the engine, add the check that would have caught it, and record it in `docs/lessons.md`.
-- Record a design choice with its measurements in `docs/decisions/`.
-- After changing rendering code or an asset, run `npm run wf bench <production>`.
+## Where does this belong?
 
-## Before you make anything
+Ask who would still want it if every film we have made were deleted.
 
-1. Read `docs/art-direction.md`. It is the creative specification.
-2. Search the creative library, then read the source of anything close:
-   `npm run wf library -- moon night`
-   For the new library: `npm run wf resources -- lock`. Reuse or extend what you find. Create something new only when nothing fits, and say why.
-3. Check `status`. `provisional` means the owner has not approved it. Only the owner's own words in chat can make something `approved`.
+- **Everyone, whatever they make:** engine.
+- **Anyone who picks this tool or method:** an extension.
+- **Anyone who wants this look:** a profile.
+- **Only this film:** its project. When unsure, put it here. Moving up later is easy; moving down is not.
 
-## Order of work
+Promote something from a project only when a second project needs it, and leave its subject and style behind.
 
-Research and facts, script, narration, sketch of every shot, **style frames for approval**, draft motion, **short proof for approval**, final plates, Remotion finish, review. Do not render a complete film in a new look before the owner approves its style frames and proof.
+## Before you work
 
-## Rules
+1. Read the `CLAUDE.md` of the project. It names the profile, the extensions and its own rules.
+2. Read the `CLAUDE.md` of that profile. **Never bring a rule, look or habit from another project or profile.**
+3. Skills sit with their owner, in `.claude/skills/` beside it. If they are not listed, read the file.
+4. A new project chooses everything in `project.ts`. If the owner has not named a profile, ask. There is no default.
 
-- **Blender makes every object, set, light and performance** (`packages/film/blender`), in Python, run headless. Cycles renders final plates. **Remotion owns the cut, captions, sound and finish** (`packages/film/src`).
-- **The voice is the clock.** Cues come from recorded words through `FilmCut`. Never type a guessed frame number into a Blender performance.
-- **No primitives, placeholder models, unmotivated lights, diagram layouts or decorative movement** in final work.
-- **Science first.** Shapes, sizes, motion and places are measured and sourced in `facts.json`. Anything bent is declared there and noted on screen.
+## Rules for every layer
+
+- **State every choice.** No default look, format, voice or standard in shared code. A missing choice is an error.
+- **Use mature tools** (Blender, Remotion, Zod, npm) before writing code. No abstraction without a second user.
 - **Every frame is a pure function of its number.** No clocks, unseeded randomness or simulation state.
-- **Anything reusable gets a `@resource` tag** with an id, kind, version, summary, tags and options. Patch for a fix, minor for a new option, major when existing shots would look different. Then run `npm run wf library -- --refresh`; a test fails if the index is stale.
-- **Vertical:** 1080 by 1920; type and essentials inside `verticalFrame.safeArea`.
-- **Original work only.** Learn from other studios' standards, never their characters, palettes or layouts.
+- **Measure performance** with `wf bench`, before and after. Record a design choice with its numbers in `docs/decisions/`.
+- **Fix the layer at fault**, add the check that would have caught it, and record it: shared lessons in `docs/lessons.md`, others with their owner.
+- **Never weaken a boundary test to get something through.** Never commit with `--no-verify`.
 
-## Look at the work
+## The owner's rules
 
-Render it, open it, and write down what is wrong before you say it is done. Check stills at full size and at thumbnail size, then motion as a contact sheet and frame pairs. Use the checklist in the `wf-review` skill. Say plainly what you could not judge, such as how the voice sounds.
+- Only the owner's own words in chat can make something `approved`. Show a new look before animating it, and a draft before a final.
+- Finished films are never regenerated or edited. Each such project says how to verify it.
+- Recording a voice costs money: ask first. Ask before any download, with its name, source and size.
+- Original work only: never another studio's characters, palette or layouts.
+- Real people: public figures in their public role, clearly not photographic, doing documented things and speaking sourced quotes, never in a copied voice, never sexual or degrading. The owner approves each likeness.
+- Never open or print `.env`. Commit only when asked, and never push.
 
 ## Practical
 
-- `npm run check` runs the linters (TypeScript, Python, JSON, Markdown), types and tests; `npm run format` fixes formatting. Read `docs/conventions.md` before writing code.
-- `npm run wf check <episode>`
-- `npm run wf film <episode> <film> -- --draft` takes about a second a frame; without `--draft`, allow 12 to 22 s a frame.
-- Editing any file in `packages/film/blender` makes every plate stale, so do not edit there while plates render.
-- Never open or print `.env`. Recording narration costs credits: ask first. Commit only when asked.
+- `npm run check` lints, type-checks and tests everything; the pre-commit hook runs it. `npm run format` fixes formatting. Read `docs/conventions.md` before writing code.
+- `npm run wf` lists the commands. Each takes a project.
+- **Look at the work.** A successful render is not a finished film. Open it at full size and in motion, say what is wrong before saying it is done, and say what you could not judge, such as sound.

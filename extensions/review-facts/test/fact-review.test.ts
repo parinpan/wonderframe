@@ -1,0 +1,60 @@
+import { Catalogue, type Cut, type Resource } from '@wonderframe/core'
+import { describe, expect, test } from 'vitest'
+import { FactReview, type FactSheet } from '../src'
+
+const slide: Resource['drivers'][string] = {
+  summary: 'Slides',
+  positions: { shut: 0, open: 1 },
+  start: 'shut',
+  seconds: 1,
+  ease: 'settle',
+  declare: '',
+}
+const gate: Resource = {
+  id: 'instrument.gate',
+  kind: 'instrument',
+  mood: '',
+  version: '1.0.0',
+  status: 'provisional',
+  summary: 'A gate',
+  tags: [],
+  module: 'gate',
+  anchors: {},
+  drivers: { slide },
+  options: {},
+  reveals: {},
+  slots: {},
+  data: [],
+  sources: [],
+}
+const moved = { start: 0, moves: [{ frame: 0, length: 1, from: 0, to: 1, ease: 'settle' }] }
+const scene = {
+  id: 'one',
+  set: { id: 'set.room' },
+  cast: { gate: { id: gate.id } },
+  drivers: { gate: { slide: moved } },
+}
+const cut = { shots: [{ scene }] } as unknown as Cut
+
+const source = { title: 'A book', url: 'https://example.org', accessed: '2026-12-17' }
+const fact = { id: 'gates', claim: 'Gates slide.', scenes: ['one'], sources: [source] }
+const examine = (sheet: Partial<FactSheet> = {}, resource = gate) =>
+  new FactReview(new Catalogue([resource]), { facts: [fact], simplifications: [], ...sheet }).examine(cut)
+
+describe('facts', () => {
+  test('a supported shot passes', () => expect(examine()).toEqual([]))
+
+  test('a shot without a fact, and a fact without a shot, are both named', () => {
+    expect(examine({ facts: [{ ...fact, scenes: ['two'] }] })).toEqual([
+      expect.stringContaining('one: no sourced fact'),
+      expect.stringContaining('"two"'),
+    ])
+  })
+
+  test('a control that bends the facts must be declared', () => {
+    const declare = 'The gate slides faster than a real one.'
+    const bent = { ...gate, drivers: { slide: { ...slide, declare } } }
+    expect(examine({}, bent)).toEqual([expect.stringContaining(declare)])
+    expect(examine({ simplifications: [declare] }, bent)).toEqual([])
+  })
+})

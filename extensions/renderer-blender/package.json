@@ -1,0 +1,12 @@
+{
+  "name": "@wonderframe/renderer-blender",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Plays resolved shots in headless Blender. A profile says how by publishing a Python Look.",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@wonderframe/core": "*",
+    "zod": "^4.6.7"
+  }
+}
