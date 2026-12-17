@@ -62,4 +62,10 @@ describe('SceneSpeech captions', () => {
   ])('%s', (_, text, expected) => {
     expect(captions(text)).toEqual(expected)
   })
+
+  it('lays out words at once, however long a profile lets a line be', () => {
+    const speech = new SceneSpeech(evenSpeech('Nothing is in a hurry.'))
+    const [phrase] = speech.captionPhrases({ longest: 1e12, shortest: 1 })
+    expect(phrase?.text).toBe('Nothing is in a hurry.')
+  })
 })

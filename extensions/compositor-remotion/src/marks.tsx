@@ -7,6 +7,7 @@ const SAYS: Readonly<Record<Exclude<Standing, 'right'>, string>> = {
   nearby: 'not drawn yet: nearest picture',
   old: 'out of date',
   none: 'no picture yet',
+  guess: 'moves with something not measured yet',
 }
 /** As a share of the film's width, so that marks can be read in a small window. */
 const TEXT = 1 / 24

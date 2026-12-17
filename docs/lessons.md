@@ -37,3 +37,9 @@ Mistakes in shared code, and what now catches each. Lessons about one look, tool
 | A test named for a mask passed because its area was small                                                  | Change one thing at a time, and plant the mistake the test is named for                          |
 | A new kind of test file was never run, because the runner looked for `.ts` only                            | Watch a new test fail once before trusting it                                                    |
 | Progress was reported from a run that had not finished                                                     | Count the results, not the absence of failures                                                   |
+| A commit went in with nine proofs failing, because the run was piped into `tail`, which reported success   | Write a long run to a file, and read its counts. The `wf-develop` skill says so                  |
+| A huge phrase limit made captions look for even lines for minutes                                          | They start from the width of the words; `narration.test.ts`                                      |
+| The preview died, and left its server running, when a drawing was moved away                               | A problem is told without reading the project; `live-window.test.ts`, `run.test.ts`              |
+| A second preview opened the first film, and said nothing                                                   | Each starts a server of its own; `command.test.ts`                                               |
+| 25 of 39 mistakes planted in the preview went unnoticed, some of them unmarked wrong pictures              | Test what a person sees, not only what is computed; `live-film.test.tsx`                         |
+| A window that failed on the first try was never shown that edit                                            | Found by a new test. Any showing is tried again; `live-preview.test.ts`                          |

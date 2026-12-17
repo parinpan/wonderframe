@@ -36,6 +36,7 @@ Do not go round again when the evidence is in. Build, and move on.
 ## Never
 
 - Weaken a test, a limit or a benchmark to pass. Every test removed and every limit changed is listed in the report, with its reason.
+- Trust the exit code of a command whose output goes through a pipe: it is the code of `tail`. Write the output to a file, and read how many tests passed and failed before you commit or report.
 - Call something done because it compiles, renders or passes. Look at the frames.
 - Add a package without asking the owner.
 - Run `wf final` to try something out. Use an invented project, or `wf frames`.

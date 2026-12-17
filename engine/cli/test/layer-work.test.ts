@@ -111,11 +111,26 @@ test('what each artist saw is put together where its layer is, and is unknown wh
   expect(await known(['c'])).toBeUndefined()
 })
 
+test('whoever measures what is followed is told to stop', async () => {
+  const told: unknown[] = []
+  const ann = artist('ann')
+  const { places } = ann.work.session
+  if (!places) throw new Error('ann cannot measure')
+  ann.work.session.places = (...request) => {
+    told.push(request[3])
+    return places(...request)
+  }
+  const { signal: stop } = new AbortController()
+  const shot = shotOf([layer('a')], { a: { targets: ['a.whole'], firstKey: -1 } })
+  await new LayerWork([ann], PLAYERS).places(shot, NONE, { isKeptEnough: false, stop })
+  expect(told).toEqual([stop])
+})
+
 test('what is followed is measured by whoever draws it, in every layer', async () => {
   const layers = [layer('a', { renderer: 'ann' }), layer('c', { renderer: 'robert' })]
   const wanted = { a: { targets: ['a.whole'], firstKey: -1 }, c: { targets: ['c.whole'], firstKey: -1 } }
   const work = new LayerWork([artist('ann'), artist('robert')], PLAYERS)
-  expect((await work.places(shotOf(layers, wanted), NONE, false))?.tracks).toEqual({
+  expect((await work.places(shotOf(layers, wanted), NONE, { isKeptEnough: false }))?.tracks).toEqual({
     'a.whole': [['ann'.length, 0, 0]],
     'c.whole': [['robert'.length, 0, 0]],
   })

@@ -264,7 +264,9 @@ Then run `npm run wf resources <project> -- --refresh`.
 
 `npm run wf preview <project>` opens a window at once, with whatever was drawn before, and draws the rest in the background: first a few storyboard pictures of every shot, then drafts. Every edit to the project's files shows by itself.
 
-A picture that is not the film's own for that moment says so: `out of date`, `not drawn yet: nearest picture` or `no picture yet`. Everything else has the timing, staging and words of the final. Mistakes appear at the bottom, over the last version that worked.
+A picture that is not the film's own for that moment says so: `out of date`, `not drawn yet: nearest picture`, `no picture yet`, or `moves with something not measured yet`. Labels are left out until their shot is measured, and the bottom of the window says which shots. Everything else has the timing, staging and words of the final.
+
+Problems appear at the bottom too. After an edit that cannot be compiled, the film stays as it was before. A drawing or recording that cannot be read is tried again every second.
 
 A change to code or to `project.json` needs the preview opened again, and an asset that changed needs `wf resources <project> -- --refresh`. Render only with `wf`: the button in the window would save the marks too.
 

@@ -8,7 +8,7 @@ import { OWN_PLAYERS } from './players'
 import type { Skin } from './skin'
 
 function useLatest(latest: Latest): LiveFilmProps {
-  return useSyncExternalStore(latest.subscribe, latest.read)
+  return useSyncExternalStore(latest.subscribe, latest.read, latest.read)
 }
 
 /** A Remotion root whose film changes while it plays, without loading the page again. */

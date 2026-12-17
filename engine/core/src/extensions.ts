@@ -73,9 +73,9 @@ export interface Renderer {
 
 /**
  * How near a picture from before is to what a frame should show: exactly that, another moment of the same shot, the
- * shot as it was before something changed, or nothing at all.
+ * shot as it was before something changed, or nothing at all. A guess follows something that nobody has measured yet.
  */
-export type Standing = 'right' | 'nearby' | 'old' | 'none'
+export type Standing = 'right' | 'nearby' | 'old' | 'none' | 'guess'
 
 export interface KeptPictures {
   /** Each file's name belongs to its contents, so a picture that changed has another name. */
@@ -92,16 +92,27 @@ export interface KeptWork {
   pictures(drawing: Drawing, catalogue: Catalogue, frames: number): Promise<KeptPictures>
 }
 
+export interface SurveyOptions {
+  readonly isCalibrated: boolean
+  /** Nobody wants to know any more. */
+  readonly stop?: AbortSignal
+}
+
 export interface RenderSession {
   /** Reads what a pack's resources promise. */
   describe(pack: AssetPack): Promise<Resource[]>
   /** Optional: what a layer asks for that this film's look does not have, in plain words. Starts nothing. */
   lacks?(drawing: Drawing): readonly string[]
   /** Measures what would be seen, without rendering. Names are the film's own, and pixels are the layer's. */
-  survey(drawing: Drawing, catalogue: Catalogue, options: { readonly isCalibrated: boolean }): Promise<Survey>
+  survey(drawing: Drawing, catalogue: Catalogue, options: SurveyOptions): Promise<Survey>
   /** Optional: where the middle of each of these parts is, for every key of the layer. Needed only to follow something. */
-  places?(drawing: Drawing, catalogue: Catalogue, targets: readonly string[]): Promise<MeasuredPlaces>
-  /** Optional: without it, checks cannot know what was measured, and a preview stays empty until a shot is drawn. */
+  places?(
+    drawing: Drawing,
+    catalogue: Catalogue,
+    targets: readonly string[],
+    stop?: AbortSignal,
+  ): Promise<MeasuredPlaces>
+  /** Optional: without it, checks cannot know what was measured, and a preview shows a shot only once all of it is drawn. */
   readonly kept?: KeptWork
   /** Makes whichever of these frames are missing. When it is told to stop, what it finished stays. */
   draw(
@@ -174,8 +185,10 @@ export interface CompositorSession {
 }
 
 export interface PreviewWindow {
-  /** Shows how the film is now, while it goes on playing. */
+  /** Shows how the film is now, while it goes on playing. Never called again before it has finished. */
   show(film: FilmInProgress): Promise<void>
+  /** Leaves the film as it was last shown, and changes only what is said about it. Reads nothing of the project. */
+  tell(problems: readonly string[]): Promise<void>
   /** Resolves when the person closes it. */
   readonly closed: Promise<void>
 }

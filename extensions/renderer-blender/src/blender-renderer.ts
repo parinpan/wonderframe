@@ -18,6 +18,7 @@ import {
   ResourceSchema,
   type Source,
   type Survey,
+  type SurveyOptions,
   SurveySchema,
 } from '@wonderframe/core'
 import { type StagePlan, stagePlanOf } from '@wonderframe/standard'
@@ -102,29 +103,31 @@ export class BlenderRenderer implements RenderSession {
     return { player: FRAMES, files, isKept: true, data: null }
   }
 
-  async survey(
-    drawing: Drawing,
-    catalogue: Catalogue,
-    { isCalibrated }: { readonly isCalibrated: boolean },
-  ): Promise<Survey> {
+  async survey(drawing: Drawing, catalogue: Catalogue, { isCalibrated, stop }: SurveyOptions): Promise<Survey> {
     const shot = stagePlanOf(drawing)
     const { cache } = await this.workshop()
     const variant = isCalibrated ? 'calibrated' : 'plain'
     const { key, dependencies } = await this.identify('survey', shot, catalogue, variant)
     const found = await cache.fill({ name: `${shot.id}-survey`, key }, [SURVEY], async (_, folder) => {
       const work = await cache.work.folder('survey')
-      await this.runOnCopies('survey', dependencies, { shot, folder, work, name: SURVEY, calibrate: isCalibrated })
+      const details = { shot, folder, work, name: SURVEY, calibrate: isCalibrated }
+      await this.runOnCopies('survey', dependencies, details, stop)
     })
     return readSurvey(found)
   }
 
-  async places(drawing: Drawing, catalogue: Catalogue, targets: readonly string[]): Promise<MeasuredPlaces> {
+  async places(
+    drawing: Drawing,
+    catalogue: Catalogue,
+    targets: readonly string[],
+    stop?: AbortSignal,
+  ): Promise<MeasuredPlaces> {
     const shot = stagePlanOf(drawing)
     const { cache } = await this.workshop()
     const { key, dependencies } = await this.identify('places', shot, catalogue, targets.join(' '))
     const found = await cache.fill({ name: `${shot.id}-places`, key }, [PLACES], async (_, folder) => {
       const work = await cache.work.folder('places')
-      await this.runOnCopies('places', dependencies, { shot, folder, work, name: PLACES, targets })
+      await this.runOnCopies('places', dependencies, { shot, folder, work, name: PLACES, targets }, stop)
     })
     return readPlaces(found, shot)
   }

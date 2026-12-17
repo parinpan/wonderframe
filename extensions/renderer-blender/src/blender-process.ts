@@ -10,6 +10,8 @@ export type EngineCommand = 'plates' | 'survey' | 'places' | 'catalogue' | 'meas
 /** How our Python marks a line meant for people. */
 const PROGRESS_MARK = 'WF '
 const LINES_KEPT_FOR_ERRORS = 25
+/** `ValueError: no such thing`, as Python ends what it has to say. */
+const RAISED = /^\s*(\w+\.)*(\w+Error|\w*Exception|SystemExit): /
 const HEADLESS = ['--background', '--factory-startup', '--quiet', '--python-exit-code', '1', '--python']
 
 /** All that Blender is told of the surroundings. Others, such as a colour configuration, would change a picture unseen. */
@@ -61,6 +63,7 @@ export class BlenderProcess {
       })
       const kill = () => child.kill()
       stop?.addEventListener('abort', kill)
+      process.once('exit', kill)
       const said: string[] = []
       for (const stream of [child.stdout, child.stderr]) {
         createInterface({ input: stream }).on('line', (line) => {
@@ -73,12 +76,19 @@ export class BlenderProcess {
       )
       child.once('close', (code) => {
         stop?.removeEventListener('abort', kill)
+        process.off('exit', kill)
         if (code === 0) resolve(said)
         else if (stop?.aborted) reject(stop.reason)
-        else reject(new Error(`Blender stopped with code ${code}:\n${said.slice(-LINES_KEPT_FOR_ERRORS).join('\n')}`))
+        else reject(new Error(`Blender stopped with code ${code}: ${reasonIn(said)}`))
       })
     })
   }
+}
+
+/** Python's own last word comes first, for whoever reads only one line. */
+function reasonIn(said: readonly string[]): string {
+  const raised = said.findLast((line) => RAISED.test(line)) ?? ''
+  return [raised.trim(), ...said.slice(-LINES_KEPT_FOR_ERRORS)].join('\n')
 }
 
 /** The person's own Blender settings and add-ons are replaced by an empty folder: a film may not depend on them. */

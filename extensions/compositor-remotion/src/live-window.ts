@@ -11,27 +11,39 @@ import { serveFilm } from './serving'
 export class LiveWindow implements PreviewWindow {
   readonly closed: Promise<void>
 
-  private constructor(private readonly files: StagedFiles) {
+  private constructor(
+    private readonly files: StagedFiles,
+    /** Everything it plays is served, and never read from the project again. */
+    private shown: LiveFilmProps,
+  ) {
     this.closed = remotion('studio', files, [])
   }
 
   static async open(film: FilmInProgress, files: StagedFiles): Promise<LiveWindow> {
-    await writeFile(files.propsFile, await serve(film, files.served))
-    return new LiveWindow(files)
+    const props = await serve(film, files.served)
+    await writeFile(files.propsFile, JSON.stringify(props))
+    return new LiveWindow(files, props)
   }
 
   async show(film: FilmInProgress): Promise<void> {
+    await this.play(await serve(film, this.files.served))
+  }
+
+  tell(problems: readonly string[]): Promise<void> {
+    return this.play({ ...this.shown, problems })
+  }
+
+  private async play(props: LiveFilmProps): Promise<void> {
     const { served } = this.files
-    const text = await serve(film, served)
     const draft = join(dirname(served), `${randomUUID()}.json`)
-    await writeFile(draft, text)
+    await writeFile(draft, JSON.stringify(props))
     await rename(draft, join(served, LIVE_FILM))
+    this.shown = props
   }
 }
 
 /** Everything is in place before the film that needs it is. */
-async function serve(film: FilmInProgress, served: string): Promise<string> {
+async function serve(film: FilmInProgress, served: string): Promise<LiveFilmProps> {
   const { durationInFrames, style, problems } = film
-  const props: LiveFilmProps = { durationInFrames, style, problems, shots: await serveFilm(film, served) }
-  return JSON.stringify(props)
+  return { durationInFrames, style, problems, shots: await serveFilm(film, served) }
 }

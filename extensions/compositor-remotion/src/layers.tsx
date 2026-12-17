@@ -15,7 +15,9 @@ interface LayersProps {
 /** Every layer of one shot on one frame, from back to front. */
 export function Layers({ layers, frame, style, players }: LayersProps) {
   return layers.map((layer) => {
-    const { name, area, mask, opacity, source } = layer
+    const { name, area, mask, opacity, source, standing } = layer
+    // Only in a preview, which says so on top.
+    if (standing?.[frame] === 'none') return null
     const Player = players[source.player]
     if (!Player) throw new Error(`no player "${source.player}" was bundled`)
     const { width, height } = area

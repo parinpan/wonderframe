@@ -18,6 +18,7 @@ For a new project, ask the owner for the purpose, the profile and the format. Ne
 1. Words in `words/<language>.json`. Mark the word each movement should land on: `Lift the {lid}lid`.
 2. `npm run wf resources <id> -- <terms>`: what can these assets already do? A missing movement is a new control on an asset, never code in a production.
 3. Shots in `production.json`. Run `npm run wf check <id>` after every edit: it finds wrong names and timing in under a second, and tells the editor which names exist.
+   Or keep `npm run wf preview <id>` open: it follows every edit, draws in the background, and marks each picture that is not the film's own yet.
 4. `npm run wf board <id>`, and look at it. Fix staging here, where it costs seconds.
 5. `npm run wf frames <id> -- --frames=...` for a few full-quality stills. Open them at full size.
 6. `npm run wf draft <id>`. Look at the motion, not only at stills.

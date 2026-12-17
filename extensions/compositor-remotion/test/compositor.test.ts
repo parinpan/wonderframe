@@ -86,6 +86,7 @@ test('only players that a film needs are bundled with it', async () => {
     const text = await readFile(join(folder, entry), 'utf8')
     expect(text).toContain('"/yard/globe.tsx"')
     expect(text).not.toContain('hedge')
+    expect(text).toContain('import { filmRoot }')
   } finally {
     await rm(folder, { recursive: true })
   }

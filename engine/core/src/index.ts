@@ -68,6 +68,7 @@ export type {
   SpeechRequest,
   SpokenAudio,
   Standing,
+  SurveyOptions,
 } from './extensions'
 export { type Format, FormatSchema } from './format'
 export type { KeyedFrames } from './keyed-frames'

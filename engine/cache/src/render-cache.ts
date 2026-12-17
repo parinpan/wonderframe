@@ -18,6 +18,10 @@ export interface Held {
   readonly names: ReadonlySet<string>
 }
 
+interface Looked extends Held {
+  readonly names: Set<string>
+}
+
 /** Makes these files and publishes each in the entry's folder under its `storedName`. */
 export type Make = (missing: readonly string[], folder: string) => Promise<void>
 
@@ -34,7 +38,7 @@ const FILES_AT_ONCE = 16
  */
 export class RenderCache {
   /** What was found intact, by entry, so that looking again reads only what is new. */
-  private readonly seen = new Map<string, { readonly folder: string; readonly names: Set<string> }>()
+  private readonly seen = new Map<string, Promise<Looked>>()
 
   private constructor(
     private readonly path: string,
@@ -77,15 +81,23 @@ export class RenderCache {
 
   /** The same folder if every wanted file is already here and intact. Makes nothing, and waits for nobody. */
   async find(id: EntryId, wanted: readonly string[]): Promise<string | undefined> {
-    const view = await this.work.folder('view')
-    return (await this.collect(id, wanted, view)).length === 0 ? view : undefined
+    const { folder, names } = await this.look(id)
+    if (!wanted.every((name) => names.has(name))) return undefined
+    await this.use(id)
+    return folder
   }
 
   /** Whatever is here of an entry, even half of it. Not counted as use, so that looking keeps nothing from being trimmed. */
-  async look(id: EntryId): Promise<Held> {
-    const entry = fileName(id)
-    const held = this.seen.get(entry) ?? { folder: await this.work.folder('look'), names: new Set<string>() }
-    this.seen.set(entry, held)
+  look(id: EntryId): Promise<Held> {
+    const nothing = async () => ({ folder: await this.work.folder('look'), names: new Set<string>() })
+    // One at a time, so that two never put the same file in one folder.
+    const before = this.seen.get(fileName(id))?.catch(nothing) ?? nothing()
+    const held = before.then((found) => this.lookFurther(id, found))
+    this.seen.set(fileName(id), held)
+    return held
+  }
+
+  private async lookFurther(id: EntryId, held: Looked): Promise<Looked> {
     const stored = await this.stored(id)
     const unseen = [...stored.keys()].filter((name) => !held.names.has(name))
     const missing = new Set(await this.linkAll(id, stored, unseen, held.folder))
@@ -131,8 +143,13 @@ export class RenderCache {
   /** Links every wanted file that is here and intact into the view. Returns the rest. */
   private async collect(id: EntryId, wanted: readonly string[], view: string): Promise<string[]> {
     const stored = await this.stored(id)
-    if (stored.size > 0) await utimes(this.folderOf(id), new Date(), new Date()).catch(() => undefined)
+    if (stored.size > 0) await this.use(id)
     return this.linkAll(id, stored, wanted, view)
+  }
+
+  /** What was used last is trimmed last. It may be gone already. */
+  private async use(id: EntryId): Promise<void> {
+    await utimes(this.folderOf(id), new Date(), new Date()).catch(() => undefined)
   }
 
   /** Every file of an entry by its own name. There may be several of one, if two computers made it. */
@@ -176,7 +193,7 @@ export class RenderCache {
       }
       if ((await hashOf(to)) === STORED.exec(file)?.groups?.sha256) return true
       console.log(`damaged, so it will be made again: ${from}`)
-      await Promise.all([rm(to), rm(from, { force: true })])
+      await Promise.all([rm(to, { force: true }), rm(from, { force: true })])
     }
     return false
   }

@@ -2,7 +2,7 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { RenderCache } from '@wonderframe/cache'
-import { Catalogue, type Quality, type Resource } from '@wonderframe/core'
+import { Catalogue, type FramesShown, plateName, type Quality, type Resource } from '@wonderframe/core'
 import { STAGE, type StagePlan } from '@wonderframe/standard'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { BlenderLook, BlenderLookSchema, BlenderRenderer } from '../src'
@@ -167,4 +167,53 @@ test('what was measured before is found again without measuring, and only for ex
   expect(await kept.survey(drawing, catalogue)).toEqual(survey)
   expect(await kept.places(drawing, catalogue, ['ball.whole'])).toEqual({ firstKey: -1, tracks: places })
   expect(await kept.places(drawing, catalogue, ['ball.other'])).toBeUndefined()
+})
+
+test('a picture is right only while nothing changed, and a final one is shown before a draft', async () => {
+  const drawing = { kind: STAGE, plan: scene }
+  const draw = async (quality: Quality, ...frames: number[]) => {
+    const { key } = await renderer().identify('plates', scene, catalogue, quality)
+    const cache = await RenderCache.open(join(copy, 'cache'))
+    await cache.fill({ name: `one-${quality}`, key }, frames.map(plateName), async (missing, folder) => {
+      for (const name of missing) await cache.publish(folder, name, `${quality} ${name}`)
+    })
+  }
+  const shown = async () => {
+    const { source, standing } = await renderer().kept.pictures(drawing, catalogue, 3)
+    const names = (source.data as FramesShown).shown.map((name) => name ?? '')
+    const texts = await Promise.all(names.map(async (name) => name && readFile(source.files[name] ?? '', 'utf8')))
+    return { names, said: texts.map((text, frame) => `${standing[frame]} ${text}`) }
+  }
+  expect((await shown()).said).toEqual(['none ', 'none ', 'none '])
+  await draw('draft', 0, 1)
+  await draw('final', 1)
+  const before = await shown()
+  expect(before.said).toEqual(['right draft 0000.png', 'right final 0001.png', 'nearby final 0001.png'])
+  await edit('pack/blender/shapes/ball.py')
+  expect((await shown()).said).toEqual(['old draft 0000.png', 'old final 0001.png', 'old final 0001.png'])
+  await draw('draft', 0)
+  const after = await shown()
+  expect(after.said).toEqual(['right draft 0000.png', 'nearby draft 0000.png', 'nearby draft 0000.png'])
+  expect(after.names[0]).not.toBe(before.names[0])
+})
+
+test('a version that is right now does not take the place of one that came before it', async () => {
+  const drawing = { kind: STAGE, plan: scene }
+  // Each version of the ball was drawn for one frame, and the last is the present one.
+  for (const frame of [0, 1, 2]) {
+    await edit('pack/blender/shapes/ball.py')
+    const { key } = await renderer().identify('plates', scene, catalogue, 'draft')
+    const cache = await RenderCache.open(join(copy, 'cache'))
+    await cache.fill({ name: 'one-draft', key }, [plateName(frame)], (_, folder) =>
+      cache.publish(folder, plateName(frame), `version ${frame}`),
+    )
+  }
+  await edit('pack/blender/shapes/ball.py')
+  const { key } = await renderer().identify('plates', scene, catalogue, 'draft')
+  await (await RenderCache.open(join(copy, 'cache'))).fill({ name: 'one-draft', key }, [], async () => undefined)
+  await mkdir(join(copy, 'cache/entries', `one-draft-${key}`))
+  const { source } = await renderer().kept.pictures(drawing, catalogue, 3)
+  const shown = (source.data as FramesShown).shown.map((name) => source.files[name ?? ''] ?? '')
+  const texts = await Promise.all(shown.map((file) => readFile(file, 'utf8')))
+  expect(texts).toEqual(['version 1', 'version 1', 'version 2'])
 })

@@ -6,7 +6,7 @@ In `profile.json`, `extensions` has `"compositor-remotion": { "skin": "./remotio
 
 Layers lie under every word, from back to front, each in its own box with its own opacity and mask. `src/layers.tsx` draws them, and a **player** fills each box. `src/players` has `frames`, for numbered pictures, and `still`, for one. A pack may bring others: `Player` in `src/player.ts` is all that one has to be.
 
-Only the chosen skin and the players a film uses are bundled: the compositor writes a small entry file for them in `.wonderframe/<project>/`. The film arrives separately, as data, so a new word does not mean a new bundle.
+Only the chosen skin and the players a film uses are bundled, or every player for a preview, since the next edit may need another: the compositor writes a small entry file for them in `.wonderframe/<project>/`. The film arrives separately, as data, so a new word does not mean a new bundle.
 
 Remotion's official skills are in `.claude/skills/`, and `skills-lock.json` records their source. Plain Remotion advice applies to skins and to `kit`.
 

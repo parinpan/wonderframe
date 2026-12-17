@@ -27,6 +27,7 @@ import {
   plateName,
   type Quality,
   type Sight,
+  type Standing,
   type Style,
   type Survey,
   SurveyReview,
@@ -120,8 +121,8 @@ export class Studio {
     return this.library.refresh(this.artists.map(({ work }) => work.session))
   }
 
-  async compile(): Promise<Cut> {
-    return this.compileWith((shot, catalogue) => this.layers.places(shot, catalogue, false))
+  async compile(stop?: AbortSignal): Promise<Cut> {
+    return this.compileWith((shot, catalogue) => this.layers.places(shot, catalogue, { isKeptEnough: false, stop }))
   }
 
   /**
@@ -140,23 +141,28 @@ export class Studio {
 
   /** Follows only what was measured before, so it starts nothing. */
   compileFromKept(objection?: string): Promise<Cut> {
-    return this.compileWith((shot, catalogue) => this.layers.places(shot, catalogue, true), objection)
+    return this.compileWith((shot, catalogue) => this.layers.places(shot, catalogue, { isKeptEnough: true }), objection)
   }
 
   /** The film with the best pictures that were drawn before, and all that is wrong with it. Draws nothing. */
   async asItStands(cut: Cut): Promise<FilmInProgress> {
     const { sights, problems, unmeasured } = await this.judge(cut)
     const catalogue = await this.catalogue()
-    const film = await this.assemble(cut, sights, 'preview', (shot) => this.layers.keptPictures(shot, catalogue))
+    const guessed = cut.shots.filter(({ wanted }) => Object.keys(wanted).length > 0)
+    const film = await this.assemble(cut, sights, 'preview', async (shot) => {
+      const pictures = await this.layers.keptPictures(shot, catalogue)
+      return guessed.includes(shot) ? pictures.map((layer) => asGuess(layer, shot)) : pictures
+    })
     return {
       ...film,
       problems: [
         ...problems,
         ...(await this.folder.unvoicedShots(cut)),
-        ...unmeasured.map((id) => `${id} was not measured yet, so its labels are missing`),
-        ...this.artists
-          .filter(({ work }) => !work.session.kept)
-          .map(({ id }) => `${id} cannot show its work in a preview`),
+        ...about('not measured yet, so labels are missing', unmeasured),
+        ...about(
+          'something moves with a part that was not measured yet, so its movement is a guess',
+          guessed.map(({ id }) => id),
+        ),
       ],
     }
   }
@@ -174,7 +180,7 @@ export class Studio {
     await Promise.all([
       drawAll('board', ({ durationInFrames }) => this.compositor.boardFrames(durationInFrames)),
       concurrently(shots, SURVEYS_AT_ONCE, async (shot) => {
-        if (!stop.aborted) await this.layers.survey(shot, catalogue, { isCalibrated: false })
+        if (!stop.aborted) await this.layers.survey(shot, catalogue, { isCalibrated: false, stop })
       }),
     ])
     await drawAll('draft', ({ durationInFrames }) => allFrames(durationInFrames))
@@ -453,6 +459,17 @@ export class Studio {
     await rename(draft, file)
     return file
   }
+}
+
+/** One line however many shots it is true of, so that it cannot push others out of sight. */
+function about(what: string, shots: readonly string[]): string[] {
+  return shots.length > 0 ? [`${shots.join(', ')}: ${what}`] : []
+}
+
+/** Nothing about a layer is sure while its shot waits for a place. What is worse than a guess stays so. */
+function asGuess(layer: DrawnLayer, { durationInFrames }: CutShot): DrawnLayer {
+  const { standing = Array<Standing>(durationInFrames).fill('right') } = layer
+  return { ...layer, standing: standing.map((state) => (state === 'none' || state === 'old' ? state : 'guess')) }
 }
 
 function allFrames(count: number): number[] {

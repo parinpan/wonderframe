@@ -24,6 +24,7 @@ export class Latest {
 
   /** Looks again and again until it is told to stop. */
   follow(): () => void {
+    this.look()
     const timer = setInterval(() => this.look(), LOOK_EVERY_MS)
     return () => clearInterval(timer)
   }
