@@ -105,6 +105,21 @@ An inset is a layer with an `area`. A fade is the layer's `opacity`, from `shown
 
 To let something begin hidden, give the shot `"begin": { "picture.opacity": "hidden" }`.
 
+It must say how many `seconds` it takes and which `curve` it follows, because a fade has no usual speed. To stop half-way, write a verb: `run` knows only `shown` and `hidden`.
+
+A picture, with a place that a label can point at:
+
+```json
+{
+  "kind": "picture",
+  "file": "pictures/map.svg",
+  "fit": "whole",
+  "parts": { "coast": { "left": 0.1, "top": 0.4, "width": 0.2, "height": 0.1 } }
+}
+```
+
+`fit` is `whole`, which shows all of it and may leave the sides empty, or `fill`, which covers the area and may cut the picture. `parts` are shares of the picture, not of its area. Beats call this one `picture.coast`, and all of it `picture.whole`.
+
 A film of words and pictures needs no renderer: `"renderers": []`. `test/proofs/films/siphon` is a whole one.
 
 ## Add a movement
@@ -151,13 +166,52 @@ The film then uses `"verb": "<film, pack or profile>/wobble"`. `engine/standard/
 
 Footage, a chart or a map that draws itself would each be one. Make a pack that lists a file under `layers`, made with `defineLayer`. `engine/core/src/layer-kind.ts` says what it may offer, and `engine/standard/src/layers/picture.ts` is the shortest one to copy from.
 
-It ends as a **source**: the name of a player, the files it may load, and plain data. `frames` and `still` exist in every compositor. For anything else, list your own player too, once for each compositor it should work in:
+It ends as a **source**: the name of a player, the files it may load, and plain data. Two players exist in every compositor:
+
+| Player   | Shows                           | Its `data`                                                                |
+| -------- | ------------------------------- | ------------------------------------------------------------------------- |
+| `frames` | One numbered picture each frame | `null`. The files are named `0000.png`, `0001.png` and so on              |
+| `still`  | One picture throughout          | `file`, and `left`, `top`, `width` and `height` in the layer's own pixels |
+
+For anything else, list your own player too, once for each compositor it should work in. A whole `package.json`:
 
 ```json
-{ "wonderframe": { "layers": { "bar": "./bar.ts" }, "players": { "remotion": { "bar": "./bar-player.tsx" } } } }
+{
+  "name": "@wonderframe/pack-gauges",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Bars that fill up.",
+  "dependencies": { "@wonderframe/compositor-remotion": "*", "@wonderframe/core": "*", "zod": "^4.6.7" },
+  "wonderframe": {
+    "layers": { "bar": "./bar.ts" },
+    "players": { "remotion": { "bar": "./bar-player.tsx" } }
+  }
+}
 ```
 
-A player gets its frame, its size, the style and the data, and may look at nothing else. The source calls it `<pack>/bar`. `test/proofs/support/gauges.ts` has a whole example.
+The source calls that player `gauges/bar`. It gets its frame, its size, the style and the data, and may look at nothing else:
+
+```tsx
+import type { PlayerProps } from '@wonderframe/compositor-remotion'
+
+interface Bar {
+  readonly colour: string
+  readonly first: number
+  readonly levels: readonly number[]
+}
+
+export default function BarPlayer({ data, frame, size }: PlayerProps) {
+  const { colour, first, levels } = data as Bar
+  const width = (levels[frame - first] ?? 0) * size.width
+  return <div style={{ position: 'absolute', width, height: size.height, backgroundColor: colour }} />
+}
+```
+
+- **A track starts before the shot does,** at `frames.first`, because motion blur looks at the frame before. Put `frames.first` in the data, and read `track[frame - first]`.
+- **A player may not remember anything.** Frames are drawn in any order, in several windows at once. React state, timers, CSS animations and variables outside the function are refused.
+
+`test/proofs/support/gauges.ts` has the layer that goes with it.
 
 ## Add an asset
 

@@ -38,8 +38,12 @@ export class LayerWork {
   ) {}
 
   /** Layers that nobody can draw, or whose pictures nobody can show. */
-  mismatches({ id, layers }: CutShot): string[] {
-    return layers.flatMap((layer) => {
+  mismatches(shot: CutShot): string[] {
+    const { id, layers } = shot
+    const unplaced = this.unmeasurable(shot).map(
+      (target) => `${id}: something follows "${target}", and nothing this film chose can measure where that is`,
+    )
+    const unshown = layers.flatMap((layer) => {
       const { name, kind, content } = layer
       const able = this.ableTo(layer)
       if (!content.source && able.length === 0) {
@@ -51,6 +55,14 @@ export class LayerWork {
       }
       const player = content.source?.player ?? able[0]?.player ?? ''
       return this.players.includes(player) ? [] : [`${id}: the compositor cannot show "${name}": no player "${player}"`]
+    })
+    return [...unshown, ...unplaced]
+  }
+
+  private unmeasurable({ layers, wanted }: CutShot): string[] {
+    return layers.flatMap((layer) => {
+      const isMeasured = !layer.content.source && this.ableTo(layer).some(({ session }) => session.places)
+      return isMeasured ? [] : (wanted[layer.name]?.targets ?? [])
     })
   }
 

@@ -12,18 +12,42 @@ const MAY_USE: Readonly<Record<Layer, readonly Layer[]>> = {
   projects: ['engine', 'extensions', 'profiles'],
 }
 
-/** Dependencies that point up, sideways between extensions, profiles or projects, or at nothing. */
+/** A pack may build on other packs, and on what its resources are drawn with or its pictures are played in. */
+const PACK_MAY_USE = ['pack', 'renderer', 'compositor']
+
+/** Dependencies that point up, sideways where they may not, or at nothing. */
 export function forbiddenDependencies(packages: readonly Package[]): string[] {
   const byName = new Map(packages.map((each) => [each.name, each]))
-  return packages.flatMap(({ name, layer, dependencies }) =>
+  return packages.flatMap(({ name, layer, folder, dependencies }) =>
     dependencies
       .filter((dependency) => dependency.startsWith('@wonderframe/'))
       .filter((dependency) => {
         const target = byName.get(dependency)
-        return !(target && MAY_USE[layer].includes(target.layer))
+        return !(target && (MAY_USE[layer].includes(target.layer) || mayPackUse(folder, target)))
       })
       .map((dependency) => `${name} may not depend on ${dependency}`),
   )
+}
+
+function mayPackUse(folder: string, { layer, folder: target }: Package): boolean {
+  return layer === 'extensions' && kindOf(folder) === 'pack' && PACK_MAY_USE.includes(kindOf(target))
+}
+
+function kindOf(extension: string): string {
+  return extension.split('-')[0] ?? ''
+}
+
+/** Packages that end up depending on themselves. */
+export function loops(packages: readonly Package[]): string[] {
+  const byName = new Map(packages.map((each) => [each.name, each]))
+  const leadsBack = (start: string, name: string, seen: Set<string>): boolean =>
+    (byName.get(name)?.dependencies ?? []).some((next) => {
+      if (next === start) return true
+      if (seen.has(next)) return false
+      seen.add(next)
+      return leadsBack(start, next, seen)
+    })
+  return packages.map(({ name }) => name).filter((name) => leadsBack(name, name, new Set()))
 }
 
 /** Relative imports that leave the package they are in, and so escape the manifest. */
@@ -119,7 +143,10 @@ const FOR_MOVEMENT = /^(@wonderframe\/(core|standard)|zod)$/
 const FOR_DRAWING =
   /^(@wonderframe\/(core|standard|compositor-remotion(\/kit)?)|react|remotion|@remotion\/media|@fontsource.*)$/
 const OUTSIDE_WORLD =
-  /\b(Math\.random|random|Intl|Date|performance|process|globalThis|fetch|setTimeout|crypto|require|eval)\b|\bimport\(/
+  /\b(Math\.random|random|Intl|Date|performance|process|globalThis|fetch|setTimeout|setInterval|requestAnimationFrame|crypto|require|eval)\b|\bimport\(/
+/** What outlives one frame, or moves by itself: React's memory, the page, its own animations, and a module's variables. */
+const MEMORY =
+  /\b(use(State|Reducer|Ref|Effect|LayoutEffect|SyncExternalStore)|window|document)\b|\b(animation|transition)\w*['"]?\s*:|@keyframes|^(let|var)\b/m
 
 /** Verbs, curves and kinds of layer that look at more than their frame: a file, a clock, dice or the network. */
 export function reachingMovements(files: readonly TextFile[]): string[] {
@@ -131,9 +158,23 @@ export function reachingPictures(files: readonly TextFile[]): string[] {
   return reaching(files, FOR_DRAWING)
 }
 
+/** Whatever draws one frame and could know of another. Proof 8 catches what this misses. */
+export function rememberingPictures(files: readonly TextFile[]): string[] {
+  return files.flatMap(({ path, text }) => {
+    const found = MEMORY.exec(withoutComments(text))?.[0].trim()
+    return found ? [`${path} remembers with ${found}`] : []
+  })
+}
+
+/** Text in quotes is kept, so that an address in one does not look like a comment. */
+function withoutComments(text: string): string {
+  const quotedOrComment = /'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|\/\*(?:.|\n)*?\*\/|\/\/.*/g
+  return text.replace(quotedOrComment, (found) => (found.startsWith('/') ? '' : found))
+}
+
 function reaching(files: readonly TextFile[], allowed: RegExp): string[] {
   return files.flatMap(({ path, text }) => {
-    const code = text.replace(/\/\*(.|\n)*?\*\/|\/\/.*/g, '')
+    const code = withoutComments(text)
     const imports = [...code.matchAll(/\bfrom ['"]([^'"]+)['"]|^import ['"]([^'"]+)['"]/gm)].map(
       ([, from, bare]) => from ?? bare ?? '',
     )

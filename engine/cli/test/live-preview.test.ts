@@ -119,10 +119,10 @@ test('a preview opens before anything is drawn, then gets better by itself', asy
   expect(window.last()?.problems).toEqual([])
   // macOS may report the files that were written just before, which starts the drawing again.
   expect([...new Set(keeper.log)]).toEqual([
-    'boil-stage board',
-    'wait-stage board',
-    'boil-stage draft',
-    'wait-stage draft',
+    'boil.stage board',
+    'wait.stage board',
+    'boil.stage draft',
+    'wait.stage draft',
   ])
   window.close()
   await running
@@ -134,7 +134,7 @@ test('an edit shows at once, and stops drawing what it made useless', async () =
   const { done } = await open(keeper, window)
   keeper.draftsWait = new Promise(() => {})
   const running = done()
-  await vi.waitFor(() => expect(keeper.log).toContain('boil-stage draft'), { timeout: 5000 })
+  await vi.waitFor(() => expect(keeper.log).toContain('boil.stage draft'), { timeout: 5000 })
   const before = keeper.log.length
   await reword('Lift the', 'Now gently lift the')
   await vi.waitFor(() => expect(window.last()?.shots[0]?.speech?.text).toBe('Now gently lift the lid.'), {
@@ -142,7 +142,7 @@ test('an edit shows at once, and stops drawing what it made useless', async () =
   })
   const first = window.shown.find(({ shots }) => shots[0]?.speech?.text.startsWith('Now'))
   expect(standings(first)).toContain('old')
-  await vi.waitFor(() => expect(keeper.log.slice(before)).toContain('boil-stage draft'), { timeout: 5000 })
+  await vi.waitFor(() => expect(keeper.log.slice(before)).toContain('boil.stage draft'), { timeout: 5000 })
   window.close()
   await running
 })

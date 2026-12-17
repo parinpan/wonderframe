@@ -45,43 +45,43 @@ A workflow is an extension made of skills. A project names it in its `CLAUDE.md`
 
 ## What keeps it this way
 
-| Rule                                                                      | Enforced by                                                                                                                         |
-| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Packages depend only downwards                                            | `test/architecture.test.ts`, on manifests                                                                                           |
-| Code imports only what its manifest declares                              | Biome `noUndeclaredDependencies`, and a test for Python                                                                             |
-| Shared code and documents name no project or profile                      | A test that reads the names from the projects themselves                                                                            |
-| The engine and extensions hold no colour                                  | `test/architecture.test.ts`                                                                                                         |
-| The engine works with parts it has never seen                             | `engine/cli/test/studio.test.ts`, on invented stand-ins                                                                             |
-| The engine computes; renderers, compositors and skins only play           | `test/architecture.test.ts`, on what drawing code may call                                                                          |
-| Every profile is complete and independent                                 | `test/architecture.test.ts`                                                                                                         |
-| Nothing new appears outside the four layers                               | `test/architecture.test.ts`                                                                                                         |
-| Finished films never change                                               | `npm run check:productions`, `engine/cli/test/protected-files.test.ts`, read-only folders                                           |
-| The core names no verb, curve or kind of layer, not even the engine's own | `test/architecture.test.ts`                                                                                                         |
-| A movement or a player depends only on its frame                          | Every shot is worked out twice, in opposite orders; a test reads the source for clocks, files and dice; proof 8, on finished frames |
-| A film is data                                                            | `test/architecture.test.ts`, which finds code anywhere but in its own assets, verbs and curves                                      |
-| A film is exported only in its own look                                   | `engine/cli/test/commands.test.ts`                                                                                                  |
-| None of this is skipped                                                   | The pre-commit hook runs both checks, and says so when it skips finished films. Proofs that render run only in `check:full`         |
+| Rule                                                                                                              | Enforced by                                                                                                                                 |
+| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Packages depend only downwards, and never in a circle. A pack may also build on packs, a renderer or a compositor | `test/architecture.test.ts`, on manifests                                                                                                   |
+| Code imports only what its manifest declares                                                                      | Biome `noUndeclaredDependencies`, and a test for Python                                                                                     |
+| Shared code and documents name no project or profile                                                              | A test that reads the names from the projects themselves                                                                                    |
+| The engine and extensions hold no colour                                                                          | `test/architecture.test.ts`                                                                                                                 |
+| The engine works with parts it has never seen                                                                     | `engine/cli/test/studio.test.ts`, on invented stand-ins                                                                                     |
+| The engine computes; renderers, compositors and skins only play                                                   | `test/architecture.test.ts`, on what drawing code may call                                                                                  |
+| Every profile is complete and independent                                                                         | `test/architecture.test.ts`                                                                                                                 |
+| Nothing new appears outside the four layers                                                                       | `test/architecture.test.ts`                                                                                                                 |
+| Finished films never change                                                                                       | `npm run check:productions`, `engine/cli/test/protected-files.test.ts`, read-only folders                                                   |
+| The core names no verb, curve or kind of layer, not even the engine's own                                         | `test/architecture.test.ts`                                                                                                                 |
+| A movement or a player depends only on its frame                                                                  | Every shot is worked out twice, in opposite orders; a test reads the source for clocks, files, dice and memory; proof 8, on finished frames |
+| A film is data                                                                                                    | `test/architecture.test.ts`, which finds code anywhere but in its own assets, verbs and curves                                              |
+| A film is exported only in its own look                                                                           | `engine/cli/test/commands.test.ts`                                                                                                          |
+| None of this is skipped                                                                                           | The pre-commit hook runs both checks, and says so when it skips finished films. Proofs that render run only in `check:full`                 |
 
 ## The proofs
 
 Permanent, in `test/proofs/`. Each also catches a mistake planted for it. Files ending in `.slow.ts` render, and run in `npm run check:full`.
 
-| #   | Proof                                 | Status                                                                   |
-| --- | ------------------------------------- | ------------------------------------------------------------------------ |
-| 1   | The engine alone                      | passed                                                                   |
-| 2   | Remove any profile, pack or extension | deferred to step 4                                                       |
-| 3   | Replace the renderer                  | deferred to step 4                                                       |
-| 4   | Add behaviours from outside           | partly verified: in Blender. In a second renderer: step 4                |
-| 5   | Add a medium from outside             | passed                                                                   |
-| 6   | Profiles side by side                 | deferred to step 4                                                       |
-| 7   | Switch between projects               | passed                                                                   |
-| 8   | Any order of drawing                  | passed, for Blender and for finished frames with a layer drawn live      |
-| 9   | A cache that breaks                   | passed; a final checked against its lock: step 6                         |
-| 10  | Only what changed                     | deferred to step 4                                                       |
-| 11  | Films with no code                    | partly verified: words and a drawing. With a profile's character: step 7 |
-| 12  | Change a shared default               | deferred to step 4                                                       |
-| 13  | Finished films are safe               | passed, with a local restore. From independent storage: step 10          |
-| 14  | Budgets                               | deferred to step 4                                                       |
-| 15  | Films that share a profile            | deferred to step 4                                                       |
+| #   | Proof                                 | Status                                                                                       |
+| --- | ------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 1   | The engine alone                      | passed                                                                                       |
+| 2   | Remove any profile, pack or extension | deferred to step 4                                                                           |
+| 3   | Replace the renderer                  | deferred to step 4                                                                           |
+| 4   | Add behaviours from outside           | partly verified: in Blender. In a second renderer: step 4                                    |
+| 5   | Add a medium from outside             | passed                                                                                       |
+| 6   | Profiles side by side                 | deferred to step 4                                                                           |
+| 7   | Switch between projects               | passed                                                                                       |
+| 8   | Any order of drawing                  | passed, for Blender and for finished frames with a layer drawn live                          |
+| 9   | A cache that breaks                   | passed; a final checked against its lock: step 6                                             |
+| 10  | Only what changed                     | deferred to step 4                                                                           |
+| 11  | Films with no code                    | partly verified: words and a drawing, on finished frames. With a profile's character: step 7 |
+| 12  | Change a shared default               | deferred to step 4                                                                           |
+| 13  | Finished films are safe               | passed, with a local restore. From independent storage: step 10                              |
+| 14  | Budgets                               | deferred to step 4                                                                           |
+| 15  | Films that share a profile            | deferred to step 4                                                                           |
 
 A test cannot recognise every stylistic habit. The question in `CLAUDE.md`, "Where does this belong?", covers the rest.

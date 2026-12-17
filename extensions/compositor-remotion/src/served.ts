@@ -12,7 +12,12 @@ export interface ServedShot extends Omit<FilmShot, 'layers'> {
   readonly layers: readonly ServedLayer[]
 }
 
-/** What a mask's own picture is called among the files of its layer. Its ending says what it is. */
-export function maskFile(picture: string): string {
-  return `mask${/\.[a-z]+$/.exec(picture)?.[0] ?? ''}`
+/** Where a file of a layer's source is served. */
+export function sourceFile({ folder }: Pick<ServedLayer, 'folder'>, name: string): string {
+  return `${folder}/source/${name}`
+}
+
+/** A mask's picture is kept apart, so that it never takes the place of a picture. Its ending says what it is. */
+export function maskFile({ folder }: Pick<ServedLayer, 'folder'>, picture: string): string {
+  return `${folder}/mask${/\.[A-Za-z]+$/.exec(picture)?.[0] ?? ''}`
 }

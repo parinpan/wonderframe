@@ -47,12 +47,26 @@ describe('the engine makes a film from nothing but a project and its choices', (
     const received: FilmIngredients[] = []
     const studio = await studioFor({ renderers: chosen(renderer(rendered)), compositor: compositor(received) })
     await studio.film('draft')
-    expect(rendered).toEqual(['boil-stage draft 37', 'wait-stage draft 50'])
+    expect(rendered).toEqual(['boil.stage draft 37', 'wait.stage draft 50'])
     const [film] = received
     expect(film?.shots.map(({ speech }) => speech?.text ?? null)).toEqual(['Lift the lid.', null])
     expect(film?.shots.map(({ labels }) => labels.map(({ lines }) => lines))).toEqual([[['The lid']], []])
     expect(film?.style).toMatchObject({ id: 'test', format: { id: 'square' } })
     expect(film?.style).not.toHaveProperty('looks')
+  })
+
+  test('titles are put where they were checked', async () => {
+    const received: FilmIngredients[] = []
+    const titles = { px: 80, weight: 600, lineHeight: 1, letterWidth: 0.5, widthPx: 900 }
+    const profile = { ...PROFILE, type: { ...PROFILE.type, titles } }
+    const studio = await studioFor({ compositor: compositor(received), profile })
+    const write = { verb: 'write', words: 'lid', at: 'top', seconds: 1 }
+    const shots = [{ id: 'card', layers: [], beats: [{ cue: 'start', actions: [write] }] }]
+    await writeFile(join(scratch, 'tea/production.json'), JSON.stringify({ id: 'tea', shots }))
+    await studio.film('draft')
+    const [title] = received[0]?.shots[0]?.titles ?? []
+    // Seven letters of 40 pixels, in the middle of the safe area and at its top, because captions are at the bottom.
+    expect(title).toMatchObject({ lines: ['The lid'], left: 400, top: 50, width: 280, height: 80 })
   })
 
   test('another profile changes the film, not the project', async () => {

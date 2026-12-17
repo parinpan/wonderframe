@@ -5,7 +5,7 @@ import type { GivenFile, LayerKind, LayerSetting, OpenLayer } from './layer-kind
 import type { Loaded } from './loaded'
 import type { Report } from './moment-track'
 import { lookUp, splitTarget } from './names'
-import type { Layer, Shot } from './production'
+import { type Layer, LayerSchema, type Shot } from './production'
 import type { Rectangle } from './rectangle'
 import { type Style, wholePicture } from './style'
 
@@ -86,22 +86,50 @@ export class ShotLayers {
     const { format } = this.context.style
     const area = share ? inPixels(share, format) : wholePicture(format)
     if (Math.min(area.width, area.height) < SMALLEST_PX) this.report(`the layer "${name}" has no room to show`)
-    return { name, layer, area, open: this.open(kind, checked.data, name, area) }
+    const open = this.open(kind, checked.data, name, area)
+    return open && { name, layer, area, open }
   }
 
-  private open(kind: LayerKind, data: Record<string, unknown>, name: string, { width, height }: Rectangle): OpenLayer {
+  private open(
+    kind: LayerKind,
+    data: Record<string, unknown>,
+    name: string,
+    { width, height }: Rectangle,
+  ): OpenLayer | undefined {
     const { catalogue, style, files } = this.context
     const setting: LayerSetting = {
       name,
-      id: `${this.shot.id}-${name}`,
+      // Neither may hold a dot, so no two layers share an id.
+      id: `${this.shot.id}.${name}`,
       size: { width, height },
       style,
       catalogue,
       file: (path) => lookUp(files, path),
       report: this.report,
     }
-    return kind.open(data, setting)
+    try {
+      const open = kind.open(data, setting)
+      for (const target of notItsOwn(name, open)) {
+        this.report(`the layer "${name}" offers "${target}", which is not its to offer`)
+      }
+      return open
+    } catch (error) {
+      this.report(`the layer "${name}" could not be opened: ${error instanceof Error ? error.message : error}`)
+      return undefined
+    }
   }
+}
+
+/** Parts and controls that belong to somebody else. Opacity is the engine's, on every layer. */
+function notItsOwn(name: string, { controls, members, parts }: OpenLayer): string[] {
+  const own = [name, ...members]
+  const offered = [...controls.map(({ target }) => target), ...parts]
+  return offered.filter((target) => target === opacityOf(name) || !own.includes(splitTarget(target)[0]))
+}
+
+/** What a kind of layer may not ask for, because every layer says it and the engine reads it. */
+export function askedTwice({ data }: LayerKind): string[] {
+  return Object.keys(data.shape).filter((field) => Object.hasOwn(LayerSchema.shape, field))
 }
 
 /** The film's own files that its layers need, so that they can be read before anything is worked out. */

@@ -132,6 +132,14 @@ describe('what a film adds for itself', () => {
     expect((await library.curve('black-tea/swirl'))?.(0.5)).toBe(0.5)
   })
 
+  test('players are those for the compositor that the film chose, and each is there', async () => {
+    const players = { smoke: { cup: './cup-for-smoke.tsx' }, steam: { cup: './cup.tsx' } }
+    await write('extensions/pack-cups/package.json', JSON.stringify({ wonderframe: { ...verbs, players } }))
+    await expect(open()).rejects.toThrow('the player "cups/cup" should be ./cup.tsx, and is not there')
+    await write('extensions/pack-cups/cup.tsx', LOUD)
+    expect((await open()).players).toEqual({ 'cups/cup': join(root, 'extensions/pack-cups/cup.tsx') })
+  })
+
   test.each(['./../green-tea/code/stir.ts', './code/../../green-tea/stir.ts', '/elsewhere/stir.ts'])(
     'is its own, and not %s',
     async (file) => {

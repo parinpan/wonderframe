@@ -1,4 +1,4 @@
-import { access, readFile, writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   type Cut,
@@ -18,6 +18,7 @@ import {
   WordsSchema,
 } from '@wonderframe/core'
 import { readData } from './data-file'
+import { exists } from './exists'
 import { workspace } from './workspace'
 
 /** A project's folder: its choices, its shots, its words and, once recorded, its voice. */
@@ -108,11 +109,4 @@ export function spokenLines({ shots }: Production, words: Words): SpokenLine[] {
   return [...keys]
     .map((key) => ({ key, text: new NarrationScript(lookUp(words, key) ?? '').spokenText }))
     .filter(({ text }) => text !== '')
-}
-
-function exists(file: string): Promise<boolean> {
-  return access(file).then(
-    () => true,
-    () => false,
-  )
 }

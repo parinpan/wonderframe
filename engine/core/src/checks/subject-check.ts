@@ -1,6 +1,6 @@
-import type { CutShot, Focus } from '../cut'
+import type { CutShot, Focus, LayerPlan, Track } from '../cut'
 import { type Edges, ScreenBox } from '../rectangle'
-import { type Sight, shareShown } from '../sight'
+import { isSeenThroughPicture, type Sight, shareShown } from '../sight'
 import { type Style, wholePicture } from '../style'
 import type { Finding, ShotCheck } from './shot-check'
 
@@ -12,13 +12,18 @@ interface Window {
 
 /** Whatever the viewer is told to look at must be uncovered, large enough and inside the safe area. */
 export class SubjectCheck implements ShotCheck {
-  constructor(private readonly style: Pick<Style, 'format' | 'standards'>) {}
+  constructor(private readonly style: Pick<Style, 'format' | 'pacing' | 'standards'>) {}
 
   examine(shot: CutShot, sight: Sight): Finding[] {
     const { id, durationInFrames, layers } = shot
-    return layers.flatMap(({ content: { subjects = [] } }, layer) =>
+    const tail = Math.ceil(this.style.pacing.tailSeconds * this.style.format.fps)
+    return layers.flatMap(({ content: { subjects = [] }, opacity }, layer) =>
       subjects.flatMap((focus, index) => {
-        const window = heldWindow(focus, subjects[index + 1]?.frame ?? durationInFrames, durationInFrames)
+        const next = subjects[index + 1]?.frame ?? durationInFrames
+        const held = heldWindow(focus, Math.min(next, nextElsewhere(layers, layer, focus)), durationInFrames)
+        // What a layer opens on is nobody's subject until the layer is there.
+        if (focus.frame === 0 && isYetToCome(held, opacity)) return []
+        const window = whileThere(held, opacity, tail)
         const boxes = (sight.anchors[focus.on] ?? []).slice(window.from, window.to)
         const name = `${id}: "${focus.on}"`
         const shown = boxes.map((box, after) =>
@@ -66,10 +71,8 @@ function hiddenWhile(samples: Sight['hidden'][string], shown: readonly number[],
   return Math.max(0, ...worst)
 }
 
-/** Nothing here looks at pictures, so nobody but a person can say what a picture used as a mask leaves out. */
 function maskedFinding(name: string, { layers }: CutShot, layer: number): Finding[] {
-  const mask = layers[layer]?.mask
-  if (!mask || !('picture' in mask)) return []
+  if (!isSeenThroughPicture(layers[layer])) return []
   return [{ check: 'subject-masked', text: `${name} is seen through a picture, so look whether it can be seen` }]
 }
 
@@ -77,4 +80,31 @@ function maskedFinding(name: string, { layers }: CutShot, layer: number): Findin
 function heldWindow({ frame, length }: Focus, nextFrame: number, duration: number): Window {
   const from = Math.min(frame + length, duration - 1)
   return { from, to: Math.max(from + 1, nextFrame) }
+}
+
+/** When the viewer is next sent to another layer, which frees this one. */
+function nextElsewhere(layers: readonly LayerPlan[], own: number, { frame }: Focus): number {
+  const others = layers.flatMap(({ content: { subjects = [] } }, index) => (index === own ? [] : subjects))
+  return Math.min(Infinity, ...others.map((other) => other.frame).filter((other) => other > frame))
+}
+
+function isYetToCome({ to }: Window, opacity: Track): boolean {
+  return opacity.findIndex((share) => share > 0) >= to
+}
+
+/**
+ * Less the time its layer takes to appear, and to fade as the subject is left. A layer that has gone may stay gone for
+ * as long as any shot rests at its end. Never empty.
+ */
+function whileThere({ from, to }: Window, opacity: Track, tail: number): Window {
+  const at = (frame: number) => opacity[frame] ?? 0
+  let start = opacity.findIndex((share) => share > 0)
+  if (start < 0) return { from, to }
+  while (at(start + 1) > at(start)) start += 1
+  const first = Math.min(Math.max(from, start), to - 1)
+  let last = to
+  while (last > first + 1 && at(last - 1) === 0) last -= 1
+  if (to - last > tail) return { from: first, to }
+  while (last > first + 1 && at(last - 1) < at(last - 2)) last -= 1
+  return { from: first, to: last }
 }

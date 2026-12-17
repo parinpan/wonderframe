@@ -1,7 +1,15 @@
 import {
+  askedTwice,
   type Cut,
+  type CutShot,
+  defineLayer,
+  defineVerb,
+  type Edges,
+  filesNeeded,
   fitProfile,
   type GivenFile,
+  type LayerPlan,
+  type OpenLayer,
   type Production,
   ProductionCompiler,
   type Profile,
@@ -11,6 +19,8 @@ import {
   sightOf,
 } from '@wonderframe/core'
 import { describe, expect, test } from 'vitest'
+import { z } from 'zod'
+import { stagesIn } from '../src'
 import { catalogue, format, gateFilm, only, profile, stageOf, words } from './support/gate-film'
 import { standard } from './support/standard'
 
@@ -91,10 +101,10 @@ describe('every layer', () => {
       layers: [stage, { ...second, camera: { on: 'other.whole', framing: 'near' } }] as Layer[],
       beats: start({ verb: 'run', target: 'after.orbit', to: 'home', seconds: 1, curve: 'settle' }),
     })
-    expect(stageOf(shot)).toMatchObject({ id: 'one-stage', size: { width: 1080, height: 1920 }, around: {} })
+    expect(stageOf(shot)).toMatchObject({ id: 'one.stage', size: { width: 1080, height: 1920 }, around: {} })
     const [, after] = shot.layers
     expect(after?.area).toEqual({ left: 540, top: 0, width: 540, height: 1920 })
-    expect(after?.content.plan).toMatchObject({ id: 'one-after', name: 'after', size: { width: 540, height: 1920 } })
+    expect(after?.content.plan).toMatchObject({ id: 'one.after', name: 'after', size: { width: 540, height: 1920 } })
   })
 })
 
@@ -138,14 +148,254 @@ describe('what a viewer can still see', () => {
     ])
   })
 
-  test('a faint layer hides only as much as it shows', () => {
-    const faint = { map: { plan: null } }
-    const shot = shotWith({ layers: over({}) })
-    const half = shot.layers.map((layer) =>
-      layer.name in faint ? { ...layer, opacity: layer.opacity.map(() => 0.25) } : layer,
-    )
+  describe('is worked out from', () => {
     const picture = { left: 0, top: 0, width: 1080, height: 1920 }
-    expect(shareShown({ ...shot, layers: half }, 0, [300, 450, 780, 1050], 0, picture)).toBe(0.75)
+    const middle: Edges = [300, 450, 780, 1050]
+    const share = (layers: Layer[], change: (plan: LayerPlan) => LayerPlan = (plan) => plan, box = middle, at = 0) => {
+      const shot = shotWith({ layers })
+      return shareShown({ ...shot, layers: shot.layers.map(change) }, at, box, 0, picture)
+    }
+    const only = (name: string, opacity: number) => (plan: LayerPlan) =>
+      plan.name === name ? { ...plan, opacity: plan.opacity.map(() => opacity) } : plan
+
+    test('how faint a layer above is, or how faint its own', () => {
+      expect(share(over({}), only('map', 0.25))).toBe(0.75)
+      expect(share([stage] as Layer[], only('stage', 0.25))).toBe(0.25)
+    })
+
+    test('layers above it, and never those below', () => {
+      expect(share(over({}))).toBe(0)
+      expect(share(over({}).toReversed(), undefined, middle, 1)).toBe(1)
+    })
+
+    test('what a picture above really covers', () => {
+      // Wholly shown, it is 324 pixels tall in the middle of its 768. Filling, it would be wider than its own area.
+      const tall = { left: 0.2, top: 0.2, width: 0.6, height: 0.4 }
+      expect(share(over({ fit: 'whole', area: tall }), undefined, [300, 390, 780, 590])).toBe(1)
+      expect(share(over({ fit: 'whole', area: tall }), undefined, [300, 620, 780, 900])).toBe(0)
+      expect(share(over({ area: { left: 0, top: 0.2, width: 0.2, height: 0.4 } }))).toBe(1)
+    })
+
+    test('the shape of a mask, above it or its own', () => {
+      const square = { left: 0, top: 0, width: 1, height: 0.5625 }
+      const corner: Edges = [0, 0, 60, 60]
+      const round = { shape: 'ellipse' } as const
+      expect(share(over({ area: square }), undefined, corner)).toBe(0)
+      expect(share(over({ area: square, mask: round }), undefined, corner)).toBe(1)
+      expect(share([{ ...stage, mask: round }] as Layer[], undefined, corner)).toBe(0)
+      const rounded = { shape: 'rounded', corner: 0.5 } as const
+      expect(share([{ ...stage, mask: rounded }] as Layer[], undefined, corner)).toBe(0)
+      expect(share([{ ...stage, mask: { ...rounded, corner: 0 } }] as Layer[], undefined, corner)).toBe(1)
+    })
+  })
+})
+
+describe('a subject is judged while the viewer has it', () => {
+  const Seconds = 3
+  const halves = [
+    { left: 0, top: 0, width: 1, height: 0.5 },
+    { left: 0, top: 0.5, width: 1, height: 0.5 },
+  ]
+  const { cast, ...scene } = stage as Layer & { cast: object }
+  const first = { ...scene, cast, area: halves[0] }
+  const second = { ...scene, name: 'after', cast: { other: { id: 'instrument.gate' } }, area: halves[1] }
+  const both = [first, { ...second, camera: { on: 'other.whole', framing: 'near' } }] as Layer[]
+  const fade = (layer: string, to: string, seconds = 0.5) => ({
+    verb: 'run',
+    target: `${layer}.opacity`,
+    to,
+    seconds,
+    curve: 'cruise',
+  })
+  const attend = { verb: 'attend', target: 'other.whole' }
+  const hidden = (change: Partial<Shot>): string[] => {
+    const shot = shotWith({ layers: both, seconds: Seconds, ...change })
+    const boxes = (top: number) => Array.from({ length: 200 }, (): Edges => [300, top, 780, top + 400])
+    const sight: Sight = { anchors: { 'gate.whole': boxes(300), 'other.whole': boxes(1300) }, hidden: {} }
+    return new SurveyReview(style)
+      .examine(shot, sight)
+      .problems.flatMap(({ check, text }) => (check === 'subject-hidden' ? [text.split('"')[1] ?? ''] : []))
+  }
+
+  test('so a layer may fade in, and fade out at the end', () => {
+    expect(hidden({})).toEqual([])
+    expect(hidden({ begin: { 'stage.opacity': 'hidden' }, beats: start(fade('stage', 'shown')) })).toEqual([])
+    const late = { cue: 'start', plusSeconds: 2.5, actions: [fade('stage', 'hidden')] }
+    expect(hidden({ beats: [late] })).toEqual([])
+  })
+
+  test('and may give way to another that the viewer is sent to', () => {
+    const begin = { 'after.opacity': 'hidden' }
+    const change = [fade('stage', 'hidden'), fade('after', 'shown')]
+    expect(hidden({ begin, beats: [{ cue: 'start', plusSeconds: 1, actions: [...change, attend] }] })).toEqual([])
+    expect(hidden({ begin, beats: [{ cue: 'start', plusSeconds: 1, actions: change }] })).toEqual(['gate.whole'])
+  })
+
+  test('but a layer that goes early, never comes, or goes while it is looked at is noticed', () => {
+    expect(hidden({ beats: start(fade('stage', 'hidden')) })).toEqual(['gate.whole'])
+    expect(hidden({ begin: { 'stage.opacity': 'hidden' } })).toEqual(['gate.whole'])
+    expect(hidden({ beats: start(attend, fade('after', 'hidden')) })).toContain('other.whole')
+  })
+})
+
+describe('a label', () => {
+  const coast = { left: 0, top: 0.4, width: 0.1, height: 0.2 }
+  const label = { verb: 'annotate', target: 'map.coast', words: 'tag', side: 'below', seconds: 2 }
+  const checks = (change: Partial<Layer>, others: Layer[] = []) => {
+    const layers = [{ ...map, parts: { coast }, ...change }, ...others] as Layer[]
+    const shot = shotWith({ layers, seconds: 2, beats: start(label) })
+    return new SurveyReview(style).examine(shot, sightOf(shot, {})).problems.map(({ check }) => check)
+  }
+
+  test('points at something that can be seen', () => {
+    expect(checks({})).not.toContain('label-missing')
+    const cover = { ...map, name: 'cover', fit: 'fill' } as Layer
+    expect(checks({}, [cover])).toContain('label-missing')
+    // The layer it points at lies in front, so nothing hides it.
+    const shot = shotWith({
+      layers: [cover, { ...map, parts: { coast } } as Layer],
+      seconds: 2,
+      beats: start(label),
+    })
+    const found = new SurveyReview(style).examine(shot, sightOf(shot, {})).problems.map(({ check }) => check)
+    expect(found).not.toContain('label-missing')
+  })
+
+  test('is noticed when that lies outside the picture, or is seen through one', () => {
+    // Filling the picture, the drawing is 3840 pixels wide, so its coast is far off to the left.
+    expect(checks({ fit: 'fill' })).toContain('label-missing')
+    expect(checks({ mask: { picture: 'pictures/map.svg' } })).toContain('label-masked')
+  })
+})
+
+describe('what a kind of layer gets wrong is said by name', () => {
+  const compileWith = (open: Parameters<typeof defineLayer>[0]['open'], layers = [{ kind: 'yard/odd' }] as Layer[]) => {
+    const odd = defineLayer({ data: z.strictObject({}), open })
+    const loaded = { ...standard, layers: new Map([...standard.layers, ['yard/odd', odd]]) }
+    const film = { id: 'film', shots: [{ id: 'one', seconds: 3, beats: [], layers }] }
+    return () => new ProductionCompiler(catalogue, style, loaded).compile(film, words, { speech: {}, files })
+  }
+  const still: OpenLayer = {
+    members: [],
+    controls: [],
+    parts: [],
+    finish: () => ({ plan: null, source: { player: 'still', files: {}, isKept: true, data: null } }),
+  }
+
+  test('failing', () => {
+    expect(
+      compileWith(() => {
+        throw new Error('no paint left')
+      }),
+    ).toThrow('the layer "odd" could not be opened: no paint left')
+  })
+
+  test('offering what belongs to another, or to the engine', () => {
+    expect(compileWith(() => ({ ...still, parts: ['map.whole'] }), [map, { kind: 'yard/odd' }])).toThrow(
+      '"odd" offers "map.whole"',
+    )
+    const driver = { summary: '', positions: { low: 0 }, start: 'low', mix: 'add', declare: '' } as const
+    expect(compileWith(() => ({ ...still, controls: [{ target: 'odd.opacity', driver }] }))).toThrow(
+      'offers "odd.opacity"',
+    )
+  })
+
+  test('and asking for what every layer says is refused when it is loaded', () => {
+    const taken = defineLayer({ data: z.strictObject({ note: z.string() }), open: () => still })
+    expect(askedTwice(taken)).toEqual(['note'])
+    expect(askedTwice(defineLayer({ data: z.strictObject({ colour: z.string() }), open: () => still }))).toEqual([])
+  })
+})
+
+describe('what a layer is told as it ends', () => {
+  const area = { left: 0.5, top: 0.25, width: 0.5, height: 0.5 }
+
+  test('is in its own pixels, however large the film is', () => {
+    const shot = shotWith({ layers: [{ ...stage, area }] as Layer[] })
+    // The safe area is 120 to 888 across and, below the captions, about 456 to 1248 down. The layer begins at 540, 480.
+    expect(stageOf(shot).pictureArea).toEqual({ left: 0, top: 0, width: 348, height: 768 })
+  })
+
+  test('an opacity stays between clear and solid, and starts on the first frame a viewer sees', () => {
+    const rise = { verb: 'run', target: 'map.opacity', to: 'shown', seconds: 0.5, curve: 'cruise' }
+    const shot = shotWith({ layers: [map], begin: { 'map.opacity': 'hidden' }, beats: start(rise) })
+    const opacity = shot.layers[0]?.opacity ?? []
+    expect(opacity[0]).toBe(0)
+    expect(opacity.indexOf(1)).toBe(15)
+    const double = defineVerb({
+      data: z.strictObject({}),
+      play: (_, score) => score.control('map.opacity').layer(() => 3),
+    })
+    const loaded = { ...standard, verbs: new Map([...standard.verbs, ['yard/double', double]]) }
+    const film = {
+      id: 'film',
+      shots: [{ id: 'one', seconds: 1, layers: [map], beats: start({ verb: 'yard/double' }) }],
+    }
+    const cut = new ProductionCompiler(catalogue, style, loaded).compile(film, words, { speech: {}, files })
+    expect(new Set(cut.shots[0]?.layers[0]?.opacity)).toEqual(new Set([1]))
+  })
+
+  test('a rounded corner is a share of its shorter side, and a mask may be a picture nobody else uses', () => {
+    const wide = { left: 0, top: 0, width: 1, height: 0.25 }
+    const shot = shotWith({ layers: [{ ...map, area: wide, mask: { shape: 'rounded', corner: 0.25 } }] })
+    expect(shot.layers[0]?.mask).toEqual({ shape: 'rounded', cornerPx: 120 })
+    const shots = [{ id: 'one', beats: [], layers: [{ ...map, mask: { picture: 'star.svg' } }] as Layer[] }]
+    expect(filesNeeded(shots, standard)).toEqual(['pictures/map.svg', 'star.svg'])
+  })
+
+  test('a camera that travels counts as something happening', () => {
+    const travel = { verb: 'camera', on: 'gate.bolt', framing: 'near', seconds: 1 }
+    const still = shotWith({ layers: [stage] as Layer[] })
+    const moving = shotWith({
+      layers: [stage] as Layer[],
+      beats: [{ cue: 'start', plusSeconds: 0.5, actions: [travel] }],
+    })
+    expect(still.activity).toEqual([])
+    expect(moving.activity).toEqual([{ frame: 12, length: 30 }])
+  })
+})
+
+describe('two stages side by side', () => {
+  const upper = { left: 0, top: 0, width: 1, height: 0.5 }
+  const before = { ...stage, area: upper } as Layer
+  const after = {
+    ...stage,
+    name: 'after',
+    area: { ...upper, top: 0.5 },
+    cast: { other: { id: 'instrument.gate' } },
+    camera: { on: 'other.whole', framing: 'near' },
+  } as Layer
+  const plans = (shot: CutShot) => stagesIn(shot).map(({ watch, pictureArea }) => ({ watch, pictureArea }))
+
+  test('only the one that a label points at is watched there, and makes room for it', () => {
+    const tag = { verb: 'annotate', target: 'gate.bolt', words: 'tag', side: 'above', seconds: 1 }
+    const [plain, plainAfter] = plans(shotWith({ layers: [before, after] }))
+    const [labelled, others] = plans(shotWith({ layers: [before, after], beats: start(tag) }))
+    expect(others).toEqual(plainAfter)
+    expect(labelled?.watch).toEqual([...(plain?.watch ?? []), 'gate.bolt'])
+    expect(labelled?.pictureArea.height).toBeLessThan(plain?.pictureArea.height ?? 0)
+  })
+
+  test('each is asked only where its own parts are', () => {
+    const follow = defineVerb({
+      data: z.strictObject({ target: z.string(), control: z.string() }),
+      play({ target, control }, score) {
+        const place = score.place(target)
+        score.control(control).layer((frame) => place(frame)[0])
+      },
+    })
+    const loaded = { ...standard, verbs: new Map([...standard.verbs, ['yard/follow', follow]]) }
+    const verb = 'yard/follow'
+    const beats = start(
+      { verb, target: 'gate.bolt', control: 'map.opacity' },
+      { verb, target: 'other.bolt', control: 'map.opacity' },
+    )
+    const film = { id: 'film', shots: [{ id: 'one', seconds: 1, layers: [before, after, map], beats }] }
+    const { wanted } = only(
+      new ProductionCompiler(catalogue, style, loaded).compile(film, words, { speech: {}, files }),
+    )
+    expect(wanted.stage?.targets).toEqual(['gate.bolt'])
+    expect(wanted.after?.targets).toEqual(['other.bolt'])
   })
 })
 

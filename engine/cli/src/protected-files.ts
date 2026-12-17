@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
-import { access, readdir, readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { z } from 'zod'
 import { concurrently } from './concurrently'
+import { exists } from './exists'
 
 /** What a finished project declares in `protected.json`. The list is in the form `shasum` writes. */
 const DeclarationSchema = z.strictObject({
@@ -61,11 +62,4 @@ async function hashOf(file: string): Promise<string | undefined> {
   const hash = createHash('sha256')
   await pipeline(createReadStream(file), hash)
   return hash.digest('hex')
-}
-
-function exists(file: string): Promise<boolean> {
-  return access(file).then(
-    () => true,
-    () => false,
-  )
 }

@@ -32,7 +32,8 @@ export default defineLayer({
   open({ file, fit, parts = {} }, { name, size, file: given, report }) {
     const picture = given(file)
     const own = picture && pictureSize(picture.bytes)
-    if (picture && !own) report(`"${file}" does not say how large it is; an .svg needs a viewBox`)
+    if (picture && !own)
+      report(`"${file}" does not say how large it is; an .svg needs a viewBox, and a photo its whole file`)
     const shown = own ? fitted(own, size, fit) : { left: 0, top: 0, ...size }
     const named = { [WHOLE]: { left: 0, top: 0, width: 1, height: 1 }, ...parts }
     return {

@@ -18,8 +18,18 @@ const ENTRY_BYTES = 12
 /** From this value on, the camera was held sideways, and every viewer turns the picture upright. */
 const FIRST_SIDEWAYS = 5
 
-/** Undefined when it is not a PNG, a JPEG or an SVG that says how large it is. */
+/** Undefined when it is not a PNG, a JPEG or an SVG that says how large it is, or when part of it is missing. */
 export function pictureSize(bytes: Uint8Array): PictureSize | undefined {
+  try {
+    return sizeIn(bytes)
+  } catch (error) {
+    // Reading past the end of a file that was cut short.
+    if (error instanceof RangeError) return undefined
+    throw error
+  }
+}
+
+function sizeIn(bytes: Uint8Array): PictureSize | undefined {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   if (startsWith(bytes, PNG)) return { width: view.getUint32(16), height: view.getUint32(20) }
   if (startsWith(bytes, JPEG)) return jpegSize(view)
@@ -56,8 +66,8 @@ function wasHeldSideways(view: DataView, notes: number): boolean {
 }
 
 function svgSize(text: string): PictureSize | undefined {
-  const root = /<svg[^>]*>/.exec(text)?.[0] ?? ''
-  const [, , width, height] = (/viewBox="([^"]+)"/.exec(root)?.[1] ?? '')
+  const root = /<svg\b[^>]*>/.exec(text.replace(/<!--(.|\n)*?-->/g, ''))?.[0] ?? ''
+  const [, , width, height] = (/\bviewBox\s*=\s*["']([^"']+)["']/.exec(root)?.[1] ?? '')
     .trim()
     .split(/[\s,]+/)
     .map(Number)

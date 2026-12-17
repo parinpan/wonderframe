@@ -50,7 +50,7 @@ export interface OpenLayer {
   readonly controls: readonly Control[]
   /** Whoever has a name of their own, such as a cast. Names are unique in a shot. */
   readonly members: readonly string[]
-  /** What labels may point at, and movements may follow. */
+  /** What labels may point at. Movements may follow those that a renderer can measure. */
   readonly parts: readonly string[]
   /** What verbs made for this kind write with, as an object of functions. Each beat, numbered, gets its own. */
   pen?(beat: number): object

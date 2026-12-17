@@ -25,15 +25,23 @@ export function sightOf(shot: CutShot, surveys: Readonly<Record<string, Sight>>)
 
 const SAMPLES = 8
 
-/**
- * How much of a box in one layer reaches the viewer on a frame, after that layer's own opacity and mask, and whatever
- * lies above it. What falls outside the film's picture is left out, because other checks judge that.
- */
-export function shareShown({ layers }: CutShot, index: number, box: Edges, frame: number, picture: Rectangle): number {
+/** How much of a box in one layer reaches the viewer on a frame. None of what lies outside the picture does. */
+export function shareSeen(shot: CutShot, index: number, box: Edges, frame: number, picture: Rectangle): number {
+  const points = pointsIn(box)
+  const inside = points.filter((point) => holds(picture, point))
+  return (averageShown(shot, index, inside, frame) * inside.length) / points.length
+}
+
+/** The same, of the part that is inside the picture, for whoever judges the rest in another way. */
+export function shareShown(shot: CutShot, index: number, box: Edges, frame: number, picture: Rectangle): number {
+  const inside = pointsIn(box).filter((point) => holds(picture, point))
+  return inside.length === 0 ? 1 : averageShown(shot, index, inside, frame)
+}
+
+/** After the layer's own opacity and mask, and whatever lies above it. */
+function averageShown({ layers }: CutShot, index: number, points: readonly Point[], frame: number): number {
   const layer = layers[index]
-  if (!layer) return 0
-  const points = pointsIn(box).filter((point) => holds(picture, point))
-  if (points.length === 0) return 1
+  if (!layer || points.length === 0) return 0
   const above = layers.slice(index + 1)
   const shown = points.map((point) =>
     above.reduce(
@@ -49,7 +57,7 @@ type Point = readonly [x: number, y: number]
 /** Whether a layer above hides a point. One that is clear in places counts as solid, unless its kind knows better. */
 function isBehind({ area, mask, content: { covers } }: LayerPlan, point: Point): boolean {
   const solid = covers ? { ...covers, left: area.left + covers.left, top: area.top + covers.top } : area
-  return holds(solid, point) && isInMask(mask, area, point)
+  return holds(area, point) && holds(solid, point) && isInMask(mask, area, point)
 }
 
 /** A picture used as a mask counts as solid, because nothing here looks at pictures. */
@@ -60,6 +68,11 @@ function isInMask(mask: Mask | null, { left, top, width, height }: Rectangle, [x
   if (mask.shape === 'ellipse') return ((2 * across) / width) ** 2 + ((2 * down) / height) ** 2 <= 1
   const intoCorner = [across - width / 2 + mask.cornerPx, down - height / 2 + mask.cornerPx] as const
   return Math.min(...intoCorner) <= 0 || Math.hypot(...intoCorner) <= mask.cornerPx
+}
+
+/** Nothing here looks at pictures, so only a person can say what one used as a mask leaves out. */
+export function isSeenThroughPicture(layer: LayerPlan | undefined): boolean {
+  return layer?.mask !== null && layer?.mask !== undefined && 'picture' in layer.mask
 }
 
 function holds({ left, top, width, height }: Rectangle, [x, y]: Point): boolean {

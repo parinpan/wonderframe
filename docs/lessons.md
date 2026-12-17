@@ -33,3 +33,7 @@ Mistakes in shared code, and what now catches each. Lessons about one look, tool
 | The preview never showed a look's own typeface. Remotion names fonts by folder there, and ours is above it | Open what you build. `remotion.config.ts` now names fonts as renders do                          |
 | A rule for subjects, that they need room in the safe area, also refused decoration in a corner             | A kind asks for that room only if it needs it; `layers.test.ts`                                  |
 | A proof compared a film with one opened in the same folder and environment, so some leaks showed in both   | Compare with one made alone, first, somewhere clean                                              |
+| Most mistakes planted in who draws which layer went unnoticed, because every test had one layer            | Tests with two layers and two artists; `layer-work.test.ts`, `layers.test.ts`                    |
+| A test named for a mask passed because its area was small                                                  | Change one thing at a time, and plant the mistake the test is named for                          |
+| A new kind of test file was never run, because the runner looked for `.ts` only                            | Watch a new test fail once before trusting it                                                    |
+| Progress was reported from a run that had not finished                                                     | Count the results, not the absence of failures                                                   |

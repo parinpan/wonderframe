@@ -16,6 +16,7 @@ test('a picture says how large it is, in each kind that a film may use', () => {
   expect(pictureSize(bytes('ffd8', SIZE))).toEqual({ width: 40, height: 30 })
   const svg = (text: string) => pictureSize(new TextEncoder().encode(text))
   expect(svg('<?xml version="1.0"?>\n<svg viewBox="0 0 16 9"/>')).toEqual({ width: 16, height: 9 })
+  expect(svg("<!-- <svg> --><svg viewBox = '0 0 16 9'/>")).toEqual({ width: 16, height: 9 })
   expect(svg('<svg width="10"/>')).toBeUndefined()
   expect(svg('a letter')).toBeUndefined()
 })
@@ -23,4 +24,9 @@ test('a picture says how large it is, in each kind that a film may use', () => {
 test('a photo from a phone held sideways is as tall as it is shown', () => {
   expect(pictureSize(bytes('ffd8', exif('01'), SIZE))).toEqual({ width: 40, height: 30 })
   expect(pictureSize(bytes('ffd8', exif('06'), SIZE))).toEqual({ width: 30, height: 40 })
+})
+
+test('a file that was cut short says nothing, instead of failing in words nobody understands', () => {
+  expect(pictureSize(bytes('89504e470d0a1a0a'))).toBeUndefined()
+  expect(pictureSize(bytes('ffd8', exif('01').slice(0, 24)))).toBeUndefined()
 })

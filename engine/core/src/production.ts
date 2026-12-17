@@ -10,7 +10,7 @@ const ShareSchema = z.number().min(0).max(1)
 /** In the film's own folder, such as `pictures/pump.svg`. */
 export const OwnPictureSchema = z
   .string()
-  .regex(/^(?!.*\.\.)[\w-][\w ./-]*\.(png|jpe?g|svg)$/, 'use a .png, .jpg or .svg in the film\u2019s own folder')
+  .regex(/^(?!.*(\.\.|\\))[^/].*\.(png|jpe?g|svg)$/i, 'use a .png, .jpg or .svg in the film\u2019s own folder')
 
 const MaskSchema = z.union([
   z.strictObject({ shape: z.literal('ellipse') }),

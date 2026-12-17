@@ -10,10 +10,12 @@ import {
   escapingImports,
   forbiddenDependencies,
   foreignPython,
+  loops,
   mentions,
   ownedNames,
   reachingMovements,
   reachingPictures,
+  rememberingPictures,
   styledAssets,
   thinkingWhileDrawing,
 } from './rules'
@@ -50,7 +52,10 @@ const living = await livingProjects(all)
 const open = (id: string) => new Installed(workspace).open(new ProjectFolder(id))
 
 describe('dependencies point one way', () => {
-  test('between packages', () => expect(forbiddenDependencies(all)).toEqual([]))
+  test('between packages, and never in a circle', () => {
+    expect(forbiddenDependencies(all)).toEqual([])
+    expect(loops(all)).toEqual([])
+  })
 
   test('and nothing climbs out of its package', async () => {
     expect(escapingImports(await textFiles(LAYERS, /\.tsx?$/))).toEqual([])
@@ -70,7 +75,7 @@ describe('dependencies point one way', () => {
 test('the engine works out every value, and what draws only plays them', async () => {
   const drawing = (await textFiles(['extensions', 'profiles'], DRAWING)).filter(({ path }) => !path.includes('/test/'))
   expect(drawing.length).toBeGreaterThan(8)
-  expect(thinkingWhileDrawing(drawing)).toEqual([])
+  expect(thinkingWhileDrawing([...drawing, ...(await playerFiles(all))])).toEqual([])
 })
 
 test('whatever moves or draws sees its frame, and nothing of the world', async () => {
@@ -81,7 +86,12 @@ test('whatever moves or draws sees its frame, and nothing of the world', async (
     await textFiles(['extensions', 'profiles'], /^(extensions\/compositor-|profiles\/).*\.tsx$/)
   ).filter(({ path }) => !(path.includes('/test/') || WRITTEN_BY_OTHERS.test(path)))
   expect(components.length).toBeGreaterThan(8)
-  expect(reachingPictures([...components, ...(await playerFiles(all))])).toEqual([])
+  const players = await playerFiles(all)
+  expect(reachingPictures([...components, ...players])).toEqual([])
+  // The rest of a compositor may wait for a typeface, or watch a window. What draws a frame may not.
+  const drawsOneFrame = components.filter(({ path }) => /^profiles\/|\/(kit|players)\/|\/layers\.tsx$/.test(path))
+  expect(drawsOneFrame.length).toBeGreaterThan(5)
+  expect(rememberingPictures([...drawsOneFrame, ...players])).toEqual([])
 })
 
 test('the core knows no verb, curve, renderer or kind of layer by name', async () => {
@@ -176,6 +186,18 @@ describe('these rules notice what they are for', () => {
     expect(forbiddenDependencies([core, look, film, guilty])).toHaveLength(1)
   })
 
+  test('a compositor that needs a pack, and packs that need each other', () => {
+    const extension = (folder: string, dependencies: string[] = []) =>
+      ({ ...blank, layer: 'extensions', folder, name: `@wonderframe/${folder}`, dependencies }) as const
+    const compositor = extension('compositor-ink')
+    const tea = extension('pack-tea', [compositor.name])
+    expect(forbiddenDependencies([compositor, tea])).toEqual([])
+    expect(forbiddenDependencies([extension('compositor-ink', [tea.name]), tea])).toHaveLength(1)
+    expect(forbiddenDependencies([extension('review-ink', [tea.name]), tea, compositor])).toHaveLength(1)
+    expect(loops([compositor, tea])).toEqual([])
+    expect(loops([extension('pack-cup', [tea.name]), extension('pack-tea', ['@wonderframe/pack-cup'])])).toHaveLength(2)
+  })
+
   test.each([
     ['nightShift'],
     ['night_shift'],
@@ -236,6 +258,23 @@ describe('these rules notice what they are for', () => {
     expect(reachingPictures(file('const now = performance.now()'))).toHaveLength(1)
     expect(reachingPictures(file("import { motion } from 'some-animation'"))).toHaveLength(1)
     expect(reachingPictures(file("import { Img } from 'remotion'"))).toEqual([])
+    expect(reachingPictures(file("const at = 'http://x'; setInterval(draw, 40)"))).toHaveLength(1)
+  })
+
+  test('a picture that remembers the frame before, or moves by itself', () => {
+    const file = (text: string) => [{ path: 'extensions/pack-tea/steam.tsx', text }]
+    for (const guilty of [
+      'let drawn = 0\nexport default () => null',
+      'const [puffs, setPuffs] = useState(0)',
+      'const seen = useRef(0)',
+      "const style = { transition: 'opacity 1s' }",
+      "const style = { animationName: 'drift' }",
+      'const wide = window.innerWidth',
+    ]) {
+      expect(rememberingPictures(file(guilty)), guilty).toHaveLength(1)
+    }
+    const innocent = 'export default ({ frame }) => {\n  let across = frame // not the window\n  return across\n}'
+    expect(rememberingPictures(file(innocent))).toEqual([])
   })
 
   test('an asset that reaches for a look', () => {

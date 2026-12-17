@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import {
   type Additions,
+  askedTwice,
   type Curve,
   type LayerKind,
   type Library,
@@ -12,6 +13,7 @@ import {
 } from '@wonderframe/core'
 import { z } from 'zod'
 import { readData } from './data-file'
+import { exists } from './exists'
 
 /** One owner of movements and kinds of layer: a package, or the film itself. */
 export interface Shelf {
@@ -86,6 +88,9 @@ export class InstalledLibrary implements Library {
     if (kind && !(typeof kind.open === 'function' && kind.data instanceof z.ZodObject)) {
       throw new Error(`"${name}" is not a kind of layer: its file must export one made with defineLayer, by default`)
     }
+    const [taken] = kind ? askedTwice(kind) : []
+    if (taken)
+      throw new Error(`"${name}" asks for "${taken}", which every layer may say already; call it something else`)
     return kind
   }
 
@@ -128,7 +133,14 @@ async function list({ owner, folder, adds }: Shelf, lists: Lists, compositor: st
     [playerFiles, adds.players?.[compositor]],
   ]
   for (const [place, added = {}] of files) {
-    for (const [name, file] of Object.entries(added)) place.set(named(name), join(folder, file))
+    for (const [name, file] of Object.entries(added)) {
+      place.set(named(name), join(folder, file))
+    }
+  }
+  // Anything else fails by name as soon as a film uses it. A player would fail only once every layer is drawn.
+  for (const [name, file] of Object.entries(adds.players?.[compositor] ?? {})) {
+    if (!(await exists(join(folder, file))))
+      throw new Error(`the player "${named(name)}" should be ${file}, and is not there`)
   }
   if (adds.phrases === undefined) return
   for (const [name, phrase] of Object.entries(await readData(join(folder, adds.phrases), PhrasesSchema))) {

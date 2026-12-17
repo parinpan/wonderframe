@@ -3,7 +3,7 @@ import { access, copyFile, mkdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { linkOrCopy } from '@wonderframe/cache'
 import type { DrawnLayer, FilmIngredients } from '@wonderframe/core'
-import { maskFile, type ServedLayer, type ServedShot } from './served'
+import { maskFile, type ServedLayer, type ServedShot, sourceFile } from './served'
 
 const VERSION_LENGTH = 8
 
@@ -22,20 +22,20 @@ export async function serveFilm({ shots, projectPath }: FilmIngredients, served:
 
 async function serveLayer(shot: string, layer: DrawnLayer, served: string): Promise<ServedLayer> {
   const { name, source, mask } = layer
-  const own = source.isKept ? {} : { ...source.files }
-  if (mask && 'picture' in mask) own[maskFile(mask.picture)] = mask.picture
-  const folder = `${shot}/${name}/${await versionOf(own)}`
-  for (const [file, from] of Object.entries(own)) await copyTo(from, join(served, folder, file))
-  if (source.isKept) {
-    for (const [file, from] of Object.entries(source.files)) await linkTo(from, join(served, folder, file))
+  const own = source.isKept ? [] : Object.values(source.files)
+  const masks = mask && 'picture' in mask ? [mask.picture] : []
+  const ready = { ...layer, folder: `${shot}/${name}/${await versionOf([...own, ...masks])}` }
+  for (const picture of masks) await copyTo(picture, join(served, maskFile(ready, picture)))
+  for (const [file, from] of Object.entries(source.files)) {
+    await (source.isKept ? linkTo : copyTo)(from, join(served, sourceFile(ready, file)))
   }
-  return { ...layer, folder }
+  return ready
 }
 
 /** Changes when a file does, so that a browser never shows one it remembers. */
-async function versionOf(files: Readonly<Record<string, string>>): Promise<string> {
+async function versionOf(files: readonly string[]): Promise<string> {
   const hash = createHash('sha256')
-  for (const [file, from] of Object.entries(files).sort()) hash.update(file).update(await readFile(from))
+  for (const file of files) hash.update(file).update(await readFile(file))
   return hash.digest('hex').slice(0, VERSION_LENGTH)
 }
 

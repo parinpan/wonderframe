@@ -1,4 +1,4 @@
-import { access, readdir } from 'node:fs/promises'
+import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import {
@@ -16,6 +16,7 @@ import {
 } from '@wonderframe/core'
 import { z } from 'zod'
 import { readData } from './data-file'
+import { exists } from './exists'
 import { InstalledLibrary, type Shelf } from './installed-library'
 import type { ProjectFolder } from './project-folder'
 import type { Workspace } from './workspace'
@@ -121,11 +122,4 @@ async function defaultExportOf(folder: string): Promise<unknown> {
   const module: { default?: unknown } = await import(pathToFileURL(join(folder, entry)).href)
   if (module.default === undefined) throw new Error(`${folder} exports nothing by default, so it offers nothing`)
   return module.default
-}
-
-function exists(path: string): Promise<boolean> {
-  return access(path).then(
-    () => true,
-    () => false,
-  )
 }

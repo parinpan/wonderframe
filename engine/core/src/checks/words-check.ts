@@ -1,7 +1,7 @@
 import type { CutShot } from '../cut'
 import { type LabelBox, layOutLabels, layOutTitles } from '../labels'
 import { type Rectangle, ScreenBox } from '../rectangle'
-import { type Sight, shareShown } from '../sight'
+import { isSeenThroughPicture, type Sight, shareSeen } from '../sight'
 import { captionArea, type Style, wholePicture } from '../style'
 import type { Finding, ShotCheck } from './shot-check'
 
@@ -63,10 +63,14 @@ export class WordsCheck implements ShotCheck {
     }
     const layer = shot.layers.findIndex((each) => each.name === name)
     const shown = label.subject.map((box, index) =>
-      box ? shareShown(shot, layer, box, startFrame + index, wholePicture(format)) : 1,
+      box ? shareSeen(shot, layer, box, startFrame + index, wholePicture(format)) : 1,
     )
     if (Math.min(1, ...shown) < 1 - standards.mostHidden) {
       findings.push({ check: 'label-missing', text: `${shot.id}: the label "${text}" points at something hidden` })
+    }
+    if (isSeenThroughPicture(shot.layers[layer])) {
+      const doubt = 'points at something seen through a picture, so look whether it can be seen'
+      findings.push({ check: 'label-masked', text: `${shot.id}: the label "${text}" ${doubt}` })
     }
     return findings
   }
