@@ -172,6 +172,12 @@ export function bareNumbers(files: readonly TextFile[]): string[] {
   })
 }
 
+/** Numbers in a table of values that stand under neither kind. Whether a reason is a good one is for a person to say. */
+export function numbersWithoutKind(files: readonly TextFile[]): string[] {
+  const sorted = /^class (Technical|Tuning):\n(?:(?: {4}.*)?\n)*/gm
+  return bareNumbers(files.map(({ path, text }) => ({ path, text: text.replace(sorted, '') })))
+}
+
 /** Resources that decide how a surface looks, rather than what it is for. */
 export function styledResources(files: readonly TextFile[]): string[] {
   return files.filter(({ text }) => /srgb|#[0-9a-f]{6}\b|palette|ShaderNode/i.test(text)).map(({ path }) => path)

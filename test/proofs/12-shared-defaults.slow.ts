@@ -58,6 +58,19 @@ test.each([
   expect(after.kitchen.lunch).not.toBe(before.kitchen.lunch)
 })
 
+test('and it would notice a film that stopped saying what it wants', async () => {
+  await workspace.rewrite('projects/garden/production.json', (film: { shots: { begin?: object }[] }) => {
+    const changed = structuredClone(film)
+    Reflect.deleteProperty(changed.shots[0]?.begin ?? {}, 'box.open')
+    return changed
+  })
+  const before = await keys()
+  await usually({ ...APPROVED, start: 'ajar', approved: '2026-12-17' })
+  const after = await keys()
+  expect(after.garden.treasure).not.toBe(before.garden.treasure)
+  expect(after.garden.rest).toBe(before.garden.rest)
+})
+
 test('each film can say which defaults it leans on', async () => {
   expect(await assumedBy('garden')).toEqual([])
   const leans = (await assumedBy('kitchen')).join('\n')

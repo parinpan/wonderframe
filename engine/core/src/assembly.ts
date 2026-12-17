@@ -1,3 +1,4 @@
+import { lookUp } from './names'
 import {
   type Catalogue,
   type ControlDefinition,
@@ -115,7 +116,7 @@ function assemble({ id, path, options, stand }: Wanted, catalogue: Catalogue, wi
   const piece: Piece = {
     path,
     resource,
-    surfaces: Object.fromEntries(Object.keys(definition.surfaces).map((role) => [role, worn[role] ?? role])),
+    surfaces: Object.fromEntries(Object.keys(definition.surfaces).map((role) => [role, lookUp(worn, role) ?? role])),
     settled: all,
     open: Object.fromEntries(unsettled),
     stand,

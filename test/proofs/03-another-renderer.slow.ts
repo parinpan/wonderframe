@@ -1,7 +1,7 @@
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Studio } from '@wonderframe/cli'
-import { type Asset, isDressed, type Quality, type ResourceUse } from '@wonderframe/core'
+import { type Asset, type Drawing, isDressed, type Quality, type ResourceUse } from '@wonderframe/core'
 import { stagePlanOf } from '@wonderframe/standard'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import type { InventedWorkspace } from './support/invented-workspace'
@@ -20,12 +20,16 @@ const PLANNED = ['blender', 'flat'] as const
 const LAST = 69
 
 const { open: OPENS = [] } = CHEST_MODEL.clips ?? {}
-const RIVALS = { open: OPENS, lift: OPENS }
+const RIVALS = { open: OPENS, 'coin-up': OPENS }
+/** Two lids, so that nobody could tell which one a film means. */
+const NAMESAKES = [...CHEST_MODEL.nodes, { name: 'lid' }]
 
 /** How far two renderers may disagree, in pixels. Blender keeps positions in single precision. */
 const PIXELS_APART = 1
 /** And in how much of a part is covered, because each looks along lines of its own. */
 const COVERED_APART = 0.05
+/** In decibels. The same thing drawn twice is above 60, so below this its surfaces did change. */
+const DRESSED_ALIKE = 50
 
 const workspaces = new Map<string, InventedWorkspace>()
 beforeAll(async () => {
@@ -77,7 +81,7 @@ describe.each(PLANNED)('%s', (renderer) => {
       controls: { open: definition.controls?.open },
       surfaces: { structure: 'The chest', accent: 'The coin' },
     }
-    const names = { parts: 'hinge', marks: 'corner', controls: 'lift', surfaces: 'timber' }
+    const names = { parts: 'hinge', marks: 'corner', controls: 'coin-up', surfaces: 'timber' }
     for (const [kind, name] of Object.entries(names)) {
       const lying = { ...definition, [kind]: wrong[kind as keyof typeof wrong] } as typeof definition
       const asset = { resource: { ...resource, definition: lying }, form }
@@ -87,7 +91,12 @@ describe.each(PLANNED)('%s', (renderer) => {
 
   test.each([
     ['keeps part of itself in another file', { ...CHEST_MODEL, picture: 'skin.png' }, 'other files'],
-    ['moves one thing with two controls', { ...CHEST_MODEL, clips: RIVALS }, /open and lift both|lift and open both/],
+    [
+      'moves one thing with two controls',
+      { ...CHEST_MODEL, clips: RIVALS },
+      /open and coin-up both|coin-up and open both/,
+    ],
+    ['calls two things by one promised name', { ...CHEST_MODEL, nodes: NAMESAKES }, 'lid'],
   ])('refuses a model that %s', async (_, model, complaint) => {
     const { session, drawing } = await commissionIn(renderer)
     const { resource, form } = assetIn(drawing.assets, 'toys/chest')
@@ -98,13 +107,22 @@ describe.each(PLANNED)('%s', (renderer) => {
     await rm(folder, { recursive: true })
   })
 
+  test('refuses a choice about a model, which is always the same', async () => {
+    const { session, drawing } = await commissionIn(renderer)
+    const { resource, form } = assetIn(drawing.assets, 'toys/chest')
+    const definition = { ...resource.definition, options: { size: { values: ['small'] } } }
+    const use = { ...alone(resource), options: { size: 'small' } }
+    const asked = session.inspect?.({ resource: { ...resource, definition }, form }, use, TOYS_LEVEL)
+    await expect(asked).rejects.toThrow('size')
+  })
+
   test('puts things where a film says', async () => {
     const { session, drawing } = await commissionIn(renderer)
     const { tracks = {} } = (await session.places?.(drawing, ['chest.coin', 'small.body', 'stage.top'])) ?? {}
     const [coin = [], small = [], board = []] = [tracks['chest.coin'], tracks['small.body'], tracks['stage.top']]
     expect(board.every((place) => apart(place, [0, 0, -0.1]) < 1e-5)).toBe(true)
     // It rises by 0.8 when its control goes from 0 to 1, and further when its control does.
-    const lift = stagePlanOf(drawing).controls.chest?.lift ?? []
+    const lift = stagePlanOf(drawing).controls.chest?.['coin-up'] ?? []
     expect(Math.max(...lift)).toBeGreaterThan(1.1)
     expect(coin).toHaveLength(lift.length)
     for (const [key, share] of lift.entries()) expect(apart(coin[key], [0, 0, 0.5 + 0.8 * share])).toBeLessThan(1e-5)
@@ -113,6 +131,26 @@ describe.each(PLANNED)('%s', (renderer) => {
     // Then the lid carries it back over the hinge, so it is higher and further away.
     expect(small.at(-1)?.[2]).toBeGreaterThan(1)
     expect(small.at(-1)?.[1]).toBeGreaterThan(0.3)
+  })
+
+  test('puts together what contains others, however it is dressed', async () => {
+    const { session, drawing } = await commissionIn(renderer)
+    const { cast } = stagePlanOf(drawing)
+    expect(Object.keys(cast)).toEqual(['stage', 'chest', 'small', 'stall', 'stall.chest', 'stall.step'])
+    const { tracks = {} } = (await session.places?.(drawing, ['stall.chest.coin', 'stall.step.top'])) ?? {}
+    const [coin = [], step = []] = [tracks['stall.chest.coin'], tracks['stall.step.top']]
+    // On the shelf, half as large: its coin is 0.5 up in the chest, and rises by 0.8.
+    expect(apart(coin[0], [-1.2, 0.6, 0.5 + 0.5 * 0.5])).toBeLessThan(1e-5)
+    expect(apart(coin.at(-1), [-1.2, 0.6, 0.5 + 0.5 * 1.3])).toBeLessThan(1e-5)
+    expect(apart(step[0], [-1.2, 0.1, 0.02 - 0.1 * 0.1])).toBeLessThan(1e-5)
+
+    const plain = structuredClone(drawing.plan) as { cast: Record<string, { surfaces: Record<string, string> }> }
+    plain.cast['stall.chest'] = { ...cast['stall.chest'], surfaces: cast.chest?.surfaces ?? {} }
+    const drawn = async (each: Drawing) => {
+      const [file = ''] = Object.values((await session.draw(each, 'draft', [0])).files)
+      return readPicture(file)
+    }
+    expect(likeness(await drawn(drawing), await drawn({ ...drawing, plan: plain }))).toBeLessThan(DRESSED_ALIKE)
   })
 
   test('frames a subject as the look says, and knows what is hidden', async () => {
@@ -164,7 +202,7 @@ test('a resource that claims to mean something, and does not, is refused by both
       await liar.rewrite(chest, (definition: object) => ({ ...definition, fits: ['toys/level'] }))
       await liar.rewrite('projects/toybox/production.json', ({ shots: [shot] }: { shots: [{ begin: object }] }) => ({
         id: TOYBOX,
-        shots: [{ ...shot, begin: { ...shot.begin, 'stage.open': 'shut', 'stage.lift': 'down' } }],
+        shots: [{ ...shot, begin: { ...shot.begin, 'stage.open': 'shut', 'stage.coin-up': 'down' } }],
       }))
       const studio = await liar.studio(TOYBOX)
       await expect(studio.survey()).rejects.toThrow(/toys\/chest.*level/)

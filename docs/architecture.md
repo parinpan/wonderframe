@@ -75,9 +75,9 @@ So a planet may be three things: its measured shape in a pack, its enamel in a p
 | A film is data                                                                                                    | `test/architecture.test.ts`, for finished ones too. It finds code anywhere but in its own resources, verbs and curves                       |
 | A film is exported only in its own look                                                                           | `engine/cli/test/commands.test.ts`                                                                                                          |
 | What a resource promises is what is built                                                                         | Every renderer, each time it builds one                                                                                                     |
-| A claim to mean something is measured                                                                             | `wf check`, which builds the resource alone                                                                                                 |
+| A claim to mean something is measured                                                                             | Storyboards, surveys, drafts, finals and the preview build it alone. `wf check` draws nothing: it says what was found, or "not measured"    |
 | Python of a resource or a look stays at home                                                                      | `test/architecture.test.ts`, and `ledger.py`, which watches every file that Blender opens                                                   |
-| Numbers that make pictures are in one table, in a look or in a resource                                           | `test/architecture.test.ts`. In `marks.tsx`, `storyboard.tsx` and the engine's curves it is a matter of judgement                           |
+| Numbers that make pictures are in one table, in a look or in a resource                                           | `test/architecture.test.ts`. In `marks.tsx`, `storyboard.tsx`, the engine's curves, and for whether a reason is good, it is judgement       |
 | A shared default has a reason, and a final waits for its approval                                                 | The schema, and `wf final`                                                                                                                  |
 | A film names everything it uses                                                                                   | The resolver finds nothing else; proofs 2 and 15                                                                                            |
 | None of this is skipped                                                                                           | The pre-commit hook runs both checks, and says so when it skips finished films. Proofs that render run only in `check:full`                 |
@@ -96,12 +96,12 @@ Permanent, in `test/proofs/`. Each also catches a mistake planted for it. Files 
 | 6   | Profiles side by side                 | passed                                                                                       |
 | 7   | Switch between projects               | passed                                                                                       |
 | 8   | Any order of drawing                  | passed, for Blender and for finished frames with a layer drawn live                          |
-| 9   | A cache that breaks                   | passed; a final checked against its lock: step 6                                             |
+| 9   | A cache that breaks                   | partly verified: a final is not yet checked against a lock. Step 6                           |
 | 10  | Only what changed                     | passed                                                                                       |
 | 11  | Films with no code                    | partly verified: words and a drawing, on finished frames. With a profile's character: step 7 |
 | 12  | Change a shared default               | passed                                                                                       |
-| 13  | Finished films are safe               | passed, with a local restore. From independent storage: step 10                              |
-| 14  | Budgets                               | passed for what exists. With fur: step 5. The owner has not confirmed the objectives         |
+| 13  | Finished films are safe               | partly verified: restored from this computer. From independent storage: step 10              |
+| 14  | Budgets                               | partly verified: no fur yet, step 5. The owner has not confirmed the objectives              |
 | 15  | Films that share a profile            | passed                                                                                       |
 
 A test cannot recognise every stylistic habit. The question in `CLAUDE.md`, "Where does this belong?", covers the rest.

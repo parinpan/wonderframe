@@ -33,6 +33,7 @@ const LOOK = {
   guides: { lamp: null },
   lamps: null,
 }
+const BALL = 'shapes/ball'
 let copy = ''
 
 const scene = {
@@ -130,6 +131,7 @@ test('of a look, only what a shot uses is in its key', async () => {
     { ...LOOK, surfaces: { ...surfaces, coat: { recipe: 'clay', colour: 'rust', scale: 2 } } },
     { ...LOOK, lights: { ...lights, evening: { recipe: 'candle', power: 5 } } },
     { ...LOOK, apertureBlades: 5 },
+    { ...LOOK, lamps: { colour: 'sky' } },
   ]
   for (const look of different) expect(await key(scene, 'final', look)).not.toBe(before)
 })
@@ -147,6 +149,45 @@ test('a look says which surfaces, lights and guides it lacks, all at once', () =
   expect(any.lacks(scene)).toEqual([])
   const misspelt = { ...LOOK, surfaces: { coat: { recipe: 'clay', colour: 'rusty' } } }
   expect(() => new BlenderLook('odd', BlenderLookSchema.parse(misspelt), copy).for(scene)).toThrow(/no colour "rusty"/)
+})
+
+test('a definition that promises something else is compared again, and its pictures are not drawn again', async () => {
+  const keyOf = async (command: 'plates' | 'survey', parts: Readonly<Record<string, string>>) => {
+    const drawing = drawingOf(scene)
+    const ball = assetOf('ball', './ball.py', ['./seams.png'])
+    const promised = { ...ball, resource: { ...ball.resource, definition: { ...ball.resource.definition, parts } } }
+    return (
+      await renderer().identify(command, { ...drawing, assets: { ...drawing.assets, [BALL]: promised } }, 'final')
+    ).key
+  }
+  const whole = { whole: 'All of it' }
+  expect(await keyOf('survey', { ...whole, seam: 'Its seam' })).not.toBe(await keyOf('survey', whole))
+  expect(await keyOf('survey', { whole: 'Said better' })).toBe(await keyOf('survey', whole))
+  expect(await keyOf('plates', { ...whole, seam: 'Its seam' })).toBe(await keyOf('plates', whole))
+})
+
+test('whether something fits is asked again when anything that could change the answer changes', async () => {
+  const level = { height: 0, width: 1, depth: 1, within: 0.1, share: 1 }
+  const ball = assetOf('ball', './ball.py')
+  const use = { id: BALL, options: { size: 'small' }, surfaces: { skin: 'coat', seam: 'pane' }, fits: 'any/seat' }
+  const { definition } = ball.resource
+  const keyOf = async (change: object = {}, place: object = {}, promised: object = {}) => {
+    const asset = { ...ball, resource: { ...ball.resource, definition: { ...definition, ...promised } } }
+    return (await renderer().identifyInspection(asset, { ...use, ...change }, { ...level, ...place })).key
+  }
+  const before = await keyOf()
+  const different = [
+    await keyOf({ options: { size: 'large' } }),
+    // The look is asked for the same two, so only what wears which is different.
+    await keyOf({ surfaces: { skin: 'pane', seam: 'coat' } }),
+    await keyOf({}, { width: 2 }),
+    await keyOf({}, { depth: 2 }),
+    await keyOf({}, {}, { parts: { whole: 'All of it' } }),
+    await keyOf({}, {}, { surfaces: { skin: 'Its skin' } }),
+  ]
+  expect(new Set([before, ...different]).size).toBe(different.length + 1)
+  // These change what is asked of the answer, and not the answer.
+  expect(await keyOf({ fits: 'any/table' }, { height: 3, within: 1, share: 0 })).toBe(before)
 })
 
 test('undoing a change finds the old plates again', async () => {

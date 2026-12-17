@@ -93,7 +93,7 @@ export default defineLayer({
           watch: [...new Set([...watched, ...labelled])],
         }
         const { subjects, views } = settle()
-        return { plan, source: null, subjects, views, uses: Object.values(shapes) }
+        return { plan, source: null, subjects, views, uses: cast.uses(shapes) }
       },
     }
   },

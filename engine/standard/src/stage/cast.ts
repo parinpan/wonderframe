@@ -11,6 +11,7 @@ import {
   type Piece,
   type Report,
   ResourceIdSchema,
+  type ResourceUse,
   StandShape,
   standOn,
 } from '@wonderframe/core'
@@ -69,6 +70,16 @@ function meant({ id, fits, options = {} }: Chosen, bound: (meaning: string) => s
   if (answer === undefined) return undefined
   return { id: answer, options: lookUp(options as Record<string, Record<string, string>>, answer) ?? {} }
 }
+
+/**
+ * Options for another resource of whoever answers. Those for other owners are for other looks, and nobody here can
+ * tell whether they are right.
+ */
+function misspelt({ fits, options = {} }: Chosen, answer: string): string[] {
+  if (fits === undefined) return []
+  return Object.keys(options).filter((id) => id !== answer && ownerIn(id) === ownerIn(answer))
+}
+const ownerIn = (id: string) => id.split('/')[0]
 
 /** The resources that a stage names. */
 export function usedBy(
@@ -138,6 +149,14 @@ export class StageCast {
     )
   }
 
+  /** The same shapes, and what the film takes each to mean. */
+  uses(shapes: Readonly<Record<string, ResolvedPart>>): ResourceUse[] {
+    return Object.entries(shapes).map(([path, { id, options, surfaces }]) => {
+      const fits = this.present.get(path)?.told.fits
+      return { id, options, surfaces, ...(fits === undefined ? {} : { fits }) }
+    })
+  }
+
   requirePart(target: string): void {
     if (!this.parts.includes(target)) this.setting.report(`"${target}" is not a part`)
   }
@@ -164,6 +183,7 @@ export class StageCast {
     }
     try {
       const assembly = new Assembly(found.id, alias, catalogue)
+      for (const id of misspelt(told, found.id)) report(`"${alias}" has options for "${id}", and gets "${found.id}"`)
       if (told.fits !== undefined && !assembly.claims.includes(told.fits)) {
         report(`"${found.id}" answers for "${told.fits}" in this look, but does not say that it fits it`)
       }
@@ -176,7 +196,7 @@ export class StageCast {
 
   private resolvePiece(
     alias: string,
-    { told, options, assembly }: Present,
+    { told, options }: Present,
     { path, resource, surfaces, settled, open, stand }: Piece,
   ): ResolvedPart {
     const isOutermost = path === alias
@@ -187,8 +207,6 @@ export class StageCast {
       options: chosen,
       surfaces,
       stand: isOutermost ? own : stand,
-      ...(isOutermost && told.fits !== undefined ? { fits: told.fits } : {}),
-      ...(isOutermost && assembly.id !== resource.id ? { as: assembly.id } : {}),
     }
   }
 

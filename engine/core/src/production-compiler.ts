@@ -73,7 +73,9 @@ export class ProductionCompiler {
     const { files = {} } = given
     const { catalogue, style } = this
     const report = (problem: string) => problems.add(problem)
-    const assume = (assumption: Assumption) => assumed.set(assumption.what, assumption)
+    // Two shots may lean on defaults that sound the same and belong to different things, of which one is not approved.
+    const assume = (assumption: Assumption) =>
+      assumed.set(JSON.stringify([assumption.what, assumption.approved]), assumption)
     const shared = { catalogue, style, words, loaded, files, isBackwards, maximumSeconds, report, assume }
 
     for (const id of repeated(production.shots.map((shot) => shot.id))) report(`two shots are called "${id}"`)

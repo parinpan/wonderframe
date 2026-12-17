@@ -102,6 +102,8 @@ export interface KeptWork {
   places(drawing: Drawing, targets: readonly string[]): Promise<MeasuredPlaces | undefined>
   /** The best picture there is for each of this many frames. */
   pictures(drawing: Drawing, frames: number): Promise<KeptPictures>
+  /** Optional: what was found when this resource was built by itself. Without it, checks cannot hold it to its claims. */
+  inspect?(asset: Asset, use: ResourceUse, level: Level): Promise<Inspection | undefined>
 }
 
 export interface SurveyOptions {
@@ -119,7 +121,7 @@ export interface RenderSession {
    * Optional: builds one resource by itself, compares it with its definition, and measures how high it is on a grid over
    * this place. Needed only where something is asked for by what it means.
    */
-  inspect?(asset: Asset, use: ResourceUse, level: Level): Promise<Inspection>
+  inspect?(asset: Asset, use: ResourceUse, level: Level, stop?: AbortSignal): Promise<Inspection>
   /** Optional: where the middle of each of these parts is, for every key of the layer. Needed only to follow something. */
   places?(drawing: Drawing, targets: readonly string[], stop?: AbortSignal): Promise<MeasuredPlaces>
   /** Optional: without it, checks cannot know what was measured, and a preview shows a shot only once all of it is drawn. */

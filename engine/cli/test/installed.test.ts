@@ -86,6 +86,16 @@ describe('a name is found', () => {
     await expect(library.verb('cups/pour')).rejects.toThrow('loaded without being used')
   })
 
+  test('with the packs that a pack is built on, however deep, each once', async () => {
+    const needs = (...packs: string[]) =>
+      JSON.stringify({ dependencies: Object.fromEntries(packs.map((pack) => [`@wonderframe/pack-${pack}`, '*'])) })
+    await write('extensions/pack-cups/package.json', needs('saucers', 'glaze'))
+    await write('extensions/pack-saucers/package.json', needs('glaze'))
+    await write('extensions/pack-glaze/package.json', needs())
+    const names = (await open()).owners.map(({ name }) => name)
+    expect(names.toSorted()).toEqual(['black-tea', 'cups', 'glaze', 'plain-tea', 'saucers'])
+  })
+
   test('another profile may be tried without touching the project', async () => {
     const { profile, library } = await open('rich-tea')
     expect(profile.id).toBe('rich-tea')

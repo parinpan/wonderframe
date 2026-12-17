@@ -1,10 +1,10 @@
-import type { CutShot, Edges, LayerPlan, Place, Survey } from '@wonderframe/core'
+import { Catalogue, type CutShot, type Edges, type LayerPlan, type Place, type Survey } from '@wonderframe/core'
 import { describe, expect, test } from 'vitest'
 import { type Artist, LayerWork } from '../src/layer-work'
 
 /* Who draws which layer, and how what they say is put together. Both kinds and both artists are invented. */
 
-const NONE = { all: [], find: () => undefined, search: () => [] } as never
+const NONE = new Catalogue([])
 const AREA = { left: 100, top: 10, width: 50, height: 50 }
 
 function layer(name: string, change: Partial<LayerPlan> = {}): LayerPlan {
@@ -132,5 +132,61 @@ test('what is followed is measured by whoever draws it, in every layer', async (
   expect((await work.places(shotOf(layers, wanted), NONE, { isKeptEnough: false }))?.tracks).toEqual({
     'a.whole': [['ann'.length, 0, 0]],
     'c.whole': [['robert'.length, 0, 0]],
+  })
+})
+
+describe('what a film asks for by what it means', () => {
+  const thing = (id: string, forms: Readonly<Record<string, string>> = { sketch: './x' }) => ({
+    id,
+    folder: `/${id}`,
+    definition: { summary: id, licence: 'invented', parts: {}, surfaces: {}, forms },
+  })
+  const things = new Catalogue([thing('yard/bench'), thing('yard/wall'), thing('yard/post', { knitted: './x' })])
+  const meanings = { 'any/seat': { summary: 'Level', level: { height: 0, width: 1, depth: 1, within: 0.1, share: 1 } } }
+  const using = (...ids: string[]) => {
+    const uses = ids.map((id) => ({ id, options: {}, surfaces: {}, fits: 'any/seat' }))
+    return shotOf([layer('a', { content: { plan: 'a', source: null, uses } })])
+  }
+  /** The bench is level, and nothing else is. */
+  const inspect = async ({ resource }: { readonly resource: { readonly id: string } }) => ({
+    heights: [resource.id === 'yard/bench' ? 0 : 3],
+    surfaces: [],
+  })
+  const measuring = (session: object = { inspect }) => {
+    const ann = artist('ann')
+    Object.assign(ann.work.session, session)
+    return new LayerWork([ann], PLAYERS)
+  }
+  const shots = [using('yard/bench', 'yard/wall')]
+
+  test('is held to it, every single one', async () => {
+    const { problems, unmeasured } = await measuring().claims(shots, things, meanings, { isKeptEnough: false })
+    expect(problems).toEqual([expect.stringContaining('"yard/wall" says that it fits "any/seat"')])
+    expect(unmeasured).toEqual([])
+    const swapped = [using('yard/wall', 'yard/bench')]
+    expect((await measuring().claims(swapped, things, meanings, { isKeptEnough: false })).problems).toHaveLength(1)
+  })
+
+  test('is not measured by a check, which says so, unless it was before', async () => {
+    const how = { isKeptEnough: true }
+    const unknown = await measuring().claims(shots, things, meanings, how)
+    expect(unknown).toEqual({ problems: [], unmeasured: [expect.any(String), expect.any(String)] })
+    const known = await measuring({ inspect, kept: { inspect } }).claims(shots, things, meanings, how)
+    expect(known).toEqual({ problems: [expect.stringContaining('yard/wall')], unmeasured: [] })
+  })
+
+  test('is a problem when nobody can measure it', async () => {
+    const { problems } = await measuring({}).claims(shots, things, meanings, { isKeptEnough: true })
+    expect(problems).toEqual([expect.stringContaining('cannot measure'), expect.stringContaining('cannot measure')])
+  })
+
+  test('must have a form that its renderer reads, and is drawn from the one it reads best', () => {
+    expect(measuring().mismatches(using('yard/post'), things)).toEqual([
+      'one: ann cannot build "yard/post": it reads sketch, and this is knitted',
+    ])
+    const both = new Catalogue([thing('yard/post', { knitted: './x', sketch: './y' })])
+    const picky: Artist = { ...artist('ann'), reads: ['sketch', 'knitted'] }
+    const [commission] = new LayerWork([picky], PLAYERS).commissions(using('yard/post'), both)
+    expect(commission?.drawing.assets['yard/post']?.form).toBe('sketch')
   })
 })

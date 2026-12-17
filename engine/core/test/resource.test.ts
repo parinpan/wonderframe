@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { Assembly, Catalogue, type ResourceDefinition, ResourceSchema, unlevel } from '../src'
+import { Assembly, Catalogue, isAbout, type ResourceDefinition, ResourceSchema, unlevel } from '../src'
 
 /* What a resource may say of itself, and how several become one. Nothing here is ever drawn. */
 
@@ -121,12 +121,29 @@ describe('putting a resource together', () => {
       settled: { handle: 'left', size: 'large' },
       surfaces: { glaze: 'moss' },
     })
+    // Whoever put it there has chosen, so a film has nothing left to say.
+    expect(assembly.pieces[2]?.open).toEqual({})
     expect(assembly.parts).toContain('stage.tray.cup.rim')
     expect(assembly.marks).toContain('stage.tray.cup.inside')
     expect(assembly.controls.map(([target]) => target)).toEqual(['stage.tray.cup.tilt'])
     expect(assembly.wayToReveal('stage.tray.cup.rim', 'tipped')).toEqual({ target: 'stage.tray.cup.tilt', to: 'down' })
     expect(assembly.wayToReveal('stage.tray.cup.rim', 'sliced')).toBeUndefined()
     expect(assembly.wayToReveal('stage.whole', 'tipped')).toBeUndefined()
+  })
+
+  test('it means what it says, and what the shape underneath says', () => {
+    const meant = {
+      'kiln/cup': { ...cup, fits: ['table/holder'] },
+      'wood/mossy': { ...mossy, fits: ['table/ornament'] },
+    }
+    const { claims } = new Assembly('wood/mossy', 'mine', catalogueOf({ ...all, ...meant }))
+    expect(claims.toSorted()).toEqual(['table/holder', 'table/ornament'])
+  })
+
+  test('a surface may have any name, even one that every object in JavaScript has', () => {
+    const odd = { ...tray, surfaces: { constructor: 'All of it' } }
+    const [piece] = new Assembly('kiln/odd', 'odd', catalogueOf({ 'kiln/odd': odd })).pieces
+    expect(piece?.surfaces).toEqual({ constructor: 'constructor' })
   })
 
   test('the same thing may be in it twice', () => {
@@ -163,5 +180,13 @@ test('a level place is level nearly everywhere, at the height it should be', () 
   expect(unlevel(place, { heights: [0, 0.005, -0.005, 0.4] })).toBeUndefined()
   expect(unlevel(place, { heights: [0, 0, 0.4, null] })).toContain('50%')
   expect(unlevel(place, { heights: [0.5, 0.5, 0.5, 0.5] })).toContain('0%')
+  expect(unlevel(place, { heights: [-0.4, -0.4, -0.4, -0.4] })).toContain('0%')
   expect(unlevel(place, { heights: [] })).toBeDefined()
+})
+
+test('a search finds only what is about every word', () => {
+  const [found] = catalogueOf({ 'kiln/cup': cup }).all
+  if (!found) throw new Error('no cup')
+  expect(isAbout(found, ['cup', 'RIM'])).toBe(true)
+  expect(isAbout(found, ['cup', 'saddle'])).toBe(false)
 })

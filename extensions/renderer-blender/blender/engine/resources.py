@@ -24,6 +24,14 @@ class Built(Protocol):
 
 
 @dataclass(frozen=True)
+class Product:
+    """What came of building one resource."""
+
+    built: Built
+    surfaces: frozenset[str]  # what it has with these options
+
+
+@dataclass(frozen=True)
 class Resource:
     """What the engine says of one resource: what draws it, and every name it must then have."""
 
@@ -41,19 +49,21 @@ class Resource:
         names = {kind: frozenset(told[kind]) for kind in ("parts", "marks", "controls", "surfaces")}
         return cls(name, Path(told["file"]), told["module"], **names)
 
-    def build(self, look: Look, options: dict[str, str], worn: dict[str, str]) -> Built:
+    def build(self, look: Look, options: dict[str, str], worn: dict[str, str]) -> Product:
         """Make it, with each of its surfaces as this look wears it."""
         wardrobe = look.worn(worn)
         built = self._model(wardrobe, options) if self.module is None else self._code(wardrobe, options)
         self._compare("parts", self.parts, built.parts)
         self._compare("marks", self.marks, getattr(built, "marks", {}))
         self._compare("controls", self.controls, _controls_of(built))
-        self._compare("surfaces", self.surfaces, wardrobe.used)
-        return built
+        # A wardrobe refuses a surface that nobody promised. With options, one that is missing may belong to another
+        # choice, and only whoever builds every one of them can tell.
+        if not options:
+            self._compare("surfaces", self.surfaces, wardrobe.used)
+        return Product(built, frozenset(wardrobe.used))
 
     def _code(self, look: Wardrobe, options: dict[str, str]) -> Built:
-        chosen = {name.replace("-", "_"): value for name, value in options.items()}
-        return importlib.import_module(self.module).build(look, **chosen)
+        return importlib.import_module(self.module).build(look, **as_arguments(options))
 
     def _model(self, look: Wardrobe, options: dict[str, str]) -> Built:
         if options:
@@ -65,6 +75,11 @@ class Resource:
         if missing or extra:
             lacks, adds = ", ".join(missing) or "none", ", ".join(extra) or "none"
             raise ValueError(f"{self.id} is not what its definition says. {kind}: missing {lacks}; undefined {adds}")
+
+
+def as_arguments[Value](told: dict[str, Value]) -> dict[str, Value]:
+    """Turn names such as `lid-open` into ones that Python can have."""
+    return {name.replace("-", "_"): value for name, value in told.items()}
 
 
 def _controls_of(built: Built) -> set[str]:

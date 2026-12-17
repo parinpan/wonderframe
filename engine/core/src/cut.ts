@@ -43,7 +43,7 @@ export type KnownParts = Readonly<Record<string, readonly (Edges | null)[]>>
 
 /** A resource that is drawn, and what was chosen for it. */
 export interface ResourceUse {
-  /** Of the shape itself, whatever it is dressed as. */
+  /** Of the shape itself. What it is dressed as shows only in its options and surfaces. */
   readonly id: string
   readonly options: Readonly<Record<string, string>>
   /** What each of its surfaces is for in this look. */

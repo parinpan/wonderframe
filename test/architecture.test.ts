@@ -13,6 +13,7 @@ import {
   foreignPython,
   loops,
   mentions,
+  numbersWithoutKind,
   type OwnWords,
   ownedNames,
   reachingMovements,
@@ -147,10 +148,16 @@ describe('shared code and documents belong to no film and no look', () => {
     expect(colours(sources)).toEqual([])
   })
 
-  test('what makes pictures keeps its numbers in one table, where each has a kind and a reason', async () => {
+  test('what makes pictures keeps its numbers in one table, where each has a kind', async () => {
     const files = (await textFiles(['extensions'], CODE)).filter(({ path }) => MAKES_PICTURES.test(path))
     expect(files.length).toBeGreaterThan(0)
     expect(bareNumbers(files.filter(({ path }) => !TABLES_OF_VALUES.test(path)))).toEqual([])
+    const tables = files.filter(({ path }) => TABLES_OF_VALUES.test(path))
+    expect(tables.length).toBeGreaterThan(0)
+    expect(numbersWithoutKind(tables)).toEqual([])
+    const [table] = tables
+    const planted = { path: 'values.py', text: `${table?.text}\nGLOW = 0.3\n\nclass Odd:\n    GLOW = 0.4\n` }
+    expect(numbersWithoutKind([planted])).toEqual(['values.py has 0.3', 'values.py has 0.4'])
   })
 
   test('every project is in production or declares its finished work', async () => {

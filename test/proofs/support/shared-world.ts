@@ -60,8 +60,8 @@ const GARDEN = {
       say: 'treasure',
       seconds: 1.5,
       layers: [stageOf('box', 'chest', 'near')],
-      begin: { 'box.open': 'ajar', 'box.lift': 'down' },
-      beats: [{ cue: 'start', actions: [{ verb: 'daylight/wave', target: 'box.lift' }] }],
+      begin: { 'box.open': 'ajar', 'box.coin-up': 'down' },
+      beats: [{ cue: 'start', actions: [{ verb: 'daylight/wave', target: 'box.coin-up' }] }],
     },
     { id: 'rest', say: 'rest', seconds: 1, layers: [stageOf('seat', 'stone', 'far')], beats: [] },
   ],
@@ -75,13 +75,13 @@ const KITCHEN = {
       say: 'lunch',
       seconds: 2,
       layers: [stageOf('hamper', 'chest', 'far')],
-      begin: { 'hamper.open': 'shut', 'hamper.lift': 'down' },
+      begin: { 'hamper.open': 'shut', 'hamper.coin-up': 'down' },
       beats: [
         {
           cue: 'lid',
           actions: [
             { verb: 'run', target: 'hamper.open', to: 'wide', seconds: 0.4, curve: 'settle' },
-            { verb: 'daylight/wave', target: 'hamper.lift' },
+            { verb: 'daylight/wave', target: 'hamper.coin-up' },
           ],
         },
       ],

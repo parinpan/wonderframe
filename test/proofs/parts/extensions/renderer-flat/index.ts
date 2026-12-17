@@ -84,7 +84,6 @@ class FlatSession implements RenderSession {
     const { nodes } = await modelOf(asset)
     const alone = { cast: { it: { id: asset.resource.id, options: {}, surfaces: {}, stand: null } }, controls: {} }
     const scene = new Scene(alone as unknown as StagePlan, new Map([[asset.resource.id, await modelOf(asset)]]))
-    if (nodes.length === 0) return { heights: [] }
     const triangles = scene.seen(0).flatMap((seen) => seen.triangles)
     const steps = Array.from({ length: SPOTS }, (_, step) => step / (SPOTS - 1) - 0.5)
     const heights = steps.flatMap((x) =>
@@ -94,7 +93,7 @@ class FlatSession implements RenderSession {
         return Number.isFinite(far) ? ABOVE_EVERYTHING - far : null
       }),
     )
-    return { heights }
+    return { heights, surfaces: [...new Set(nodes.flatMap(({ solids }) => solids.map(({ role }) => role)))].sort() }
   }
 
   async draw(drawing: Drawing, quality: Quality, frames: readonly number[], stop?: AbortSignal): Promise<Source> {
@@ -183,13 +182,16 @@ async function modelOf(asset: Asset): Promise<Model> {
   const { id, definition } = asset.resource
   const { parts, marks = {}, controls = {}, surfaces, options = {} } = definition
   const model = readModel(await readFile(fileOf(asset)))
-  const names = new Set(model.nodes.map(({ name }) => name))
+  const all = model.nodes.map(({ name }) => name)
+  const names = new Set(all)
+  const twice = all.filter((name, index) => all.indexOf(name) !== index)
   const roles = new Set(model.nodes.flatMap(({ solids }) => solids.map(({ role }) => role)))
   const wrong = [
     ...[...Object.keys(parts), ...Object.keys(marks)].filter((name) => !names.has(name)),
     ...different(Object.keys(controls), [...model.clips.keys()]),
     ...different(Object.keys(surfaces), [...roles]),
     ...Object.keys(options),
+    ...twice.filter((name) => Object.hasOwn(parts, name) || Object.hasOwn(marks, name)),
   ]
   if (wrong.length > 0) throw new Error(`${id} is not what its definition says: ${wrong.join(', ')}`)
   return model

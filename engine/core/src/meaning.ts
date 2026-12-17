@@ -24,13 +24,19 @@ export const MeaningsSchema = z.strictObject({
 })
 export type Meanings = z.infer<typeof MeaningsSchema>
 
-/** What a renderer found when it built something by itself: how high it is at each spot, or null where nothing is. */
+/** What a renderer found when it built something by itself. */
 export interface Inspection {
+  /** How high it is at each spot, or null where nothing is. */
   readonly heights: readonly (number | null)[]
+  /** What its surfaces are for, of those that it has with these options. */
+  readonly surfaces: readonly string[]
 }
 
 /** What is wrong with something that claims to be a level place, in plain words. */
-export function unlevel({ height, within, share }: Level, { heights }: Inspection): string | undefined {
+export function unlevel(
+  { height, within, share }: Level,
+  { heights }: Pick<Inspection, 'heights'>,
+): string | undefined {
   const level = heights.filter((found) => found !== null && Math.abs(found - height) <= within)
   const found = heights.length === 0 ? 0 : level.length / heights.length
   if (found >= share) return undefined

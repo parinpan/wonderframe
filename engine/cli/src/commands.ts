@@ -48,7 +48,8 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     usage: '[terms]',
     summary: 'find resources that the project may use, and what each offers',
     async run({ project, details }) {
-      for (const { id, definition } of await new ResourceLibrary(project.owners).search(details)) {
+      const { found, wrong } = await new ResourceLibrary(project.owners).search(details)
+      for (const { id, definition } of found) {
         console.log(`${id}\n  ${definition.summary}`)
         if ('from' in definition) console.log(`  dressed from ${definition.from}`)
         else {
@@ -56,6 +57,7 @@ const COMMANDS: Readonly<Record<string, Command>> = {
           console.log(`  controls: ${Object.keys(definition.controls ?? {}).join(', ') || 'none'}`)
         }
       }
+      for (const complaint of wrong) console.log(`! ${complaint}`)
     },
   },
   check: {
@@ -64,11 +66,12 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     async run({ studio, options }) {
       // In a look that is only being tried, an editor would be told of framings the film does not have.
       if (!options.profile) await studio.writeSchema()
-      const { cut, unmeasured } = await studio.check()
-      if (unmeasured.length === 0) console.log(`${lengthOf(cut)}, nothing wrong`)
+      const { cut, unmeasured, unproven } = await studio.check()
+      const unknown = [...unmeasured, ...unproven]
+      if (unknown.length === 0) console.log(`${lengthOf(cut)}, nothing wrong`)
       else
         console.log(
-          `${lengthOf(cut)}; names and timing are right. Not measured yet: ${unmeasured.join(', ')}; run wf survey`,
+          `${lengthOf(cut)}; names and timing are right. Not measured yet: ${unknown.join(', ')}; run wf survey`,
         )
     },
   },

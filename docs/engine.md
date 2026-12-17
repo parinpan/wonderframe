@@ -279,22 +279,23 @@ extensions/pack-kitchenware/resources/kettle/
 }
 ```
 
-| Field      | Is                                                                                                                                  |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `parts`    | What a film may point at, light or follow                                                                                           |
-| `marks`    | Where something else may stand, and move along                                                                                      |
-| `controls` | What a film may move, by named positions. `mix` says whether movements may share it: `exclusive`, `add` or `multiply`               |
-| `options`  | What a film must choose before it is built                                                                                          |
-| `surfaces` | What each surface is _for_. The profile decides how that looks, so a resource never picks a colour                                  |
-| `reveals`  | How `reveal` opens a part: the control, and the position to run it to                                                               |
-| `fits`     | What it claims to mean, such as `staging/tabletop`. It is built by itself and measured, and a false claim stops the film            |
-| `contains` | Others it is built from, each on one of its marks. Their parts go by longer names: `trolley.kettle.lid`                             |
-| `data`     | Every other file it opens                                                                                                           |
-| `forms`    | Ways to draw it, and the file for each. A renderer takes the first it can read; its README says which, and what must be in the file |
+| Field      | Is                                                                                                                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `parts`    | What a film may point at, light or follow                                                                                                                                                         |
+| `marks`    | Where something else may stand, and move along                                                                                                                                                    |
+| `controls` | What a film may move, by named positions. `mix` says whether movements may share it: `exclusive`, `add` or `multiply`                                                                             |
+| `options`  | What a film must choose before it is built                                                                                                                                                        |
+| `surfaces` | What each surface is _for_. The profile decides how that looks, so a resource never picks a colour                                                                                                |
+| `reveals`  | How `reveal` opens a part: the control, and the position to run it to                                                                                                                             |
+| `fits`     | What it claims to mean, such as `staging/tabletop`. It is built by itself and measured, and a false claim stops the film. `wf check` builds nothing, so it says when a claim was not measured yet |
+| `contains` | Others it is built from, each on one of its marks. Their parts go by longer names: `trolley.kettle.lid`                                                                                           |
+| `data`     | Every other file it opens                                                                                                                                                                         |
+| `forms`    | Ways to draw it, and the file for each. A renderer takes the first it can read; its README says which, and what must be in the file                                                               |
 
 `summary`, `licence`, `parts`, `surfaces` and `forms` must be there.
 
 - **The definition is a promise.** Whoever draws it compares it with what was really built, and stops at any part, mark, control or surface that differs.
+- **A surface may belong to one option only.** Then it is missing from the others without complaint. A surface that no option ever has is a mistake, which the pack's own test finds.
 - **Make impossible states impossible:** raise an error rather than show something that could not happen.
 - **A default needs a reason and the owner's approval,** in a control or an option: `"default": { "value": "small", "because": "...", "approved": null }`. Numbers that were right in one film belong in that film.
 

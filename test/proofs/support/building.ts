@@ -38,15 +38,22 @@ export async function buildAll(owner: { name: string; folder: string }, others: 
       look: await lookOf(at, Object.keys(definition.surfaces)),
       cacheFolder: join(at.root, '.wonderframe/building'),
     })
+    const unused = new Set(Object.keys(definition.surfaces))
+    let refused = 0
     for (const use of usesOf(resource.id, definition)) {
       const asset = { resource: { ...resource, definition }, form: 'blender' }
       await renderer.inspect(asset, use, ANYWHERE).then(
-        () => {
+        ({ surfaces }) => {
           built += 1
+          for (const role of surfaces) unused.delete(role)
         },
-        (error: unknown) => wrong.push(`${resource.id}: ${String(error).split('\n')[0]}`),
+        (error: unknown) => {
+          refused += 1
+          wrong.push(`${resource.id}: ${String(error).split('\n')[0]}`)
+        },
       )
     }
+    if (refused === 0 && unused.size > 0) wrong.push(`${resource.id} never has the surfaces ${[...unused].join(', ')}`)
   }
   return { built, wrong }
 }

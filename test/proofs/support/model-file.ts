@@ -12,6 +12,8 @@ export interface ModelNode {
   readonly at?: Vector
   /** Two opposite corners, and what the surface is for. A node without one is a mark, or holds others. */
   readonly box?: { readonly low: Vector; readonly high: Vector; readonly role: string }
+  /** Another node, whose very mesh this one shows too. */
+  readonly same?: string
 }
 
 /** One thing that a control does to one node, in equal steps as it passes from 0 to 1. */
@@ -141,6 +143,8 @@ export function modelFile({ nodes, clips = {}, picture }: Model): Buffer {
   const boxed = nodes.filter(({ box }) => box)
   const indexOf = (name: string) => nodes.findIndex((node) => node.name === name)
   const childrenOf = (name: string) => nodes.flatMap((node, index) => (node.parent === name ? [index] : []))
+  const meshOf = ({ name, box, same = name }: ModelNode) =>
+    box || same !== name ? { mesh: boxed.findIndex((each) => each.name === same) } : {}
   const said = {
     asset: { version: '2.0', generator: 'wonderframe test' },
     scene: 0,
@@ -148,7 +152,7 @@ export function modelFile({ nodes, clips = {}, picture }: Model): Buffer {
     nodes: nodes.map((node) => ({
       name: node.name,
       ...(node.at ? { translation: upright(node.at) } : {}),
-      ...(node.box ? { mesh: boxed.indexOf(node) } : {}),
+      ...meshOf(node),
       ...(childrenOf(node.name).length > 0 ? { children: childrenOf(node.name) } : {}),
     })),
     meshes: boxed.map(({ name, box }) => ({ name, primitives: box ? [boxMesh(numbers, box, roles)] : [] })),

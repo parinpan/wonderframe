@@ -18,6 +18,8 @@ const run = promisify(execFile)
 const TIMES = 7
 /** The safeguards that last as long as the migration: against the accepted baseline of each film. */
 const [SLOWER, HEAVIER] = [1.15, 1.5]
+/** Reading everything that is installed costs more than this, so this fails whatever the owner decides about 1.1. */
+const GROWS_WITH_THE_LIBRARY = 1.15
 
 interface Objective {
   readonly name: string
@@ -44,6 +46,20 @@ afterAll(() => {
   )
 })
 
+/** A mistake: to check one film, it reads what everybody in the workspace has. */
+const NOSY = `
+  import { readdirSync, readFileSync } from 'node:fs'
+  import { join } from 'node:path'
+  const everything = join(import.meta.dirname, '..')
+  export default {
+    id: 'nosy',
+    async examine() {
+      for (const file of readdirSync(everything, { recursive: true }))
+        if (file.endsWith('resource.json')) JSON.parse(readFileSync(join(everything, file), 'utf8'))
+      return []
+    },
+  }`
+
 const median = (values: readonly number[]) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0
 
 /** Seconds that a whole command takes, as a person would run it. */
@@ -64,13 +80,11 @@ describe('a library that grew', () => {
   })
   afterAll(() => Promise.all([few?.remove(), many?.remove()]))
 
-  test.each([
-    ['check', ['check', MEASURED]],
-    ['resources', ['resources', MEASURED, 'thing-7']],
-  ])('wf %s costs one film no more', async (name, command) => {
+  /** The middle times in both, taken in turn, so that whatever else this computer does slows both alike. */
+  async function timesOf(...command: string[]): Promise<{ readonly small: number; readonly large: number }> {
     if (!(few && many)) throw new Error('nothing was generated')
     const times: { few: number[]; many: number[] } = { few: [], many: [] }
-    // In turn, so that whatever else this computer does slows both alike. The first of each only warms up.
+    // The first of each only warms up.
     for (let time = 0; time <= TIMES; time += 1) {
       const pair = [await secondsOf(few, ...command), await secondsOf(many, ...command)] as const
       if (time > 0) {
@@ -78,9 +92,30 @@ describe('a library that grew', () => {
         times.many.push(pair[1])
       }
     }
-    const [small, large] = [median(times.few), median(times.many)]
+    return { small: median(times.few), large: median(times.many) }
+  }
+
+  test.each([
+    ['check', ['check', MEASURED]],
+    ['resources', ['resources', MEASURED, 'thing-7']],
+  ])('wf %s costs one film no more', async (name, command) => {
+    const { small, large } = await timesOf(...command)
+    expect(large / small).toBeLessThan(GROWS_WITH_THE_LIBRARY)
     note(`wf ${name}, ${MANY.films} films and 5,000 things against 1 and 10`, large / small, 1.1, 'times')
     note(`wf ${name} in the large library`, large, 1, 's')
+  })
+
+  test('and one that looks at everything is caught', async () => {
+    if (!(few && many)) throw new Error('nothing was generated')
+    for (const workspace of [few, many]) {
+      await workspace.plantReview('nosy', NOSY)
+      await workspace.rewrite(`projects/${MEASURED}/project.json`, (it: object) => ({ ...it, reviews: ['nosy'] }))
+    }
+    const { small, large } = await timesOf('check', MEASURED)
+    for (const workspace of [few, many]) {
+      await workspace.rewrite(`projects/${MEASURED}/project.json`, (it: object) => ({ ...it, reviews: [] }))
+    }
+    expect(large / small).toBeGreaterThan(GROWS_WITH_THE_LIBRARY)
   })
 
   test('checking grows no faster than the film', async () => {
@@ -113,6 +148,22 @@ const EntrySchema = z.looseObject({
 })
 const BaselineSchema = z.record(z.string(), z.looseObject({ seconds: z.number(), peakMemoryGb: z.number() }))
 
+type Cost = z.infer<typeof CostSchema>
+
+function worsened(before: z.infer<typeof BaselineSchema>[string], { frame, peakMemoryGb }: Cost): string[] {
+  return [
+    ...(frame > before.seconds * SLOWER ? [`${frame} s a frame, was ${before.seconds}`] : []),
+    ...(peakMemoryGb > before.peakMemoryGb * HEAVIER ? [`${peakMemoryGb} GB, was ${before.peakMemoryGb}`] : []),
+  ]
+}
+
+test('a film that became slower, or heavier, is caught', () => {
+  const before = { seconds: 6, peakMemoryGb: 2 }
+  expect(worsened(before, { frame: 6.8, peakMemoryGb: 2.9 })).toEqual([])
+  expect(worsened(before, { frame: 7, peakMemoryGb: 2 })).toHaveLength(1)
+  expect(worsened(before, { frame: 6, peakMemoryGb: 3.1 })).toHaveLength(1)
+})
+
 /** What `wf bench` kept beside each film. It is measured by hand, plugged in, because it takes minutes of quiet. */
 describe('each film in production', async () => {
   const films = await livingProjects(await packages())
@@ -132,8 +183,7 @@ describe('each film in production', async () => {
       const [, shot, quality = ''] = name.split('/')
       const latest = history.findLast((each) => each.shot === shot && each.quality === quality && each.cost)?.cost
       if (!latest) throw new Error(`${name} has a baseline and no measurement`)
-      expect(latest.frame, `${name}, seconds a frame`).toBeLessThanOrEqual(before.seconds * SLOWER)
-      expect(latest.peakMemoryGb, `${name}, memory`).toBeLessThanOrEqual(before.peakMemoryGb * HEAVIER)
+      expect(worsened(before, latest), name).toEqual([])
       if (quality === 'draft' || quality === 'final') slowest[quality] = Math.max(slowest[quality], latest.frame)
       heaviest = Math.max(heaviest, latest.peakMemoryGb)
     }

@@ -37,7 +37,7 @@ import {
 } from '@wonderframe/core'
 import type { LongRun, Measurement } from './benchmark'
 import { concurrently } from './concurrently'
-import { type Artist, type Commission, LayerWork } from './layer-work'
+import { type Artist, type Claims, type Commission, LayerWork, type MeasureOptions } from './layer-work'
 import { productionSchemaFor } from './production-schema'
 import type { ProjectFolder } from './project-folder'
 import { ResourceLibrary } from './resource-library'
@@ -63,6 +63,8 @@ export interface CheckedCut {
   readonly cut: Cut
   /** Shots that changed since they were last measured, so what the camera sees of them is unknown. */
   readonly unmeasured: readonly string[]
+  /** What the film asks for by meaning, and nobody has measured since it changed. */
+  readonly unproven: readonly string[]
 }
 
 /** A cut, held to every standard as far as that is known. */
@@ -144,10 +146,10 @@ export class Studio {
     const { narrator, profile, profileFolder } = this.project
     const speaking = new Started(() => narrator?.start({ ...this.places, profile, profileFolder }) ?? null)
     const compiled = await this.compileFromKept(speaking.objection)
-    const { cut, unmeasured, problems, notes } = await this.judge(compiled)
+    const { cut, unmeasured, unproven, problems, notes } = await this.judge(compiled)
     for (const note of notes) console.log(`- ${note}`)
     refuse(`${this.folder.id} is not ready`, problems)
-    return { cut, unmeasured }
+    return { cut, unmeasured, unproven }
   }
 
   /** Follows only what was measured before, so it starts nothing. */
@@ -157,7 +159,7 @@ export class Studio {
 
   /** The film with the best pictures that were drawn before, and all that is wrong with it. Draws nothing. */
   async asItStands(cut: Cut): Promise<FilmInProgress> {
-    const { sights, problems, unmeasured } = await this.judge(cut)
+    const { sights, problems, unmeasured, unproven } = await this.judge(cut)
     const catalogue = await this.catalogueOf(cut)
     const guessed = cut.shots.filter(({ wanted }) => Object.keys(wanted).length > 0)
     const film = await this.assemble(cut, sights, 'preview', async (shot) => {
@@ -170,6 +172,7 @@ export class Studio {
         ...problems,
         ...(await this.folder.unvoicedShots(cut)),
         ...about('not measured yet, so labels are missing', unmeasured),
+        ...about('not measured yet', unproven),
         ...about(
           'something moves with a part that was not measured yet, so its movement is a guess',
           guessed.map(({ id }) => id),
@@ -193,6 +196,8 @@ export class Studio {
       concurrently(shots, SURVEYS_AT_ONCE, async (shot) => {
         if (!stop.aborted) await this.layers.survey(shot, catalogue, { isCalibrated: false, stop })
       }),
+      // What is wrong is said when the film is next shown, like everything else that was measured.
+      this.claims(cut, catalogue, { isKeptEnough: false, stop }),
     ])
     await drawAll('draft', ({ durationInFrames }) => allFrames(durationInFrames))
   }
@@ -310,8 +315,7 @@ export class Studio {
     const cut = await this.compile()
     const catalogue = await this.catalogueOf(cut)
     const problems = await this.projectReviews(cut, catalogue)
-    const { meanings } = this.project
-    problems.push(...(await this.layers.misfits(cut.shots, catalogue, meanings)))
+    problems.push(...(await this.claims(cut, catalogue, { isKeptEnough: false })).problems)
     for (const note of unapproved(cut)) console.log(`- ${note}`)
     const surveyed = await concurrently(cut.shots, SURVEYS_AT_ONCE, async (shot) => ({
       shot,
@@ -369,6 +373,10 @@ export class Studio {
     )
   }
 
+  private claims({ shots }: Cut, catalogue: Catalogue, how: MeasureOptions): Promise<Claims> {
+    return this.layers.claims(shots, catalogue, this.project.meanings, how)
+  }
+
   /** What the film says, and everything it names, read and loaded. */
   private async declaration(): Promise<Declaration> {
     const [production, words] = await Promise.all([this.folder.production(), this.folder.words(this.project.language)])
@@ -402,7 +410,8 @@ export class Studio {
   /** Holds a cut to the project's standards, and to clarity wherever it was measured. */
   private async judge(cut: Cut): Promise<JudgedCut> {
     const catalogue = await this.catalogueOf(cut)
-    const problems = await this.projectReviews(cut, catalogue)
+    const claims = await this.claims(cut, catalogue, { isKeptEnough: true })
+    const problems = [...(await this.projectReviews(cut, catalogue)), ...claims.problems]
     const notes: string[] = []
     const unmeasured: string[] = []
     const sights: Record<string, Sight> = {}
@@ -416,7 +425,7 @@ export class Studio {
       } else unmeasured.push(shot.id)
     }
     notes.push(...unapproved(cut))
-    return { cut, sights, unmeasured, problems, notes }
+    return { cut, sights, unmeasured, unproven: claims.unmeasured, problems, notes }
   }
 
   private reviewShot(shot: CutShot, sight: Sight): Pick<JudgedCut, 'problems' | 'notes'> {

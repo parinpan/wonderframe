@@ -35,7 +35,7 @@ export const CHEST = {
   marks: { handle: 'The middle of the lid' },
   controls: {
     open: { summary: 'Lifts the lid', positions: { shut: 0, ajar: 0.5, wide: 1 }, mix: 'exclusive' },
-    lift: { summary: 'Raises the coin', positions: { down: 0, up: 1 }, mix: 'add' },
+    'coin-up': { summary: 'Raises the coin', positions: { down: 0, up: 1 }, mix: 'add' },
   },
   surfaces: { structure: 'The chest', timber: 'The lid', accent: 'The coin' },
   forms: { model: './chest.glb' },
@@ -57,10 +57,11 @@ export const CHEST_MODEL: Model = {
       at: [0, 0, 0.5],
       box: { low: [-0.1, -0.1, -0.1], high: [0.1, 0.1, 0.1], role: 'accent' },
     },
+    { name: 'change', parent: 'whole', at: [0.3, 0.2, 0.2], same: 'coin' },
   ],
   clips: {
     open: [{ node: 'lid', turns: [SHUT, OPEN] }],
-    lift: [
+    'coin-up': [
       {
         node: 'coin',
         slides: [
@@ -70,6 +71,35 @@ export const CHEST_MODEL: Model = {
       },
     ],
   },
+}
+
+/** The same chest, as one look dresses it: its lid, and the mesh that two things share, are for `paint`, which no chest has. */
+export const PAINTED_CHEST = {
+  ...model,
+  summary: 'A painted chest',
+  from: 'toys/chest',
+  surfaces: { accent: 'paint', timber: 'paint' },
+} satisfies ResourceDefinition
+
+/** A post that carries two things, one of them dressed. Nothing of it is drawn twice. */
+const STALL = {
+  ...model,
+  summary: 'A stall',
+  parts: { post: 'What carries the rest' },
+  marks: { shelf: 'The top of the post', foot: 'Its bottom' },
+  surfaces: { timber: 'The post' },
+  contains: {
+    chest: { id: 'toys/painted-chest', on: 'shelf', size: 0.5 },
+    step: { id: 'toys/board', on: 'foot', at: [0, 0, 0.02], size: 0.1 },
+  },
+  forms: { model: './stall.glb' },
+} satisfies ResourceDefinition
+const STALL_MODEL: Model = {
+  nodes: [
+    { name: 'post', box: { low: [-0.3, -0.3, 0], high: [0.3, 0.3, 0.5], role: 'timber' } },
+    { name: 'shelf', at: [0, 0, 0.5] },
+    { name: 'foot', at: [0, -0.5, 0] },
+  ],
 }
 
 const STEPS = 24
@@ -114,5 +144,8 @@ export const TOYS = {
   'resources/board/board.glb': modelFile(BOARD_MODEL),
   'resources/chest/resource.json': CHEST,
   'resources/chest/chest.glb': modelFile(CHEST_MODEL),
+  'resources/painted-chest/resource.json': PAINTED_CHEST,
+  'resources/stall/resource.json': STALL,
+  'resources/stall/stall.glb': modelFile(STALL_MODEL),
   'meanings.json': { fits: { level: { summary: 'Somewhere level', level: TOYS_LEVEL } } },
 }

@@ -8,7 +8,7 @@ from mathutils import Vector
 
 from . import geometry as g
 from .look import Look
-from .resources import Built, Resource
+from .resources import Built, Resource, as_arguments
 from .shot import Shot, Stand
 
 
@@ -29,7 +29,7 @@ class Cast:
         loose: dict[str, list[bpy.types.Object]] = {}
         for path, piece in shot.cast.items():
             before = set(bpy.data.objects)
-            self.members[path] = resources[piece.id].build(look, piece.options, piece.surfaces)
+            self.members[path] = resources[piece.id].build(look, piece.options, piece.surfaces).built
             loose[path] = [thing for thing in bpy.data.objects if thing not in before and thing.parent is None]
         for path, piece in shot.cast.items():
             if piece.stand:
@@ -59,7 +59,7 @@ class Cast:
         for frame in self.shot.keyed_frames:
             for path, tracks in self.shot.controls.items():
                 member = self.members[path]
-                member.pose(**{name: track.at(frame) for name, track in tracks.items()})
+                member.pose(**as_arguments({name: track.at(frame) for name, track in tracks.items()}))
                 for part in member.moving:
                     _key_part(part, frame)
 

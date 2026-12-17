@@ -68,7 +68,7 @@ const INSPECTION = 'inspection.json'
 export const PYTHON = 'blender'
 /** And the one that is a glTF file. */
 export const MODEL = 'model'
-const InspectionSchema = z.strictObject({ heights: z.array(z.number().nullable()) })
+const InspectionSchema = z.strictObject({ heights: z.array(z.number().nullable()), surfaces: z.array(z.string()) })
 const PlacesSchema = z.record(z.string(), z.array(z.tuple([z.number(), z.number(), z.number()])))
 
 /** Plays resolved shots in headless Blender. The only part of Wonderframe that knows Blender exists. */
@@ -128,22 +128,14 @@ export class BlenderRenderer implements RenderSession {
   }
 
   /** Builds it by itself, in the film's look, because surfaces are part of its definition. */
-  async inspect(asset: Asset, { options, surfaces }: ResourceUse, { width, depth }: Level): Promise<Inspection> {
+  async inspect(asset: Asset, use: ResourceUse, level: Level, stop?: AbortSignal): Promise<Inspection> {
     const { cache } = await this.workshop()
-    const { id, definition } = asset.resource
-    const look = this.settings.look.for({ cast: { it: { surfaces } }, light: null, guide: null })
-    const told = { id, options, surfaces, width, depth }
-    // Its definition is part of the key, because the two are compared.
-    const made = await this.identityOf('inspect', [told, asset.form, definition], look, [asset])
-    const found = await cache.fill(
-      { name: `${id.replace('/', '-')}-inspection`, key: made.key },
-      [INSPECTION],
-      async (_, folder) => {
-        const work = await cache.work.folder('inspect')
-        await this.run('inspect', made, { ...told, folder, work, name: INSPECTION })
-      },
-    )
-    return InspectionSchema.parse(JSON.parse(await readFile(join(found, INSPECTION), 'utf8')))
+    const made = await this.identifyInspection(asset, use, level)
+    const found = await cache.fill(inspectionOf(asset, made), [INSPECTION], async (_, folder) => {
+      const work = await cache.work.folder('inspect')
+      await this.run('inspect', made, { ...toInspect(asset, use, level), folder, work, name: INSPECTION }, stop)
+    })
+    return readInspection(found)
   }
 
   /** The same, if it was made before. */
@@ -168,6 +160,13 @@ export class BlenderRenderer implements RenderSession {
         before.push(...(await this.gatheredBefore(name, key)))
       }
       return bestPictures(frames, current, before)
+    },
+    inspect: async (asset, use, level) => {
+      const { cache } = await this.workshop()
+      const found = await cache.find(inspectionOf(asset, await this.identifyInspection(asset, use, level)), [
+        INSPECTION,
+      ])
+      return found === undefined ? undefined : readInspection(found)
     },
   }
 
@@ -198,15 +197,17 @@ export class BlenderRenderer implements RenderSession {
   /** `variant` is the quality, or whatever else tells two jobs on one shot apart. */
   async identify(command: EngineCommand, drawing: Drawing, variant: string): Promise<Identity> {
     const shot = stagePlanOf(drawing)
-    const { assets } = drawing
-    const forms = Object.entries(assets).map(([id, { form }]) => [id, form])
+    const assets = Object.values(drawing.assets)
     const settings = variant in QUALITY ? QUALITY[variant as Quality] : null
-    return this.identityOf(
-      command,
-      [variant, settings, shot, forms],
-      this.settings.look.for(shot),
-      Object.values(assets),
-    )
+    // A survey comes before every picture, so it is what notices that a definition promises something else now.
+    const told = assets.map((asset) => (command === 'survey' ? promisesOf(asset) : [asset.resource.id, asset.form]))
+    return this.identityOf(command, [variant, settings, shot, told], this.settings.look.for(shot), assets)
+  }
+
+  /** The same, for one resource by itself. */
+  identifyInspection(asset: Asset, use: ResourceUse, level: Level): Promise<Identity> {
+    const look = this.settings.look.for({ cast: { it: { surfaces: use.surfaces } }, light: null, guide: null })
+    return this.identityOf('inspect', [toInspect(asset, use, level), promisesOf(asset)], look, [asset])
   }
 
   /** `told` is all that a job is told besides its look. */
@@ -325,18 +326,25 @@ export class BlenderRenderer implements RenderSession {
   }
 }
 
-/** What Python needs to know of a resource: what draws it, and the names that it must then have. */
+/** What draws a resource, and every name that it must then have. */
+function promisesOf({ resource: { id, definition }, form }: Asset) {
+  const { parts, marks = {}, controls = {}, surfaces } = definition
+  const [named, moved, worn] = [Object.keys(marks), Object.keys(controls), Object.keys(surfaces)]
+  return { id, form, parts: Object.keys(parts), marks: named, controls: moved, surfaces: worn }
+}
+
+/** What Python needs to know of a resource. */
 function toldOf(asset: Asset, copied: (file: string) => string): object {
-  const { parts, marks = {}, controls = {}, surfaces } = asset.resource.definition
-  return {
-    form: asset.form,
-    file: copied(fileOf(asset)),
-    module: asset.form === PYTHON ? moduleOf(asset) : null,
-    parts: Object.keys(parts),
-    marks: Object.keys(marks),
-    controls: Object.keys(controls),
-    surfaces: Object.keys(surfaces),
-  }
+  const module = asset.form === PYTHON ? moduleOf(asset) : null
+  return { ...promisesOf(asset), file: copied(fileOf(asset)), module }
+}
+
+function toInspect({ resource: { id } }: Asset, { options, surfaces }: ResourceUse, { width, depth }: Level): object {
+  return { id, options, surfaces, width, depth }
+}
+
+function inspectionOf({ resource: { id } }: Asset, { key }: Identity) {
+  return { name: `${id.replace('/', '-')}-inspection`, key }
 }
 
 function fileOf({ resource: { id, folder, definition }, form }: Asset): string {
@@ -361,6 +369,10 @@ function resourcesOf(owners: readonly ResourceOwner[]): Map<string, string> {
 
 async function readSurvey(folder: string): Promise<Survey> {
   return SurveySchema.parse(JSON.parse(await readFile(join(folder, SURVEY), 'utf8')))
+}
+
+async function readInspection(folder: string): Promise<Inspection> {
+  return InspectionSchema.parse(JSON.parse(await readFile(join(folder, INSPECTION), 'utf8')))
 }
 
 async function readPlaces(folder: string, { firstKey }: StagePlan): Promise<MeasuredPlaces> {

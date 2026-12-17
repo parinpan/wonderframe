@@ -59,8 +59,15 @@ const foggy = { 'stage.fog': 'thick' }
 describe('a place chosen by what it means', () => {
   test('is whatever the look answers with, in the options said for that answer', () => {
     const { cast, controls } = stage({ set: outside, begin: foggy })
-    expect(cast.stage).toMatchObject({ id: 'moor/yard', options: { wall: 'low' }, fits: 'places/outside', stand: null })
+    expect(cast.stage).toMatchObject({ id: 'moor/yard', options: { wall: 'low' }, stand: null })
     expect(new Set(controls.stage?.fog)).toEqual(new Set([1]))
+    const [layer] = only(attempt({ set: outside, begin: foggy }).cut).layers
+    expect(layer?.content.uses?.[0]).toMatchObject({ id: 'moor/yard', fits: 'places/outside' })
+  })
+
+  test('is drawn just as if it had been called by its name', () => {
+    const named = { id: 'moor/yard', options: { wall: 'low' } }
+    expect(stage({ set: outside, begin: foggy })).toEqual(stage({ set: named, begin: foggy }))
   })
 
   test.each([
@@ -72,6 +79,11 @@ describe('a place chosen by what it means', () => {
       'its options name no answer',
       { set: { fits: 'places/outside', options: { wall: 'low' } }, begin: foggy },
       'under the id of the resource',
+    ],
+    [
+      'its options are for something else of the same owner',
+      { set: { fits: 'places/outside', options: { ...outside.options, 'moor/yrad': {} } }, begin: foggy },
+      'has options for "moor/yrad", and gets "moor/yard"',
     ],
   ])('is refused when %s', (_, change, complaint) => {
     expect(problemsOf(change)).toContain(complaint)
@@ -90,13 +102,33 @@ describe('what nobody states', () => {
       attempt(change)
         .cut.assumed.map(({ what }) => what)
         .join('\n')
-    expect(whats({})).toMatch(/"size" of "gate"/)
+    for (const what of ['"size" of "gate"', 'the start of', 'the usual time of', 'the usual curve of']) {
+      expect(whats({})).toContain(what)
+    }
     const stated = {
       cast: { gate: { id: 'library/gate', options: { size: 'small' } } },
       begin: { 'gate.slide': 'shut' },
       beats: [],
     }
     expect(whats(stated)).toBe('')
+  })
+
+  test('is remembered as not approved, whatever approved default sounds the same elsewhere', () => {
+    const size = { values: ['tiny'], default: { value: 'tiny', because: 'Nobody has seen it.', approved: null } }
+    const wicket = resource('moor/wicket', { ...gate.definition, options: { size } })
+    const film = gateFilm({ beats: [] })
+    const [shot] = film.shots
+    const other = gateFilm({ beats: [], cast: { gate: { id: 'moor/wicket' } } }).shots[0]
+    if (!(shot && other)) throw new Error('no shot')
+    for (const shots of [
+      [shot, { ...other, id: 'two' }],
+      [{ ...other, id: 'two' }, shot],
+    ]) {
+      const compiler = new ProductionCompiler(new Catalogue([...catalogue.all, wicket]), bound, standard)
+      const { assumed } = compiler.compile({ ...film, shots }, words, { speech: speech() })
+      const sizes = assumed.filter(({ what }) => what === '"size" of "gate"')
+      expect(new Set(sizes.map(({ approved }) => approved))).toEqual(new Set([null, '2026-12-17']))
+    }
   })
 })
 
@@ -107,6 +139,11 @@ describe('who stands where', () => {
     expect(stage({}).cast.gate?.stand).toBeNull()
     const moved = { gate: { ...small, at: [1, 2, 3], turn: [0, 0, 90] } }
     expect(stage({ cast: moved }).cast.gate?.stand).toEqual({ on: null, at: [1, 2, 3], turn: [0, 0, 90], size: 1 })
+  })
+
+  test.each([{ at: [1, 0, 0] }, { turn: [0, 0, 5] }, { size: 2 }])('may be told only %j', (told) => {
+    const here = { on: null, at: [0, 0, 0], turn: [0, 0, 0], size: 1 }
+    expect(stage({ cast: { gate: { ...small, ...told } } }).cast.gate?.stand).toEqual({ ...here, ...told })
   })
 
   test('may be a mark of anything else there, however deep', () => {
@@ -134,9 +171,10 @@ describe('who stands where', () => {
   })
 })
 
-test('a dressed member is drawn as the shape underneath, and remembers what the film called it', () => {
-  const { cast } = stage({ cast: { gate: { id: 'moor/rusty-gate' } } })
-  expect(cast.gate).toMatchObject({ id: gate.id, as: 'moor/rusty-gate', options: { size: 'large' } })
+test('a dressed member is drawn as the shape underneath, so a dress that changes nothing redraws nothing', () => {
+  const dressed = stage({ cast: { gate: { id: 'moor/rusty-gate' } } })
+  expect(dressed.cast.gate).toMatchObject({ id: gate.id, options: { size: 'large' } })
+  expect(dressed).toEqual(stage({ cast: { gate: { id: gate.id, options: { size: 'large' } } } }))
   expect(problemsOf({ cast: { gate: { id: 'moor/rusty-gate', options: { size: 'small' } } } })).toContain('"size"')
   expect(room.id).toBe('library/room')
 })

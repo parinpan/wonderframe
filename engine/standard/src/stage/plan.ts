@@ -22,12 +22,10 @@ export interface CameraMove extends Focus {
 /** Something travelling, and the share of the way it has got on each keyed frame. */
 export type Travelling<M extends Focus> = M & { readonly progress: Track }
 
-/** One shape to build. `id` is the shape itself, whatever it is dressed as. */
-export interface ResolvedPart extends ResourceUse {
+/** One shape to build. What the film called it, or asked for it by, changes no picture, so it is not in here. */
+export interface ResolvedPart extends Omit<ResourceUse, 'fits'> {
   /** What it stands on and moves with. Null when it stands where it was made, and `on` is null when only its place is told. */
   readonly stand: (Omit<Stand, 'on'> & { readonly on: string | null }) | null
-  /** What the film calls for, where that dresses something else. */
-  readonly as?: string
 }
 
 /** All a renderer needs to play a stage. Every value is worked out, so a renderer has no timing of its own. Whatever is in here is in its cache key. */

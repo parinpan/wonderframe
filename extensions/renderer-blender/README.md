@@ -30,7 +30,10 @@ from engine.look import Wardrobe
 class Kettle:
     def __init__(self, look: Wardrobe, size: str) -> None:
         self.lid = g.rounded_box("Lid", (-1, -1, 2), (1, 1, 2.2), 0.05, look.surface("metal-bright"))
-        self.parts = {"whole": [self.lid], "lid": [self.lid]}  # every name in "parts", and the objects it stands for
+        handle = g.rounded_box(  # its parent takes it along
+            "Handle", (-0.2, -0.2, 2.2), (0.2, 0.2, 2.5), 0.05, look.surface("timber"), parent=self.lid
+        )
+        self.parts = {"whole": [self.lid, handle], "lid": [self.lid]}  # every name in "parts", and the objects it stands for
         self.marks = {"spout": g.empty("Spout", (1.4, 0, 1.5))}  # only if it has any
         self.moving = [self.lid]  # everything that `pose` moves
 
@@ -42,6 +45,7 @@ def build(look: Wardrobe, size: str) -> Kettle:
     return Kettle(look, size)
 ```
 
+- Every surface in `resource.json` must be asked for. One that only some options have is fine: `test/proofs/02-removing-parts.slow.ts` builds a pack's resources with each option in turn, and names a surface that none of them has.
 - `pose` is a pure function: it sets everything from its numbers alone. One without controls needs no `pose` and no `moving`.
 - Geometry comes from `engine.geometry`, cuts and edges from `engine.cutting`, and surfaces from `look.surface(role)`. Never pick a colour.
 - Another file of its own is `from .spout import bend`. One of another resource is `from assets.<owner>.<name>.<file> import ...`, with `_` for `-`, if its owner declares that it depends on that pack.
@@ -58,7 +62,7 @@ One binary `.glb`, made in any 3D program. Its names are the resource's:
 | A material's name | A surface role     | The look decides what it is made of. Whatever the file says of its colour is ignored                               |
 | An animation      | A control          | The control's number is the second of the clip. Past either end it goes on as it was going                         |
 
-- Two clips may not move the same thing, and everything must be in the one file. Both are refused.
+- Two clips may not move the same thing, two nodes may not share a name that the definition promises, and everything must be in the one file. Each is refused.
 - It has no options: those need code. So do fur, wear, and controls that depend on each other.
 - Any other 3D renderer can read it too, and `test/proofs/03-another-renderer.slow.ts` holds two of them to the same promises.
 

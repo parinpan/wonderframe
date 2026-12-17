@@ -1,24 +1,27 @@
-import { access, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   defineVerb,
   type ExtensionContext,
   type FilmIngredients,
+  type KeptWork,
   type Library,
   type NarratorSession,
   type Project,
   type Renderer,
+  type Standing,
   type Verb,
 } from '@wonderframe/core'
 import { stagePlanOf, stagesIn } from '@wonderframe/standard'
-import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { z } from 'zod'
 import { Benchmark, type Measurement } from '../src/benchmark'
 import { concurrently } from '../src/concurrently'
 import { timeJobs } from '../src/job-times'
 import { ProjectFolder } from '../src/project-folder'
 import { RecordingSession } from '../src/recording-session'
+import { ResourceLibrary } from '../src/resource-library'
 import { Studio } from '../src/studio'
 import { compositor, makeProject, PROFILE, renderer } from './support/stand-ins'
 
@@ -301,6 +304,107 @@ test('a resource is found wherever its owner keeps it, and one that is wrong or 
   await expect(boil('milk/jug')).rejects.toThrow('milk')
   await writeFile(join(scratch, 'tea/resources/kettle/resource.json'), '{ "summary": "Half a kettle" }')
   await expect(boil('tea/kettle')).rejects.toThrow('resource.json')
+})
+
+test('one resource that cannot be read is named, and hides no other', async () => {
+  const { owners } = await makeProject(scratch)
+  const library = new ResourceLibrary(owners)
+  expect((await library.search(['kettle'])).found.map(({ id }) => id)).toEqual(['tea/kettle'])
+  await writeFile(join(scratch, 'tea/resources/kitchen/resource.json'), '{ "summary": ')
+  const { found, wrong } = await library.search(['kettle'])
+  expect(found.map(({ id }) => id)).toEqual(['tea/kettle'])
+  expect(wrong).toEqual([expect.stringContaining('kitchen')])
+})
+
+test('everything that a resource contains comes with it', async () => {
+  const { owners } = await makeProject(scratch)
+  const thing = { summary: 'A thing', licence: 'invented', parts: {}, surfaces: {}, forms: { sketch: './x' } }
+  const contains = { one: { id: 'tea/cup', on: 'top' }, other: { id: 'tea/spoon', on: 'top' } }
+  for (const [name, more] of Object.entries({ tray: { marks: { top: 'Its top' }, contains }, cup: {}, spoon: {} })) {
+    await mkdir(join(scratch, 'tea/resources', name))
+    await writeFile(join(scratch, 'tea/resources', name, 'resource.json'), JSON.stringify({ ...thing, ...more }))
+  }
+  const { catalogue, missing } = await new ResourceLibrary(owners).load(['tea/tray'])
+  expect(missing).toEqual([])
+  expect(catalogue.all.map(({ id }) => id).sort()).toEqual(['tea/cup', 'tea/spoon', 'tea/tray'])
+})
+
+const KEEPS_NOTHING: KeptWork = {
+  survey: async () => undefined,
+  places: async () => undefined,
+  pictures: async (_, frames) => ({
+    source: { player: 'frames', files: {}, isKept: true, data: null },
+    standing: Array<Standing>(frames).fill('none'),
+  }),
+}
+
+describe('what a check and a draft say out loud', () => {
+  const kettle = () => join(scratch, 'tea/resources/kettle/resource.json')
+  const rewrite = async (file: string, change: (data: never) => object) =>
+    writeFile(file, JSON.stringify(change(JSON.parse(await readFile(file, 'utf8')) as never)))
+
+  test('a default that nobody approved, each time, and a final refuses it', async () => {
+    const said = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    try {
+      const studio = await studioFor()
+      await rewrite(kettle(), ({ controls: { lid }, ...rest }: { controls: { lid: { default: object } } }) => ({
+        ...rest,
+        controls: { lid: { ...lid, default: { ...lid.default, approved: null } } },
+      }))
+      for (const work of [() => studio.check(), () => studio.film('draft')]) {
+        said.mockClear()
+        await work()
+        expect(said.mock.calls.flat().join('\n')).toContain('the usual time of "kettle.lid" is a default')
+      }
+      await expect(studio.film('final')).rejects.toThrow('nobody approved')
+    } finally {
+      said.mockRestore()
+    }
+  })
+
+  test('that nobody explains a meaning, and that nobody has measured a claim', async () => {
+    const tooHigh = vi.fn(async () => ({ heights: [4], surfaces: [] }))
+    const studioWith = async (meanings: Project['meanings'], more: object = {}) => {
+      const studio = await studioFor({
+        meanings,
+        profile: { ...PROFILE, bindings: { 'any/table': 'tea/kitchen' } },
+        renderers: chosen({
+          ...renderer(),
+          start: (context) => ({
+            ...renderer().start(context),
+            inspect: tooHigh,
+            ...more,
+          }),
+        }),
+      })
+      await rewrite(join(scratch, 'tea/resources/kitchen/resource.json'), (kitchen: object) => ({
+        ...kitchen,
+        fits: ['any/table'],
+      }))
+      await rewrite(join(scratch, 'tea/production.json'), ({ shots }: { shots: { layers: object[] }[] }) => ({
+        id: 'tea',
+        shots: shots.map((shot) => ({
+          ...shot,
+          layers: shot.layers.map((each) => ({ ...each, set: { fits: 'any/table' } })),
+        })),
+      }))
+      return studio
+    }
+    await expect((await studioWith({})).check()).rejects.toThrow('says what "any/table" means')
+    const level = { height: 0, width: 1, depth: 1, within: 0.1, share: 1 }
+    const explained = { 'any/table': { summary: 'A table', level } }
+    const studio = await studioWith(explained)
+    expect((await studio.check()).unproven).toEqual(['whether "tea/kitchen" fits "any/table"'])
+    const { problems } = await studio.asItStands(await studio.compileFromKept())
+    expect(problems.join('\n')).toContain('whether "tea/kitchen" fits "any/table": not measured yet')
+    expect(tooHigh).not.toHaveBeenCalled()
+    await studio.improve(await studio.compileFromKept(), new AbortController().signal)
+    expect(tooHigh).toHaveBeenCalledOnce()
+    const objection = '"tea/kitchen" says that it fits "any/table", and it does not'
+    await expect(studio.survey()).rejects.toThrow(objection)
+    const remembering = { kept: { ...KEEPS_NOTHING, inspect: tooHigh } }
+    await expect((await studioWith(explained, remembering)).check()).rejects.toThrow(objection)
+  })
 })
 
 describe('recording a voice', () => {

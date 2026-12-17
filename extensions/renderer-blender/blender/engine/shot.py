@@ -145,7 +145,7 @@ class Shot:
             light_for=plan["lightFor"],
             creep=plan["creep"],
             controls={
-                alias: {name.replace("-", "_"): track(values) for name, values in controls.items()}
+                alias: {name: track(values) for name, values in controls.items()}
                 for alias, controls in plan["controls"].items()
             },
             around={name: track(values) for name, values in plan["around"].items()},

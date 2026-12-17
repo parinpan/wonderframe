@@ -28,7 +28,7 @@ export class ResourceLibrary {
         found.set(id, resource)
         waiting.push(...madeOf(resource))
       } catch (error) {
-        missing.push(error instanceof Error ? error.message : String(error))
+        missing.push(messageOf(error))
       }
     }
     return { catalogue: new Catalogue([...found.values()]), missing }
@@ -40,9 +40,13 @@ export class ResourceLibrary {
     return (await Promise.all(named)).flat().sort()
   }
 
-  async search(terms: readonly string[]): Promise<Resource[]> {
-    const all = await Promise.all((await this.ids()).map((id) => this.read(id)))
-    return all.filter((resource) => isAbout(resource, terms))
+  /** One that cannot be read is named, and hides no other. */
+  async search(terms: readonly string[]): Promise<{ readonly found: Resource[]; readonly wrong: string[] }> {
+    const read = await Promise.allSettled((await this.ids()).map((id) => this.read(id)))
+    return {
+      found: read.flatMap((each) => (each.status === 'fulfilled' && isAbout(each.value, terms) ? [each.value] : [])),
+      wrong: read.flatMap((each) => (each.status === 'rejected' ? [messageOf(each.reason)] : [])),
+    }
   }
 
   private async read(id: string): Promise<Resource> {
@@ -59,6 +63,10 @@ export class ResourceLibrary {
     }
     return { id, folder, definition: await readData(file, ResourceSchema) }
   }
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
 }
 
 async function namesIn({ folder }: ResourceOwner): Promise<string[]> {

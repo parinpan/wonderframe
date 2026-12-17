@@ -19,11 +19,12 @@ def main(job: dict[str, Any], _started: float) -> None:
     ledger = Ledger(job["dependencies"])
     publisher = Publisher(job["folder"], job["work"])
     scene = rendering.empty_scene()
-    read(job)[job["id"]].build(Look(scene, job["look"]), job["options"], job["surfaces"])
+    product = read(job)[job["id"]].build(Look(scene, job["look"]), job["options"], job["surfaces"])
     ledger.check()
     bpy.context.view_layer.update()
     draft = publisher.draft(job["name"])
-    write_json(draft, {"heights": _heights(scene, job["width"], job["depth"])})
+    heights = _heights(scene, job["width"], job["depth"])
+    write_json(draft, {"heights": heights, "surfaces": sorted(product.surfaces)})
     publisher.publish(draft, job["name"])
 
 

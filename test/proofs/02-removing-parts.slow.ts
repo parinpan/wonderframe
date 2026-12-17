@@ -1,4 +1,4 @@
-import { cp, rename, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { Installed, ProjectFolder, Studio, Workspace } from '@wonderframe/cli'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
@@ -64,6 +64,71 @@ describe('alone with what it declares', () => {
     } finally {
       await copy.remove()
     }
+  })
+})
+
+const GUIDE = join(ROOT, 'docs/engine.md')
+const README = join(ROOT, 'extensions/renderer-blender/README.md')
+/** Two boards that go by one name and are for different things. `rope` is promised, and no crate has any. */
+const CRATE = `
+from engine import geometry as g
+
+class Crate:
+    def __init__(self, sides):
+        self.parts = {"whole": [sides]}
+
+def build(look, trim):
+    board, again, other = look.surface("timber", "board"), look.surface("timber", "board"), look.surface("metal", "board")
+    if board != again or board == other:
+        raise ValueError("a surface is mistaken for another")
+    if trim == "painted":
+        look.surface("paint")
+    return Crate(g.rounded_box("Sides", (-1, -1, 0), (1, 1, 1), 0.05, board))
+`
+
+describe('a resource of somebody new', () => {
+  let copy: IsolatedCopy
+  beforeAll(async () => {
+    copy = await IsolatedCopy.of(shared.filter(({ folder }) => !folder.startsWith('pack-')).map(placeOf))
+    await cp(DAYLIGHT, join(copy.path, 'profiles/daylight'), { recursive: true })
+  })
+  afterAll(() => copy.remove())
+
+  /** A pack with one resource in it, which may change between builds. */
+  async function packOf(name: string, code: string) {
+    const folder = join(copy.path, `extensions/pack-${name}`)
+    const its = join(folder, 'resources', name)
+    await mkdir(its, { recursive: true })
+    await writeFile(join(its, `${name}.py`), code)
+    const at = { root: copy.path, look: join(copy.path, 'profiles/daylight'), isForgiving: true }
+    return async (definition: string) => {
+      await writeFile(join(its, 'resource.json'), definition)
+      return buildAll({ name, folder }, [], at)
+    }
+  }
+
+  test('may have a surface with one option only, and one that it never has is caught', async () => {
+    const build = await packOf('crate', CRATE)
+    const surfaces = { timber: 'Boards', metal: 'Bands', paint: 'Only if painted' }
+    const crateWith = (more: object) =>
+      JSON.stringify({
+        summary: 'A crate',
+        licence: 'invented',
+        parts: { whole: 'All of it' },
+        options: { trim: { values: ['bare', 'painted'] } },
+        surfaces: { ...surfaces, ...more },
+        forms: { blender: './crate.py' },
+      })
+    expect(await build(crateWith({}))).toEqual({ built: 2, wrong: [] })
+    expect((await build(crateWith({ rope: 'Nothing' }))).wrong).toEqual(['crate/crate never has the surfaces rope'])
+  })
+
+  test('can be made just as the documents say', async () => {
+    const [, code = ''] = /```python\n("""A kettle.*?)```/s.exec(await readFile(README, 'utf8')) ?? []
+    const [, definition = ''] =
+      /```json\n(\{\n {2}"summary": "A kettle.*?)```/s.exec(await readFile(GUIDE, 'utf8')) ?? []
+    const build = await packOf('kettle', code)
+    expect(await build(definition)).toEqual({ built: 2, wrong: [] })
   })
 })
 

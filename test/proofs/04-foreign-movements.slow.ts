@@ -109,6 +109,15 @@ describe.each(['blender', 'flat'])('in %s', (renderer) => {
     expect(Math.abs(around.width / still.width - 1)).toBeLessThan(0.1)
   })
 
+  test('and they come from that pack alone: a film without it has none of them', async () => {
+    const file = 'projects/alive/project.json'
+    const choose = (packs: string[]) => workspace.rewrite(file, (choices: object) => ({ ...choices, packs }))
+    await choose([])
+    const refusal = String(await (await workspace.studio('alive')).compile().catch((error: unknown) => error))
+    await choose(['tricks'])
+    for (const name of ['tricks/bounce', 'tricks/watch']) expect(refusal).toContain(name)
+  })
+
   test('a verb follows something where the renderer measured it, late', async () => {
     const studio = await workspace.studio('alive')
     const [stage] = (await studio.compile()).shots.flatMap(stagesIn)
