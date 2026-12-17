@@ -9,9 +9,13 @@ const OWNER = 'owner.lock'
 const DAY_MS = 86_400_000
 
 const open = new Set<string>()
-process.once('exit', () => {
+process.once('exit', removeWorkFolders)
+
+/** For a program that is ended without the usual exit, as a test runner ends its workers. */
+export function removeWorkFolders(): void {
   for (const path of open) rmSync(path, { recursive: true, force: true })
-})
+  open.clear()
+}
 
 /** A folder only this command uses, so that two at once never meet. It goes when the command ends. */
 export class WorkFolder {
@@ -45,20 +49,24 @@ export class WorkFolder {
 
 /**
  * Removes what killed commands left behind. A day's grace, because on a drive that cannot lock,
- * a folder in use looks abandoned.
+ * a folder in use looks abandoned. Tidying is a courtesy, so failing at it never stops a command.
  */
 async function sweep(parent: string): Promise<void> {
-  for (const name of await readdir(parent)) {
+  // Finder and some disks add files of their own.
+  const folders = (await readdir(parent, { withFileTypes: true })).filter((entry) => entry.isDirectory())
+  for (const { name } of folders) {
     const path = join(parent, name)
-    try {
-      if (Date.now() - (await stat(path)).mtimeMs < DAY_MS) continue
-      const owner = ProcessLock.try(join(path, OWNER))
-      if (!owner) continue
-      owner.release()
-      await rm(path, { recursive: true })
-    } catch (error) {
-      // Another command is sweeping too.
-      if (!isMissing(error)) throw error
-    }
+    await removeIfAbandoned(path).catch((error: unknown) => {
+      // Missing means that another command is sweeping too.
+      if (!isMissing(error)) console.log(`could not remove ${path}: ${error instanceof Error ? error.message : error}`)
+    })
   }
+}
+
+async function removeIfAbandoned(path: string): Promise<void> {
+  if (Date.now() - (await stat(path)).mtimeMs < DAY_MS) return
+  const owner = ProcessLock.try(join(path, OWNER))
+  if (!owner) return
+  owner.release()
+  await rm(path, { recursive: true })
 }

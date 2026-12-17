@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdir, readdir, rm } from 'node:fs/promises'
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -79,6 +79,8 @@ test.runIf(process.platform === 'darwin')('a full disk is an error, and what was
   await mkdir(disk)
   execFileSync('hdiutil', ['create', '-size', '4m', '-fs', 'HFS+', '-volname', 'small', image], { stdio: 'ignore' })
   execFileSync('hdiutil', ['attach', image, '-mountpoint', disk, '-nobrowse'], { stdio: 'ignore' })
+  const somethingElse = join(disk, 'something-else')
+  await writeFile(somethingElse, Buffer.alloc(1_000_000, 1))
   try {
     const cache = join(disk, 'cache')
     const many = Array.from({ length: 24 }, (_, frame) => frame)
@@ -88,6 +90,9 @@ test.runIf(process.platform === 'darwin')('a full disk is an error, and what was
     const [entry = ''] = await readdir(join(cache, 'entries'))
     const finished = (await readdir(join(cache, 'entries', entry))).map((name) => Number(name.slice(0, 4)))
     expect(finished.length).toBeGreaterThan(0)
+    expect(await readdir(join(cache, 'work'))).toEqual([])
+    // What anyone would do next: make room.
+    await rm(somethingElse)
     const reference = await studio.draw('reference', finished)
     const log = vi.spyOn(console, 'log')
     expect(worst(reference, await studio.draw(cache, finished))).toBeGreaterThan(SAME_DB)
@@ -97,8 +102,13 @@ test.runIf(process.platform === 'darwin')('a full disk is an error, and what was
   }
 })
 
-test('a part that reads a file it did not declare is refused, wherever that file is', async () => {
-  const undeclared = 'from engine.look import Framing, Grade'
-  await studio.sabotage(LOOK, undeclared, `${undeclared}\n\nopen("${import.meta.filename}").close()`)
-  await expect(studio.draw('reading', [0])).rejects.toThrow('files used but not declared')
+const BEGINNING = 'from engine.look import Framing, Grade'
+const TEXT = JSON.stringify(import.meta.filename)
+test.each([
+  ['opens', `open(${TEXT}).close()`, 'files used but not declared'],
+  ['has Blender load', `import bpy\nbpy.data.texts.load(${TEXT})`, 'files used but not declared'],
+  ['imports', `import bpy\ndef bring_in():\n    bpy.ops.wm.obj_import(filepath=${TEXT})`, 'cannot be watched'],
+])('a part that %s a file it did not declare is refused', async (_, reading, message) => {
+  await studio.sabotage(LOOK, BEGINNING, `${BEGINNING}\n\n${reading}`)
+  await expect(studio.draw('reading', [0])).rejects.toThrow(message)
 })

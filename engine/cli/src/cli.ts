@@ -4,6 +4,9 @@ import { z } from 'zod'
 import { runCommand } from './commands'
 import { workspace } from './workspace'
 
+/** A shell reports 128 plus the signal's number. */
+const STOP_SIGNALS = { SIGINT: 2, SIGTERM: 15 }
+
 /** Keys live in the environment. The file is optional, and an extension that needs a key says so itself. */
 function loadKeys(): void {
   try {
@@ -35,6 +38,9 @@ function explain(error: unknown): unknown {
   if (error instanceof z.ZodError) return z.prettifyError(error)
   return error instanceof Error ? error.message : error
 }
+
+/** Leaving through the usual door, so that work folders are removed. */
+for (const [signal, number] of Object.entries(STOP_SIGNALS)) process.once(signal, () => process.exit(128 + number))
 
 main().catch((error: unknown) => {
   console.error(explain(error))

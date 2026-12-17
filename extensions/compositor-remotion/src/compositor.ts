@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdir, rename, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, rename, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { linkOrCopy, WorkFolder } from '@wonderframe/cache'
 import {
@@ -31,7 +31,7 @@ export class RemotionSession implements CompositorSession {
   }
 
   async prepare(ingredients: FilmIngredients): Promise<PreparedFilm> {
-    const { name, cut, surveys, style } = ingredients
+    const { name, cut, labels, style } = ingredients
     this.stages ??= WorkFolder.create(this.stagesFolder)
     const stage = await (await this.stages).folder(name)
     const served = join(stage, 'public')
@@ -40,7 +40,7 @@ export class RemotionSession implements CompositorSession {
     await servePlates(ingredients, served)
 
     const plates = Object.fromEntries(cut.shots.map(({ scene }) => [scene.id, scene.id]))
-    const props: FilmProps = { cut, surveys, style, plates }
+    const props: FilmProps = { cut, labels, style, plates }
     const propsFile = join(stage, 'props.json')
     await writeFile(propsFile, JSON.stringify(props))
     return new StagedFilm(served, propsFile, await this.entryFile(stage))
@@ -112,11 +112,12 @@ async function servePlates({ cut, plateFolders }: FilmIngredients, served: strin
   }
 }
 
+/** Copied, because a new recording is written over the old one. */
 async function serveAudio({ cut, projectPath }: FilmIngredients, served: string): Promise<void> {
   const files = new Set(cut.shots.flatMap(({ speech }) => speech?.audioFile ?? []))
   for (const file of files) {
     await mkdir(join(served, file, '..'), { recursive: true })
-    await linkOrCopy(join(projectPath, file), join(served, file))
+    await copyFile(join(projectPath, file), join(served, file))
   }
 }
 

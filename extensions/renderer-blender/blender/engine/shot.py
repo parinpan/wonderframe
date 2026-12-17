@@ -3,8 +3,6 @@
 from dataclasses import dataclass
 from typing import Any, Self
 
-from .motion import EASES
-
 type Plan = dict[str, Any]
 
 
@@ -41,36 +39,17 @@ class Part:
 
 
 @dataclass(frozen=True)
-class ControlMove:
-    """One change of a control."""
+class Track:
+    """A value for every keyed frame. The engine works them out, and we only play them."""
 
-    frame: int
-    length: int
-    start: float
-    end: float
-    ease: str
+    first: int
+    values: tuple[float, ...]
 
-    def progress_at(self, frame: float) -> float:
-        """How much this move has added by a frame."""
-        return (self.end - self.start) * EASES[self.ease](frame, self.frame, self.length)
-
-
-@dataclass(frozen=True)
-class ControlTrack:
-    """A control through the whole shot."""
-
-    rest: float
-    moves: tuple[ControlMove, ...]
-
-    @classmethod
-    def from_plan(cls, plan: Plan) -> Self:
-        """Read one driver track."""
-        moves = (ControlMove(m["frame"], m["length"], m["from"], m["to"], m["ease"]) for m in plan["moves"])
-        return cls(plan["start"], tuple(moves))
-
-    def value_at(self, frame: float) -> float:
-        """Where the control stands on a frame."""
-        return self.rest + sum(move.progress_at(frame) for move in self.moves)
+    def at(self, frame: int) -> float:
+        """Return the value on a keyed frame."""
+        if frame < self.first:
+            raise IndexError(f"there is no value for frame {frame}")
+        return self.values[frame - self.first]
 
 
 @dataclass(frozen=True)
@@ -80,6 +59,7 @@ class Glance:
     frame: int
     length: int
     on: str
+    progress: Track
 
 
 @dataclass(frozen=True)
@@ -90,6 +70,7 @@ class CameraMove:
     length: int
     on: str
     framing: str
+    progress: Track
 
 
 @dataclass(frozen=True)
@@ -104,14 +85,22 @@ class Shot:
     set: Part
     cast: dict[str, Part]
     stage_for: str
-    controls: dict[str, dict[str, ControlTrack]]
+    controls: dict[str, dict[str, Track]]
     camera: tuple[CameraMove, ...]
     attention: tuple[Glance, ...]
+    elapsed: Track
     watch: tuple[str, ...]
 
     @classmethod
     def from_plan(cls, plan: Plan) -> Self:
         """Translate the compiler's plan into our own terms."""
+
+        def track(values: list[float]) -> Track:
+            return Track(plan["firstKey"], tuple(values))
+
+        def travelling(moment: Plan) -> Plan:
+            return {**moment, "progress": track(moment["progress"])}
+
         return cls(
             id=plan["id"],
             fps=plan["fps"],
@@ -122,11 +111,12 @@ class Shot:
             cast={alias: Part.from_plan(part) for alias, part in plan["cast"].items()},
             stage_for=plan["stageFor"],
             controls={
-                alias: {name.replace("-", "_"): ControlTrack.from_plan(track) for name, track in tracks.items()}
-                for alias, tracks in plan["drivers"].items()
+                alias: {name.replace("-", "_"): track(values) for name, values in controls.items()}
+                for alias, controls in plan["controls"].items()
             },
-            camera=tuple(CameraMove(**move) for move in plan["camera"]),
-            attention=tuple(Glance(**glance) for glance in plan["attention"]),
+            camera=tuple(CameraMove(**travelling(move)) for move in plan["camera"]),
+            attention=tuple(Glance(**travelling(glance)) for glance in plan["attention"]),
+            elapsed=track(plan["elapsed"]),
             watch=tuple(plan["watch"]),
         )
 
@@ -137,5 +127,5 @@ class Shot:
 
     @property
     def keyed_frames(self) -> range:
-        """Every frame, and one either side so motion blur has somewhere to go."""
-        return range(-1, self.frames + 2)
+        """Every frame that has values: all a viewer sees, and a few either side for motion blur."""
+        return range(self.elapsed.first, self.elapsed.first + len(self.elapsed.values))

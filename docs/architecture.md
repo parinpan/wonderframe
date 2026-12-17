@@ -14,7 +14,7 @@ Arrows show what may depend on what. Nothing points at a project.
 1. `wf` loads `projects/<id>/project.ts`, which imports every choice as an object. A missing choice stops it.
 2. `fitProfile` fits the chosen profile to the chosen format. Sizes scale with the picture.
 3. The project starts its renderer and compositor. Each reads its own entry in the profile's `looks`, which the engine passes on unread.
-4. The compiler turns shots, words and timing into a plan of plain data.
+4. The compiler turns shots, words and timing into a plan of plain data, with a value for everything that moves on every frame. Nothing after it decides when anything happens in a scene; a skin only times how words enter and leave.
 5. The project's reviews examine the plan, and the renderer surveys it: where is everything, how big, how hidden? The profile's `standards` decide what is good enough.
 6. The renderer makes plates, and the compositor finishes the film through the profile's skin.
 
@@ -43,18 +43,19 @@ A workflow is an extension made of skills. A project names it in its `CLAUDE.md`
 
 ## What keeps it this way
 
-| Rule                                                 | Enforced by                                                                                                                 |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Packages depend only downwards                       | `test/architecture.test.ts`, on manifests                                                                                   |
-| Code imports only what its manifest declares         | Biome `noUndeclaredDependencies`, and a test for Python                                                                     |
-| Shared code and documents name no project or profile | A test that reads the names from the projects themselves                                                                    |
-| The engine and extensions hold no colour             | `test/architecture.test.ts`                                                                                                 |
-| The engine works with parts it has never seen        | `engine/cli/test/studio.test.ts`, on invented stand-ins                                                                     |
-| Every profile is complete and independent            | `test/architecture.test.ts`                                                                                                 |
-| Nothing new appears outside the four layers          | `test/architecture.test.ts`                                                                                                 |
-| Finished films never change                          | `npm run check:productions`, `engine/cli/test/protected-files.test.ts`, read-only folders                                   |
-| A film is exported only in its own look              | `engine/cli/test/commands.test.ts`                                                                                          |
-| None of this is skipped                              | The pre-commit hook runs both checks, and says so when it skips finished films. Proofs that render run only in `check:full` |
+| Rule                                                            | Enforced by                                                                                                                 |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Packages depend only downwards                                  | `test/architecture.test.ts`, on manifests                                                                                   |
+| Code imports only what its manifest declares                    | Biome `noUndeclaredDependencies`, and a test for Python                                                                     |
+| Shared code and documents name no project or profile            | A test that reads the names from the projects themselves                                                                    |
+| The engine and extensions hold no colour                        | `test/architecture.test.ts`                                                                                                 |
+| The engine works with parts it has never seen                   | `engine/cli/test/studio.test.ts`, on invented stand-ins                                                                     |
+| The engine computes; renderers, compositors and skins only play | `test/architecture.test.ts`, on what drawing code may call                                                                  |
+| Every profile is complete and independent                       | `test/architecture.test.ts`                                                                                                 |
+| Nothing new appears outside the four layers                     | `test/architecture.test.ts`                                                                                                 |
+| Finished films never change                                     | `npm run check:productions`, `engine/cli/test/protected-files.test.ts`, read-only folders                                   |
+| A film is exported only in its own look                         | `engine/cli/test/commands.test.ts`                                                                                          |
+| None of this is skipped                                         | The pre-commit hook runs both checks, and says so when it skips finished films. Proofs that render run only in `check:full` |
 
 ## The proofs
 

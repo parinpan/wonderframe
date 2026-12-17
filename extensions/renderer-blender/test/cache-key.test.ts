@@ -53,7 +53,7 @@ const edit = async (file: string) =>
 test.each([
   'pack/blender/shapes/ball.py',
   'pack/blender/shapes/room.py',
-  'renderer/engine/motion.py',
+  'renderer/engine/camera.py',
   'renderer/engine/rendering.py',
   'look/a_look/paint.py',
 ])('a change to %s re-renders a shot that uses it', async (file) => {

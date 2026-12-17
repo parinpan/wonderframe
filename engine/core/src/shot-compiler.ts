@@ -1,13 +1,16 @@
+import { layOutCaptions } from './captions'
 import type { Catalogue } from './catalogue'
 import { ControlTracks } from './control-tracks'
+import { settle } from './curves'
 import { FrameClock } from './frame-clock'
+import { KeyedFrames } from './keyed-frames'
 import { labelRoom } from './labels'
 import { MomentTrack, type Report } from './moment-track'
 import { NarrationScript } from './narration-script'
 import { SceneSpeech, type SceneSpeechData } from './narration-track'
 import type { Action, Beat, Shot, Words } from './production'
 import type { Rectangle } from './rectangle'
-import type { AttentionMoment, CameraMove, CutShot, PlacedLabel, ScenePlan } from './scene-plan'
+import type { AttentionMoment, CameraMove, CutShot, Moment, PlacedLabel, ScenePlan, Travelling } from './scene-plan'
 import { ShotCast } from './shot-cast'
 import { pictureArea, type Style } from './style'
 
@@ -30,7 +33,7 @@ export interface CompilingContext {
   readonly report: Report
 }
 
-/** Turns one declared shot into frames, control tracks and camera moves. The voice is the clock. */
+/** Turns one declared shot into a value for everything that moves, on every frame. The voice is the clock. */
 export class ShotCompiler {
   private readonly style: Style
   private readonly words: Words
@@ -62,7 +65,7 @@ export class ShotCompiler {
   }
 
   compile(startFrame: number): CutShot {
-    const { shot } = this
+    const { shot, spoken, speechFrame } = this
     this.travel({ frame: 0, length: 1, ...shot.camera })
     this.cast.requireAnchor(this.cast.lead)
     for (const beat of shot.beats) this.play(beat)
@@ -72,8 +75,8 @@ export class ShotCompiler {
       startFrame,
       scene,
       labels: this.labels.map((label) => ({ ...label, endFrame: Math.min(label.endFrame, scene.durationInFrames) })),
-      speech: this.spoken,
-      speechFrame: this.speechFrame,
+      speech: spoken && { text: spoken.text, audioFile: spoken.audioFile, startFrame: speechFrame },
+      captions: spoken && layOutCaptions(spoken, speechFrame / scene.fps, this.style),
       allow: shot.allow ?? [],
       activity: [
         ...this.controls.moves,
@@ -88,18 +91,26 @@ export class ShotCompiler {
     const { fps, width, height } = style.format
     const attention = this.attentionFromTheStart()
     const targets = [...camera.all, ...attention].map(({ on }) => on)
+    const durationInFrames = this.duration()
+    const frames = new KeyedFrames(durationInFrames)
+    const travelling = <M extends Moment>(moment: M, index: number): Travelling<M> => ({
+      ...moment,
+      progress: index === 0 ? frames.track(() => 1) : frames.progress(moment, settle),
+    })
     return {
       id: shot.id,
       fps,
-      durationInFrames: this.duration(),
+      durationInFrames,
       size: { width, height },
       pictureArea: this.clearedArea(),
       set: this.cast.resolveSet(),
       cast: this.cast.resolveMembers(),
       stageFor: this.cast.lead,
-      drivers: this.controls.toPlan(),
-      camera: camera.all,
-      attention,
+      firstKey: frames.first,
+      controls: this.controls.play(frames),
+      camera: camera.all.map(travelling),
+      attention: attention.map(travelling),
+      elapsed: frames.elapsed(),
       watch: [...new Set([...targets, ...this.labels.map(({ target }) => target)])],
     }
   }

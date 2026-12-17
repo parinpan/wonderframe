@@ -37,6 +37,31 @@ export function escapingImports(files: readonly TextFile[]): string[] {
   })
 }
 
+/** What may be called in the engine by what only plays its values. None of it decides a picture. */
+const HELPERS = ['plateName', 'SurveySchema', 'ResourceSchema']
+const CORE = /^.*@wonderframe\/core.*$/gm
+const TYPES_ONLY = /^(import|export) type /
+const NAMED_IMPORT = /^import \{([^}]*)\} from '@wonderframe\/core'$/
+
+/**
+ * Engine code called by what only draws. A change to it could alter a film that its lock says is the same.
+ * Any other way of reaching the engine, such as importing all of it under one name, counts as calling everything.
+ */
+export function thinkingWhileDrawing(files: readonly TextFile[]): string[] {
+  return files.flatMap(({ path, text }) => {
+    const joined = text.replace(/\{[^{}]*\}/g, (names) => names.replace(/\s+/g, ' '))
+    const guilty = (joined.match(CORE) ?? [])
+      .filter((statement) => !TYPES_ONLY.test(statement))
+      .filter((statement) => {
+        const names = NAMED_IMPORT.exec(statement)?.[1]
+          ?.split(',')
+          .map((name) => name.trim())
+        return !names?.every((name) => name === '' || name.startsWith('type ') || HELPERS.includes(name))
+      })
+    return guilty.map((statement) => `${path}: ${statement}`)
+  })
+}
+
 /** Python in an asset pack or a look that imports anything of ours besides the renderer's engine and itself. */
 export function foreignPython(files: readonly TextFile[], ours: ReadonlySet<string>): string[] {
   return files.flatMap(({ path, text }) => {

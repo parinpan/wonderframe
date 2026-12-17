@@ -1,4 +1,4 @@
-import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ExtensionContext, FilmIngredients, Narrator, Project } from '@wonderframe/core'
@@ -37,6 +37,8 @@ describe('the engine makes a film from nothing but a project and its choices', (
     expect(rendered).toEqual(['boil draft 37', 'wait draft 50'])
     const [film] = received
     expect(film?.cut.shots.map(({ speech }) => speech?.text ?? null)).toEqual(['Lift the lid.', null])
+    expect(film?.labels.boil?.map(({ lines }) => lines)).toEqual([['The lid']])
+    expect(film?.labels.wait).toEqual([])
     expect(film?.style).toMatchObject({ id: 'test', format: { id: 'square' } })
     expect(film?.style).not.toHaveProperty('looks')
   })
@@ -56,6 +58,27 @@ describe('the engine makes a film from nothing but a project and its choices', (
     await expect((await studioFor()).survey()).resolves.toBeDefined()
     const strict = { id: 'strict', examine: async () => ['boil: no kettle is this quiet'] }
     await expect((await studioFor({ reviews: [strict] })).survey()).rejects.toThrow(/no kettle is this quiet/)
+  })
+
+  test('a film that fails halfway leaves the last good one alone, and nothing beside it', async () => {
+    const standIn = compositor()
+    const failing = {
+      ...standIn,
+      start: (context: ExtensionContext) => ({
+        ...standIn.start(context),
+        prepare: async () => {
+          const halfway = async (file: string) => {
+            await writeFile(file, 'half a fi')
+            throw new Error('the disk is full')
+          }
+          return { video: halfway, still: halfway, storyboard: halfway }
+        },
+      }),
+    }
+    await (await studioFor()).film('draft')
+    await expect((await studioFor({ compositor: failing })).film('draft')).rejects.toThrow('the disk is full')
+    expect(await readFile(join(scratch, 'out/tea-draft.mp4'), 'utf8')).toBe('a picture')
+    expect((await readdir(join(scratch, 'out'))).sort()).toEqual(['.unfinished', 'tea-draft.mp4'])
   })
 
   test('what an extension leaves out is refused plainly', async () => {
@@ -172,7 +195,7 @@ test('jobs are timed in a cache of their own, and one changed word reaches the p
   // A second empty folder, or a "cold" storyboard would find its survey already made.
   expect(folders.size).toBe(2)
   for (const folder of folders) {
-    expect(folder).toContain(join(cacheFolder, 'timing-'))
+    expect(folder).toContain(join(cacheFolder, 'timings'))
     await expect(access(folder)).rejects.toThrow()
   }
 })

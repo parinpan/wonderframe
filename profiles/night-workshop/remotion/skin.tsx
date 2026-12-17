@@ -13,12 +13,20 @@ const CAPTIONS: CaptionLook = {
   enterSeconds: 0.22,
   lingerSeconds: 0.45,
   leaveSeconds: 0.18,
+  lightsBeforeSeconds: 0.06,
+  litAfterSeconds: 0.08,
   risePx: 14,
   waitingOpacity: 0.5,
   shadeOpacity: 0.62,
   letterSpacing: '-0.022em',
 }
-const LEADERS: LeaderLook = { linePx: 4, dotPx: 8, letterSpacing: '-0.01em' }
+const LEADERS: LeaderLook = {
+  enterSeconds: 0.3,
+  leaveSeconds: 0.23,
+  linePx: 4,
+  dotPx: 8,
+  letterSpacing: '-0.01em',
+}
 const FILM: FilmStockLook = { grain: 0.22, vignette: 0.34 }
 
 /** Words lit like everything else: cream on night blue, with lamp orange for what is being said. */

@@ -1,4 +1,4 @@
-import type { Rectangle } from './rectangle'
+import type { Edges, Rectangle } from './rectangle'
 import type { CutShot, PlacedLabel } from './scene-plan'
 import type { Style } from './style'
 import type { Survey } from './survey'
@@ -6,21 +6,25 @@ import type { Survey } from './survey'
 export interface LabelBox extends Rectangle {
   readonly label: PlacedLabel
   readonly lines: readonly string[]
+  /** Where the thing it names is, on each frame the label shows. Null when it is behind the camera. */
+  readonly subject: readonly (Edges | null)[]
 }
 
 type LabelType = Style['type']['labels']
 
-/** Where each label sits. The film and the checks share this, so what is checked is what is drawn. */
+/** Where each label sits, and what it points at. Checks and films both use this, so what is checked is what is drawn. */
 export function layOutLabels(shot: CutShot, survey: Survey, style: Style): LabelBox[] {
   const type = style.type.labels
   return shot.labels.flatMap((label) => {
+    const seen = survey.anchors[label.target] ?? []
     const middle = Math.floor((label.startFrame + Math.min(label.endFrame, shot.scene.durationInFrames - 1)) / 2)
-    const anchor = survey.anchors[label.target]?.[middle]
+    const anchor = seen[middle]
     if (!anchor) return []
     const lines = wrapLabel(label.text, type)
     const size = sizeOf(lines, type)
     const beside = placeBeside(anchor, label.side, size, type.gapPx)
-    return [{ label, lines, ...size, ...slideIntoView(beside, label.side, size, style.format.safeArea) }]
+    const subject = seen.slice(label.startFrame, label.endFrame)
+    return [{ label, lines, subject, ...size, ...slideIntoView(beside, label.side, size, style.format.safeArea) }]
   })
 }
 

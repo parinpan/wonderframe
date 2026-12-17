@@ -1,13 +1,18 @@
 """Catches files a shot read without declaring them, which would make its cache key a lie."""
 
+import re
 import sys
 from collections.abc import Iterable
 from pathlib import Path
 
 import bpy
 
-# What comes with the computer or with Blender. The key covers Blender by its version.
-SYSTEM = tuple(Path(name) for name in ("/System", "/Library", "/usr", "/lib", "/etc", "/dev", "/proc", "C:/Windows"))
+# What comes with the computer or with Blender, and changes only when they do. The key covers Blender by its build,
+# and every run starts with an empty folder for Blender's own settings.
+SYSTEM = tuple(Path(name) for name in ("/System", "/usr/lib", "/usr/share", "/lib", "/dev", "/proc", "C:/Windows"))
+# Importers read files where nothing can watch them, so only the engine may call one.
+UNWATCHED = re.compile(r"\bops\.(\w+\.\w*import|import_)\w*")
+ENGINE = Path(__file__).resolve().parent
 
 
 class Ledger:
@@ -25,6 +30,9 @@ class Ledger:
         undeclared = sorted(str(path) for path in self._files_used() - self.declared)
         if undeclared:
             raise RuntimeError("files used but not declared: " + ", ".join(undeclared))
+        importers = sorted(str(path) for path in self.declared if _calls_importer(path))
+        if importers:
+            raise RuntimeError("Blender's importers read files that cannot be watched: " + ", ".join(importers))
 
     def _files_used(self) -> set[Path]:
         # Bytecode stands for a source file that is already counted.
@@ -34,7 +42,8 @@ class Ledger:
     def _used_names(self) -> set[str]:
         modules = {module.__file__ for module in list(sys.modules.values()) if getattr(module, "__file__", None)}
         data = bpy.data
-        linked = (data.images, data.libraries, data.fonts, data.sounds, data.volumes, data.cache_files)
+        files = (data.images, data.libraries, data.fonts, data.sounds, data.volumes, data.cache_files)
+        linked = (*files, data.movieclips, data.texts)
         loaded = {bpy.path.abspath(block.filepath) for blocks in linked for block in blocks if block.filepath}
         return self.opened | modules | loaded
 
@@ -44,3 +53,7 @@ class Ledger:
         name, mode, *_ = arguments
         if isinstance(name, str) and "r" in (mode or "r"):
             self.opened.add(name)
+
+
+def _calls_importer(path: Path) -> bool:
+    return path.suffix == ".py" and ENGINE not in path.parents and bool(UNWATCHED.search(path.read_text()))

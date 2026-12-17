@@ -1,12 +1,13 @@
-import { randomUUID } from 'node:crypto'
-import { mkdir, rename, rm } from 'node:fs/promises'
+import { rename } from 'node:fs/promises'
 import { join } from 'node:path'
+import { WorkFolder } from '@wonderframe/cache'
 import {
   type Catalogue,
   type CompositorSession,
   type Cut,
   type CutShot,
   fitProfile,
+  layOutLabels,
   type PreparedFilm,
   ProductionCompiler,
   type Project,
@@ -49,6 +50,7 @@ export class Studio {
   private readonly style: Style
   private readonly renderer: RenderSession
   private readonly compositor: CompositorSession
+  private drafts: Promise<WorkFolder> | undefined
 
   constructor(
     private readonly folder: ProjectFolder,
@@ -205,22 +207,23 @@ export class Studio {
     }
     const { style, folder } = this
     const name = `${style.id}-${quality}`
-    return this.compositor.prepare({ name, cut, surveys, style, plateFolders, projectPath: folder.path })
+    const labels = Object.fromEntries(
+      cut.shots.map((shot, index) => {
+        const survey = surveys[index]
+        return [shot.scene.id, survey ? layOutLabels(shot, survey, style) : []]
+      }),
+    )
+    return this.compositor.prepare({ name, cut, labels, style, plateFolders, projectPath: folder.path })
   }
 
-  /** Written under another name first, so that a finished file is never replaced by half of one. */
+  /** Written elsewhere on the same disk first, so that a finished file is never replaced by half of one. */
   private async deliver(name: string, write: (file: string) => Promise<void>): Promise<string> {
     const { outputFolder } = this.places
-    await mkdir(outputFolder, { recursive: true })
-    const unfinished = join(outputFolder, `unfinished-${randomUUID()}-${name}`)
+    this.drafts ??= WorkFolder.create(join(outputFolder, '.unfinished'))
+    const draft = join(await (await this.drafts).folder('delivery'), name)
     const file = join(outputFolder, name)
-    try {
-      await write(unfinished)
-      await rename(unfinished, file)
-    } catch (error) {
-      await rm(unfinished, { force: true })
-      throw error
-    }
+    await write(draft)
+    await rename(draft, file)
     return file
   }
 }

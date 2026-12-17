@@ -11,7 +11,7 @@ const held = new Set<ProcessLock>()
  * Held by one process at a time. The operating system lets go when that process ends, however it ends,
  * so nothing is ever left locked by a crash. SQLite is only here for its locking; nothing is stored.
  *
- * Some network drives do not lock. There two commands may make the same thing twice, but never a wrong one.
+ * Only on a local disk: on a drive that cannot lock, SQLite leaves a file that outlives a crash.
  */
 export class ProcessLock {
   private constructor(private readonly database: DatabaseSync) {}

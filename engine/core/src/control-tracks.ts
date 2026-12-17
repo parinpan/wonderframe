@@ -1,7 +1,9 @@
 import type { Driver } from './catalogue'
+import { CURVES } from './curves'
 import type { FrameClock } from './frame-clock'
+import type { KeyedFrames } from './keyed-frames'
 import { MomentTrack, type Report } from './moment-track'
-import type { DriverMove, DriverTrack } from './scene-plan'
+import type { DriverMove, Track as Values } from './scene-plan'
 import { type ShotCast, splitTarget } from './shot-cast'
 
 interface Track {
@@ -61,14 +63,15 @@ export class ControlTracks {
     })
   }
 
-  /** Grouped the way a scene plan wants them: cast member, then control. */
-  toPlan(): Record<string, Record<string, DriverTrack>> {
-    const plan: Record<string, Record<string, DriverTrack>> = {}
+  /** Where every control stands on every keyed frame, grouped by cast member. */
+  play(frames: KeyedFrames): Record<string, Record<string, Values>> {
+    const played: Record<string, Record<string, Values>> = {}
     for (const [target, { start, moves }] of this.tracks) {
       const [alias, name] = splitTarget(target)
-      plan[alias] = { ...plan[alias], [name]: { start, moves: moves.all } }
+      const travelled = (frame: number) => moves.all.reduce((sum, move) => sum + distanceAt(move, frame), 0)
+      played[alias] = { ...played[alias], [name]: frames.track((frame) => start + travelled(frame)) }
     }
-    return plan
+    return played
   }
 
   private find(target: string): Track | undefined {
@@ -83,4 +86,9 @@ export class ControlTracks {
     this.report(`"${target}" has no position "${position}"; it has ${Object.keys(positions).join(', ')}`)
     return 0
   }
+}
+
+/** How much one move has added by a frame. */
+function distanceAt({ frame: start, length, from, to, ease }: DriverMove, frame: number): number {
+  return (to - from) * CURVES[ease]((frame - start) / length)
 }

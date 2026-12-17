@@ -1,5 +1,6 @@
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { WorkFolder } from '@wonderframe/cache'
 import type { Project, Words } from '@wonderframe/core'
 import { ProjectFolder, spokenLines } from './project-folder'
 import { Studio, type StudioPlaces } from './studio'
@@ -16,8 +17,7 @@ const MS_IN_SECOND = 1000
  * one word changed. Works in empty folders of its own, so the project's cache neither helps nor suffers.
  */
 export async function timeJobs(folder: ProjectFolder, project: Project, places: StudioPlaces): Promise<JobTime[]> {
-  await mkdir(places.cacheFolder, { recursive: true })
-  const cacheFolder = await mkdtemp(join(places.cacheFolder, 'timing-'))
+  const cacheFolder = await (await WorkFolder.create(join(places.cacheFolder, 'timings'))).folder('timing')
   const emptyStudio = (name: string, from = folder) => {
     const own = join(cacheFolder, name)
     return new Studio(from, project, { ...places, cacheFolder: own, outputFolder: own })

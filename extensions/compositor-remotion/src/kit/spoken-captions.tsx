@@ -1,6 +1,5 @@
-import { captionArea, SceneSpeech, type SceneSpeechData, type Style } from '@wonderframe/core'
-import { useMemo } from 'react'
-import { Easing, interpolate, useCurrentFrame } from 'remotion'
+import type { Rectangle, Style } from '@wonderframe/core'
+import { Easing, interpolate } from 'remotion'
 import type { CaptionsProps } from '../skin'
 
 const CLAMP = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
@@ -9,6 +8,9 @@ export interface CaptionLook {
   readonly enterSeconds: number
   readonly lingerSeconds: number
   readonly leaveSeconds: number
+  /** A word starts to light this long before it is said, and is fully lit this long after. */
+  readonly lightsBeforeSeconds: number
+  readonly litAfterSeconds: number
   /** How far a phrase rises as it arrives, for the reference picture. */
   readonly risePx: number
   /** Of words not yet said. */
@@ -19,36 +21,22 @@ export interface CaptionLook {
 }
 
 /** A phrase arrives whole, then each word lights as it is spoken. */
-export function SpokenCaptions({ shot, style, look }: CaptionsProps & { look: CaptionLook }) {
-  if (!shot.speech) return null
-  return <Phrase shot={shot} style={style} look={look} data={shot.speech} />
-}
-
-function Phrase({ shot, style, look, data }: CaptionsProps & { look: CaptionLook; data: SceneSpeechData }) {
-  const frame = useCurrentFrame()
-  const speech = useMemo(() => new SceneSpeech(data), [data])
-  const { captions, family } = style.type
-  const { longestPhrase: longest, shortestPhrase: shortest } = captions
-  const seconds = (frame - shot.speechFrame) / shot.scene.fps
+export function SpokenCaptions({ captions, style, frame, look }: CaptionsProps & { look: CaptionLook }) {
+  const { area, phrases } = captions
+  const seconds = frame / style.format.fps
   const half = look.enterSeconds / 2
-  const phrase = speech
-    .captionPhrases({ longest, shortest })
-    .findLast(({ startSeconds }) => startSeconds - half <= seconds)
-  if (!phrase || seconds > phrase.endSeconds + look.lingerSeconds) return null
+  const phrase = phrases.findLast(({ startSeconds }) => startSeconds - half <= seconds)
+  const gone = (phrase?.endSeconds ?? 0) + look.lingerSeconds
+  if (!phrase || seconds > gone) return null
 
-  const { colour } = style
-  const area = captionArea(style)
-  const gone = phrase.endSeconds + look.lingerSeconds
+  const { colour, type } = style
   const entrance = [phrase.startSeconds - half, phrase.startSeconds + half]
   const arrival = interpolate(seconds, entrance, [0, 1], { ...CLAMP, easing: Easing.out(Easing.cubic) })
   const presence = arrival * interpolate(seconds, [gone - look.leaveSeconds, gone], [1, 0], CLAMP)
-  const words = speech
-    .words()
-    .filter(({ startSeconds }) => startSeconds >= phrase.startSeconds && startSeconds < phrase.endSeconds)
 
   return (
     <>
-      <Shade style={style} opacity={presence * look.shadeOpacity} />
+      <Shade area={area} style={style} opacity={presence * look.shadeOpacity} />
       <div
         style={{
           position: 'absolute',
@@ -57,10 +45,10 @@ function Phrase({ shot, style, look, data }: CaptionsProps & { look: CaptionLook
           width: area.width,
           textAlign: 'center',
           textWrap: 'balance',
-          fontFamily: `"${family}"`,
-          fontSize: captions.px,
-          fontWeight: captions.weight,
-          lineHeight: captions.lineHeight,
+          fontFamily: `"${type.family}"`,
+          fontSize: type.captions.px,
+          fontWeight: type.captions.weight,
+          lineHeight: type.captions.lineHeight,
           letterSpacing: look.letterSpacing,
           color: colour.paper,
           opacity: presence,
@@ -68,9 +56,10 @@ function Phrase({ shot, style, look, data }: CaptionsProps & { look: CaptionLook
           textShadow: `0 2px 22px ${colour.ink}cc, 0 1px 3px ${colour.ink}`,
         }}
       >
-        {words.map(({ text, startSeconds }, index) => {
-          const spoken = interpolate(seconds, [startSeconds - 0.06, startSeconds + 0.08], [0, 1], CLAMP)
-          const isLast = index === words.length - 1
+        {phrase.words.map(({ text, startSeconds }, index) => {
+          const lighting = [startSeconds - look.lightsBeforeSeconds, startSeconds + look.litAfterSeconds]
+          const spoken = interpolate(seconds, lighting, [0, 1], CLAMP)
+          const isLast = index === phrase.words.length - 1
           return (
             <span key={startSeconds} style={{ opacity: look.waitingOpacity + (1 - look.waitingOpacity) * spoken }}>
               {isLast ? withoutHangingPause(text) : text}{' '}
@@ -83,8 +72,7 @@ function Phrase({ shot, style, look, data }: CaptionsProps & { look: CaptionLook
 }
 
 /** A soft shade behind the words, so they stay readable over bright metal or snow. */
-function Shade({ style, opacity }: { style: Style; opacity: number }) {
-  const { top, height } = captionArea(style)
+function Shade({ area: { top, height }, style, opacity }: { area: Rectangle; style: Style; opacity: number }) {
   return (
     <div
       style={{

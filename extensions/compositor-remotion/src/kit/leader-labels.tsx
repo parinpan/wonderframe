@@ -1,16 +1,15 @@
-import { type Edges, type LabelBox, layOutLabels, type Style } from '@wonderframe/core'
-import { useMemo } from 'react'
+import type { Edges, LabelBox, Style } from '@wonderframe/core'
 import { Easing, interpolate } from 'remotion'
 import type { LabelsProps } from '../skin'
 
-const ENTER_FRAMES = 9
-const LEAVE_FRAMES = 7
 const LEADER_GAP_PX = 12
 const CLAMP = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
 const TEXT_ALIGN = { left: 'right', right: 'left', above: 'center', below: 'center' } as const
 
 /** Sizes are for the reference picture. */
 export interface LeaderLook {
+  readonly enterSeconds: number
+  readonly leaveSeconds: number
   readonly linePx: number
   readonly dotPx: number
   readonly letterSpacing: string
@@ -18,37 +17,38 @@ export interface LeaderLook {
 
 interface LabelProps {
   readonly box: LabelBox
-  readonly anchor: Edges
+  /** Where the thing it names is on this frame. */
+  readonly subject: Edges
   readonly style: Style
   readonly look: LeaderLook
   readonly frame: number
 }
 
 /** Words beside a thing, tied to it by a thin line that follows it. */
-export function LeaderLabels({ shot, survey, style, frame, look }: LabelsProps & { look: LeaderLook }) {
-  const boxes = useMemo(() => layOutLabels(shot, survey, style), [shot, survey, style])
-  return boxes.map((box) => {
-    const { target, text, startFrame, endFrame } = box.label
-    const anchor = survey.anchors[target]?.[frame]
-    const isShowing = frame >= startFrame && frame < endFrame
-    if (!(isShowing && anchor)) return null
+export function LeaderLabels({ labels, style, frame, look }: LabelsProps & { look: LeaderLook }) {
+  return labels.map((box) => {
+    const { target, text, startFrame } = box.label
+    const subject = box.subject[frame - startFrame]
+    if (!subject) return null
     const key = `${target} ${text} ${startFrame}`
-    return <Label key={key} box={box} anchor={anchor} style={style} look={look} frame={frame} />
+    return <Label key={key} box={box} subject={subject} style={style} look={look} frame={frame} />
   })
 }
 
-function Label({ box, anchor, style, look, frame }: LabelProps) {
+function Label({ box, subject, style, look, frame }: LabelProps) {
   const { label, lines, left, top, width, height } = box
   const { startFrame, endFrame, side } = label
-  const { type, colour } = style
-  const arrival = interpolate(frame, [startFrame, startFrame + ENTER_FRAMES], [0, 1], {
+  const { type, colour, format } = style
+  const entering = Math.round(look.enterSeconds * format.fps)
+  const leaving = Math.round(look.leaveSeconds * format.fps)
+  const arrival = interpolate(frame, [startFrame, startFrame + entering], [0, 1], {
     ...CLAMP,
     easing: Easing.out(Easing.cubic),
   })
-  const leaving = interpolate(frame, [endFrame - LEAVE_FRAMES, endFrame], [1, 0], CLAMP)
+  const departure = interpolate(frame, [endFrame - leaving, endFrame], [1, 0], CLAMP)
   return (
-    <div style={{ position: 'absolute', inset: 0, opacity: arrival * leaving }}>
-      <Leader box={box} anchor={anchor} style={style} look={look} arrival={arrival} />
+    <div style={{ position: 'absolute', inset: 0, opacity: arrival * departure }}>
+      <Leader box={box} subject={subject} style={style} look={look} arrival={arrival} />
       <div
         style={{
           position: 'absolute',
@@ -74,9 +74,9 @@ function Label({ box, anchor, style, look, frame }: LabelProps) {
 }
 
 /** The line from a label to what it names, ending in a dot. */
-function Leader({ box, anchor, style, look, arrival }: Omit<LabelProps, 'frame'> & { arrival: number }) {
+function Leader({ box, subject, style, look, arrival }: Omit<LabelProps, 'frame'> & { arrival: number }) {
   const { colour, format, scale } = style
-  const { from, to } = leaderEnds(box, anchor, LEADER_GAP_PX * scale)
+  const { from, to } = leaderEnds(box, subject, LEADER_GAP_PX * scale)
   return (
     <svg
       width={format.width}

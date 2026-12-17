@@ -18,13 +18,13 @@ export class FactReview {
     ]
   }
 
-  /** Controls that bend the facts when they move, and that the fact sheet does not own up to. */
+  /** Controls that bend the facts when they move, and really do move, and that the fact sheet does not own up to. */
   private undeclared({ scene }: CutShot): string[] {
     const { simplifications } = this.sheet
-    return Object.entries(scene.drivers).flatMap(([alias, tracks]) => {
+    return Object.entries(scene.controls).flatMap(([alias, tracks]) => {
       const drivers = this.catalogue.find(scene.cast[alias]?.id ?? '')?.drivers ?? {}
       return Object.entries(tracks)
-        .filter(([, { moves }]) => moves.length > 0)
+        .filter(([, values]) => values.some((value) => value !== values[0]))
         .map(([name]) => ({ name, declare: drivers[name]?.declare ?? '' }))
         .filter(({ declare }) => declare !== '' && !simplifications.includes(declare))
         .map(({ name, declare }) => `${scene.id}: "${alias}.${name}" bends the facts; declare "${declare}"`)

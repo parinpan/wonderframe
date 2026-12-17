@@ -1,7 +1,8 @@
 import { join } from 'node:path'
+import { removeWorkFolders } from '@wonderframe/cache'
 import { ProjectFolder, Studio } from '@wonderframe/cli'
 import type { Profile } from '@wonderframe/core'
-import { expect, test } from 'vitest'
+import { afterAll, expect, test } from 'vitest'
 import { exists, livingProjects, packages, ROOT } from './repository'
 
 /*
@@ -13,6 +14,7 @@ const RENDERER_TIMEOUT_MS = 180_000
 const BLENDER = process.env.BLENDER_PATH || '/Applications/Blender.app/Contents/MacOS/Blender'
 
 const all = await packages()
+afterAll(removeWorkFolders)
 
 /** Null when the film is clear in this look, otherwise why it is not. */
 async function objection(id: string, profileName: string): Promise<string | null> {

@@ -13,27 +13,35 @@ const RENDERER = join(ROOT, 'extensions/renderer-blender/blender')
 const PARTS = join(ROOT, 'test/proofs/parts')
 const version = '1.0.0'
 
+const FRAMES = 24
+const FIRST_KEY = -1
+
+/** A value for every keyed frame of a movement that begins on one frame and takes a while. */
+function moving(start: number, length: number): number[] {
+  return Array.from({ length: FRAMES + 3 }, (_, index) => {
+    const share = Math.max(0, Math.min(1, (FIRST_KEY + index - start) / length))
+    return share * share * (3 - 2 * share)
+  })
+}
+
 /** An invented shot with everything that has ever depended on order: fur, motion blur and a moving camera. */
 export const FURRY_SHOT: ScenePlan = {
   id: 'hop',
   fps: 30,
-  durationInFrames: 24,
+  durationInFrames: FRAMES,
   size: { width: 540, height: 960 },
   pictureArea: { left: 40, top: 200, width: 460, height: 560 },
   set: { id: 'set.table', version, module: 'fuzzy.table', options: {} },
   cast: { ball: { id: 'thing.ball', version, module: 'fuzzy.ball', options: {} } },
   stageFor: 'ball.whole',
-  drivers: {
-    ball: {
-      spin: { start: 0, moves: [{ frame: 2, length: 14, from: 0, to: 1, ease: 'cruise' }] },
-      hop: { start: 0, moves: [{ frame: 6, length: 9, from: 0, to: 1, ease: 'snap' }] },
-    },
-  },
+  firstKey: FIRST_KEY,
+  controls: { ball: { spin: moving(2, 14), hop: moving(6, 9) } },
   camera: [
-    { frame: 0, length: 0, on: 'ball.whole', framing: 'near' },
-    { frame: 8, length: 12, on: 'ball.whole', framing: 'far' },
+    { frame: 0, length: 1, on: 'ball.whole', framing: 'near', progress: moving(0, 1) },
+    { frame: 8, length: 12, on: 'ball.whole', framing: 'far', progress: moving(8, 12) },
   ],
-  attention: [{ frame: 0, length: 0, on: 'ball.whole' }],
+  attention: [{ frame: 0, length: 1, on: 'ball.whole', progress: moving(0, 1) }],
+  elapsed: moving(FIRST_KEY, FRAMES + 2),
   watch: ['ball.whole'],
 }
 

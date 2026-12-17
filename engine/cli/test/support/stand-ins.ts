@@ -124,7 +124,15 @@ const PRODUCTION = {
       cast: { kettle: { id: 'thing.kettle' } },
       say: 'boil',
       camera: { on: 'kettle.whole', framing: 'any' },
-      beats: [{ cue: 'lid', actions: [{ verb: 'run', target: 'kettle.lid', to: 'off' }] }],
+      beats: [
+        {
+          cue: 'lid',
+          actions: [
+            { verb: 'run', target: 'kettle.lid', to: 'off' },
+            { verb: 'annotate', target: 'kettle.lid', words: 'lid', side: 'above' },
+          ],
+        },
+      ],
     },
     {
       id: 'wait',
@@ -139,7 +147,7 @@ const PRODUCTION = {
 
 const FILES = {
   'production.ts': `export default ${JSON.stringify(PRODUCTION)}`,
-  'words/en.json': JSON.stringify({ boil: 'Lift the {lid}lid.' }),
+  'words/en.json': JSON.stringify({ boil: 'Lift the {lid}lid.', lid: 'The lid' }),
   'assets/models/kettle.txt': 'a kettle',
 }
 

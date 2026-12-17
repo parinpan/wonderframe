@@ -105,6 +105,7 @@ test(
     const codes = await Promise.all(both.map((child) => once(child, 'close')))
     expect(codes.map(([code]) => code)).toEqual([0, 0])
     expect((await madeElsewhere()).length).toBe(20)
+    expect(await readdir(join(path, 'work'))).toEqual([])
   },
   PROCESS_TIMEOUT_MS,
 )
@@ -145,4 +146,10 @@ test('inputs are read once, so an edit afterwards changes nothing', async () => 
   await expect(writeFile(first?.copy ?? '', 'blue')).rejects.toThrow()
   expect(await inputs.take(join(folder, 'nothing.py'))).toBeUndefined()
   await expect(inputs.take('/etc/hosts')).rejects.toThrow('outside')
+})
+
+test('looking for an input that is not there leaves nothing behind', async () => {
+  const inputs = new InputSnapshot(folder, join(folder, 'copies'))
+  expect(await inputs.take(join(folder, 'package/module.py'))).toBeUndefined()
+  await expect(readdir(join(folder, 'copies'))).rejects.toThrow('ENOENT')
 })

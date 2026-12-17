@@ -1,5 +1,6 @@
-import { randomUUID } from 'node:crypto'
-import { mkdir, readdir, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { createHash, randomUUID } from 'node:crypto'
+import { mkdir, readdir, realpath, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join, parse } from 'node:path'
 import { hashOf, isMissing, linkOrCopy } from './files'
 import { ProcessLock } from './process-lock'
@@ -22,17 +23,21 @@ const FILES_AT_ONCE = 16
  *
  * A stored file carries its own hash in its name: `0012-<sha256>.png`. One rename therefore publishes the file
  * and its proof together, so a half-written or damaged file can be told from a good one, and is made again.
- * Nothing here relies on the lock to be right. The lock only saves making something twice.
+ * Nothing here relies on the lock to be right. The lock only saves making something twice. Locks are kept on this
+ * computer, so two computers sharing a cache on a network drive may make the same thing twice, but never a wrong one.
  */
 export class RenderCache {
   private constructor(
     private readonly path: string,
+    private readonly locks: string,
     readonly work: WorkFolder,
   ) {}
 
   static async open(path: string): Promise<RenderCache> {
-    await Promise.all(['entries', 'locks'].map((name) => mkdir(join(path, name), { recursive: true })))
-    return new RenderCache(path, await WorkFolder.create(join(path, 'work')))
+    await mkdir(join(path, 'entries'), { recursive: true })
+    const locks = join(tmpdir(), 'wonderframe-locks', hashOfText(await realpath(path)))
+    await mkdir(locks, { recursive: true })
+    return new RenderCache(path, locks, await WorkFolder.create(join(path, 'work')))
   }
 
   /**
@@ -44,7 +49,7 @@ export class RenderCache {
     let missing = await this.collect(id, wanted, view)
     if (missing.length === 0) return view
 
-    const lock = await ProcessLock.take(join(this.path, 'locks', `${fileName(id)}.lock`), () =>
+    const lock = await ProcessLock.take(join(this.locks, `${fileName(id)}.lock`), () =>
       console.log(`waiting: another command is making ${id.name}`),
     )
     try {
@@ -70,11 +75,12 @@ export class RenderCache {
 
   /** Drops what was used longest ago until this many bytes are left. Never what is being made. */
   async trim(keepBytes: number): Promise<void> {
-    const entries = await Promise.all((await readdir(join(this.path, 'entries'))).map((name) => this.weigh(name)))
+    const found = await readdir(join(this.path, 'entries'), { withFileTypes: true })
+    const entries = await Promise.all(found.filter((entry) => entry.isDirectory()).map(({ name }) => this.weigh(name)))
     let total = entries.reduce((sum, { bytes }) => sum + bytes, 0)
     for (const { name, bytes } of entries.sort((one, other) => one.usedMs - other.usedMs)) {
       if (total <= keepBytes) return
-      const lock = ProcessLock.try(join(this.path, 'locks', `${name}.lock`))
+      const lock = ProcessLock.try(join(this.locks, `${name}.lock`))
       if (!lock) continue
       await rm(join(this.path, 'entries', name), { recursive: true })
       lock.release()
@@ -139,4 +145,8 @@ function storedName(name: string, sha256: string): string {
 
 function fileName({ name, key }: EntryId): string {
   return `${name}-${key}`
+}
+
+function hashOfText(text: string): string {
+  return createHash('sha256').update(text).digest('hex')
 }

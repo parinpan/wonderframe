@@ -27,7 +27,8 @@ export const NarrationTrackSchema = z.strictObject({
 export type SceneSpeechData = z.infer<typeof SceneSpeechSchema>
 export type NarrationTrack = z.infer<typeof NarrationTrackSchema>
 
-export interface CaptionPhrase {
+/** Some words, and when they are said. */
+export interface SpokenText {
   readonly text: string
   readonly startSeconds: number
   readonly endSeconds: number
@@ -74,12 +75,12 @@ export class SceneSpeech {
   }
 
   /** Every spoken word with its timing. Punctuation stays attached. */
-  words(): CaptionPhrase[] {
+  words(): SpokenText[] {
     return Array.from(this.data.text.matchAll(/\S+/g), (word) => this.phrase(word.index, word.index + word[0].length))
   }
 
   /** Breaks where the narrator pauses, then splits long phrases into even lines. */
-  captionPhrases({ longest, shortest }: PhraseLength): CaptionPhrase[] {
+  captionPhrases({ longest, shortest }: PhraseLength): SpokenText[] {
     const words = Array.from(
       this.data.text.matchAll(/\S+/g),
       (word): Span => ({
@@ -101,7 +102,7 @@ export class SceneSpeech {
     return phrases.flatMap((phrase) => evenLines(phrase, longest)).map(({ start, end }) => this.phrase(start, end))
   }
 
-  private phrase(start: number, end: number): CaptionPhrase {
+  private phrase(start: number, end: number): SpokenText {
     return {
       text: this.data.text.slice(start, end),
       startSeconds: this.secondsAt(start),

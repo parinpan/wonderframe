@@ -1,4 +1,5 @@
 import type { Catalogue, Resource } from './catalogue'
+import type { LabelBox } from './labels'
 import type { Profile } from './profile'
 import type { Cut, ScenePlan } from './scene-plan'
 import type { Style } from './style'
@@ -76,7 +77,8 @@ export interface FilmIngredients {
   /** Unique within the project. */
   readonly name: string
   readonly cut: Cut
-  readonly surveys: readonly Survey[]
+  /** Where each shot's labels sit, by shot id. */
+  readonly labels: Readonly<Record<string, readonly LabelBox[]>>
   readonly style: Style
   /** Where each shot's plates are, by shot id. */
   readonly plateFolders: Readonly<Record<string, string>>

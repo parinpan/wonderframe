@@ -1,4 +1,4 @@
-import { type CutShot, type Format, plateName, type Style, type Survey } from '@wonderframe/core'
+import { type CutShot, type Format, type LabelBox, plateName, type Style } from '@wonderframe/core'
 import { AbsoluteFill, Img, staticFile } from 'remotion'
 import type { SkinnedFilmProps } from './film-video'
 import type { Skin } from './skin'
@@ -15,7 +15,7 @@ export function storyboardSize(shots: number, format: Format): { width: number; 
 }
 
 /** One row a shot: plain shapes, the real camera, the real labels, and the words being spoken. */
-export function Storyboard({ cut, surveys, style, plates, skin }: SkinnedFilmProps) {
+export function Storyboard({ cut, labels, style, plates, skin }: SkinnedFilmProps) {
   useTypeface(style.type)
   const { colour, type, format } = style
   return (
@@ -25,8 +25,7 @@ export function Storyboard({ cut, surveys, style, plates, skin }: SkinnedFilmPro
           {boardFrames(shot.scene.durationInFrames).map((frame, column) => (
             <div key={frame} style={{ position: 'absolute', left: column * COLUMN }}>
               <Panel
-                shot={shot}
-                survey={surveys[row]}
+                labels={labels[shot.scene.id] ?? []}
                 style={style}
                 skin={skin}
                 folder={plates[shot.scene.id] ?? ''}
@@ -50,15 +49,14 @@ function rowHeight(format: Format): number {
 }
 
 interface PanelProps {
-  readonly shot: CutShot
-  readonly survey: Survey | undefined
+  readonly labels: readonly LabelBox[]
   readonly style: Style
   readonly skin: Skin
   readonly folder: string
   readonly frame: number
 }
 
-function Panel({ shot, survey, style, skin, folder, frame }: PanelProps) {
+function Panel({ labels, style, skin, folder, frame }: PanelProps) {
   const { width, height, safeArea } = style.format
   return (
     <div style={{ width: PANEL_WIDTH, height: panelHeight(style.format), overflow: 'hidden', borderRadius: 10 }}>
@@ -73,7 +71,7 @@ function Panel({ shot, survey, style, skin, folder, frame }: PanelProps) {
       >
         <Img src={staticFile(`${folder}/${plateName(frame)}`)} style={{ width: '100%', height: '100%' }} />
         <div style={{ position: 'absolute', ...safeArea, border: `3px dashed ${style.colour.paper}`, opacity: 0.45 }} />
-        {survey && <skin.Labels shot={shot} survey={survey} style={style} frame={frame} />}
+        <skin.Labels labels={labels} style={style} frame={frame} />
       </div>
     </div>
   )

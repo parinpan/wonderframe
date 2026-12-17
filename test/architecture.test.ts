@@ -13,11 +13,14 @@ import {
   mentions,
   ownedNames,
   styledAssets,
+  thinkingWhileDrawing,
 } from './rules'
 
 const all = await packages()
 const projects = all.filter(({ layer }) => layer === 'projects')
 const CODE = /\.(ts|tsx|py)$/
+/** A profile could hold its skin anywhere. */
+const DRAWING = /^(extensions\/(compositor|renderer)-|profiles\/).*\.tsx?$/
 const SHARED_CODE = ['engine', 'extensions']
 /** Everything an agent or a person reads as true for every film. */
 const SHARED_WORDS = [
@@ -61,6 +64,12 @@ describe('dependencies point one way', () => {
     expect(files.length).toBeGreaterThan(0)
     expect(foreignPython(files, new Set(['engine', ...packs.flat(), ...looks]))).toEqual([])
   })
+})
+
+test('the engine works out every value, and what draws only plays them', async () => {
+  const drawing = (await textFiles(['extensions', 'profiles'], DRAWING)).filter(({ path }) => !path.includes('/test/'))
+  expect(drawing.length).toBeGreaterThan(8)
+  expect(thinkingWhileDrawing(drawing)).toEqual([])
 })
 
 describe('shared code and documents belong to no film and no look', () => {
@@ -173,6 +182,21 @@ describe('these rules notice what they are for', () => {
     const file = (text: string) => [{ path: 'engine/core/src/a.ts', text }]
     expect(escapingImports(file("import x from '../../cli/src/x'"))).toHaveLength(1)
     expect(escapingImports(file("import x from '../x'"))).toEqual([])
+  })
+
+  test('a skin that lays out its own labels, or an engine helper slipped into a compositor', () => {
+    const file = (text: string) => [{ path: 'profiles/dusk/remotion/skin.tsx', text }]
+    for (const guilty of [
+      "import { layOutLabels, type Style } from '@wonderframe/core'",
+      "import {\n  plateName,\n  layOutLabels,\n} from '@wonderframe/core'",
+      "import * as core from '@wonderframe/core'",
+      "export { layOutLabels } from '@wonderframe/core'",
+      "const { layOutLabels } = await import('@wonderframe/core')",
+    ]) {
+      expect(thinkingWhileDrawing(file(guilty)), guilty).toHaveLength(1)
+    }
+    expect(thinkingWhileDrawing(file("import {\n  plateName,\n  type Style,\n} from '@wonderframe/core'"))).toEqual([])
+    expect(thinkingWhileDrawing(file("import type { Captions } from '@wonderframe/core'"))).toEqual([])
   })
 
   test('an asset that reaches for a look', () => {

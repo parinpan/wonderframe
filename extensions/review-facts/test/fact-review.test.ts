@@ -27,12 +27,11 @@ const gate: Resource = {
   data: [],
   sources: [],
 }
-const moved = { start: 0, moves: [{ frame: 0, length: 1, from: 0, to: 1, ease: 'settle' }] }
 const scene = {
   id: 'one',
   set: { id: 'set.room' },
   cast: { gate: { id: gate.id } },
-  drivers: { gate: { slide: moved } },
+  controls: { gate: { slide: [0, 0.5, 1] } },
 }
 const cut = { shots: [{ scene }] } as unknown as Cut
 
@@ -49,6 +48,14 @@ describe('facts', () => {
       expect.stringContaining('one: no sourced fact'),
       expect.stringContaining('"two"'),
     ])
+  })
+
+  test('a control that stays still bends nothing', () => {
+    const still = { ...scene, controls: { gate: { slide: [1, 1, 1] } } }
+    const bent = { ...gate, drivers: { slide: { ...slide, declare: 'It slides too fast.' } } }
+    const film = { shots: [{ scene: still }] } as unknown as Cut
+    const sheet = { facts: [fact], simplifications: [] }
+    expect(new FactReview(new Catalogue([bent]), sheet).examine(film)).toEqual([])
   })
 
   test('a control that bends the facts must be declared', () => {

@@ -60,7 +60,7 @@ class Cast:
         for frame in self.shot.keyed_frames:
             for alias, tracks in self.shot.controls.items():
                 member = self.members[alias]
-                member.pose(**{name: track.value_at(frame) for name, track in tracks.items()})
+                member.pose(**{name: track.at(frame) for name, track in tracks.items()})
                 for part in member.moving:
                     _key_part(part, frame)
 

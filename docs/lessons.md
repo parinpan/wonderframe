@@ -19,3 +19,10 @@ Mistakes in shared code, and what now catches each. Lessons about one look, tool
 | A shot could end before its camera arrived or its label could be read                                   | Both count towards its length                                                                    |
 | Trying out a refusal by running the real command would have rendered a real film had the refusal failed | Nothing automatic. Test refusals on invented projects; the `wf-develop` skill says so            |
 | Renders took 25 times longer with the laptop lid closed                                                 | Nothing automatic. Use `caffeinate -i`, keep the lid open and plug in                            |
+| An edit during a render stored the wrong picture under a valid key                                      | Renders read private copies; `test/proofs/09-breaking-cache.slow.ts`                             |
+| A colour setting in the shell changed a picture but not its key                                         | Blender starts with a bare environment; `surroundings.test.ts`                                   |
+| A stray `.DS_Store` would have stopped every command a day later                                        | `work-folder.test.ts`                                                                            |
+| A bundle was rebuilt for every command, because it is cached by the path of its entry file              | The entry file names only the skin. `wf bench --jobs` showed it                                  |
+| Values moved between languages were compared only by a script nobody else had                           | A table of old values in `values.test.ts`. Plant mistakes in what moved, not only in what is new |
+| A proof passed only because a full disk happened to have room left                                      | It now frees space first, as a person would                                                      |
+| Two jobs shared the machine, so one looked slower                                                       | Nothing automatic. Time with nothing else running, and repeat in the order new, old, new         |

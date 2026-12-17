@@ -30,6 +30,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@wonderframe/cache": "*",
     "@wonderframe/cli": "*",
     "@wonderframe/core": "*",
     "tsx": "^4.23.16",

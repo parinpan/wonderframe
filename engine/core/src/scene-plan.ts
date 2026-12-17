@@ -1,5 +1,5 @@
+import type { Captions } from './captions'
 import type { Driver } from './catalogue'
-import type { SceneSpeechData } from './narration-track'
 import type { Shot } from './production'
 import type { Rectangle } from './rectangle'
 
@@ -9,15 +9,13 @@ export interface Moment {
   readonly length: number
 }
 
+/** One number for every keyed frame. */
+export type Track = readonly number[]
+
 export interface DriverMove extends Moment {
   readonly from: number
   readonly to: number
   readonly ease: Driver['ease']
-}
-
-export interface DriverTrack {
-  readonly start: number
-  readonly moves: readonly DriverMove[]
 }
 
 export interface AttentionMoment extends Moment {
@@ -29,6 +27,9 @@ export interface CameraMove extends Moment {
   readonly framing: string
 }
 
+/** Something travelling, and the share of the way it has got on each keyed frame. */
+export type Travelling<M extends Moment> = M & { readonly progress: Track }
+
 export interface ResolvedPart {
   readonly id: string
   readonly version: string
@@ -36,7 +37,7 @@ export interface ResolvedPart {
   readonly options: Readonly<Record<string, string>>
 }
 
-/** All a renderer needs to play a shot. Whatever is in here is in the shot's cache key. */
+/** All a renderer needs to play a shot. Every value is worked out, so a renderer has no timing of its own. Whatever is in here is in the shot's cache key. */
 export interface ScenePlan {
   readonly id: string
   readonly fps: number
@@ -47,9 +48,16 @@ export interface ScenePlan {
   readonly cast: Readonly<Record<string, ResolvedPart>>
   /** The anchor the room is lit for, so light stays put when the camera moves in. */
   readonly stageFor: string
-  readonly drivers: Readonly<Record<string, Readonly<Record<string, DriverTrack>>>>
-  readonly camera: readonly CameraMove[]
-  readonly attention: readonly AttentionMoment[]
+  /** The frame that the first value of every track is for. */
+  readonly firstKey: number
+  /** By cast member, then control. */
+  readonly controls: Readonly<Record<string, Readonly<Record<string, Track>>>>
+  /** The shot opens on the first. Each later one starts from wherever the ones before it have got to. */
+  readonly camera: readonly Travelling<CameraMove>[]
+  /** The same, for the viewer's eye. */
+  readonly attention: readonly Travelling<AttentionMoment>[]
+  /** The share of the shot that has passed. */
+  readonly elapsed: Track
   /** Anchors the survey must measure. */
   readonly watch: readonly string[]
 }
@@ -62,13 +70,21 @@ export interface PlacedLabel {
   readonly endFrame: number
 }
 
+/** What is said in a shot, and from which of its frames. */
+export interface Speech {
+  readonly text: string
+  /** Relative to the project's folder; null when nobody has recorded it. */
+  readonly audioFile: string | null
+  readonly startFrame: number
+}
+
 export interface CutShot {
   readonly startFrame: number
   readonly scene: ScenePlan
   readonly labels: readonly PlacedLabel[]
   /** Null when nobody speaks. */
-  readonly speech: SceneSpeechData | null
-  readonly speechFrame: number
+  readonly speech: Speech | null
+  readonly captions: Captions | null
   readonly allow: NonNullable<Shot['allow']>
   /** When something in the scene is changing. */
   readonly activity: readonly Moment[]

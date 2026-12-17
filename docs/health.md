@@ -5,3 +5,4 @@ One line a step, from `npm run health`. A worsening trend is explained in that s
 | date       | engine lines | extension lines | profile lines | contracts | most code in one film | check, s | extensions used once |
 | ---------- | ------------ | --------------- | ------------- | --------- | --------------------- | -------- | -------------------- |
 | 2026-12-17 | 2750         | 2787            | 518           | 16        | 644                   | 3.0      | 3                    |
+| 2026-12-17 | 3281         | 2849            | 530           | 16        | 644                   | 7.9      | 3                    |

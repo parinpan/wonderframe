@@ -8,7 +8,6 @@ from mathutils import Vector
 from .camera import Camera
 from .cast import Cast
 from .look import ProfileLook
-from .motion import settle
 from .shot import Glance, Shot
 
 
@@ -48,5 +47,5 @@ class Stage:
 def _gaze_at(points: list[tuple[Glance, Vector]], frame: int) -> Vector:
     (_, gaze), *later = points
     for glance, point in later:
-        gaze = gaze.lerp(point, settle(frame, glance.frame, glance.length))
+        gaze = gaze.lerp(point, glance.progress.at(frame))
     return gaze

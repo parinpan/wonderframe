@@ -8,7 +8,6 @@ from mathutils import Quaternion, Vector
 
 from .cast import Cast
 from .look import Framing
-from .motion import clamp, settle
 from .shot import CameraMove, Shot
 
 SENSOR_HEIGHT = 36
@@ -68,7 +67,7 @@ class Camera:
     def key(self, frame: int, look_at: Vector, creep: float) -> None:
         """Place the camera on a frame, focused on what the viewer should see."""
         view = self._view_at(frame)
-        share = creep * clamp((frame + 1) / (self.shot.frames + 2))
+        share = creep * self.shot.elapsed.at(frame)
         place = view.place.lerp(look_at, share)
         body, lens = self.body, self.lens
         body.location, body.rotation_quaternion = place, view.turn
@@ -83,7 +82,7 @@ class Camera:
     def _view_at(self, frame: int) -> View:
         (_, view), *later = self.views
         for move, target in later:
-            view = view.towards(target, settle(frame, move.frame, move.length))
+            view = view.towards(target, move.progress.at(frame))
         return view
 
     def _frame_up(self, corners: list[Vector], framing: Framing) -> View:

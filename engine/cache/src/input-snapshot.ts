@@ -1,4 +1,4 @@
-import { chmod, constants, copyFile, mkdir } from 'node:fs/promises'
+import { access, chmod, constants, copyFile, mkdir } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative } from 'node:path'
 import { hashOf, isMissing } from './files'
 
@@ -41,8 +41,10 @@ export class InputSnapshot {
 
   private async copy(file: string): Promise<SnapshotFile | undefined> {
     const copy = this.placeOf(file)
-    await mkdir(dirname(copy), { recursive: true })
     try {
+      // First, so that looking for a file that is not there leaves no empty folder behind.
+      await access(file)
+      await mkdir(dirname(copy), { recursive: true })
       // An instant copy where the system offers one, and an ordinary one elsewhere.
       await copyFile(file, copy, constants.COPYFILE_FICLONE)
     } catch (error) {

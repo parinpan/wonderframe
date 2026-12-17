@@ -12,6 +12,9 @@ const PROGRESS_MARK = 'WF '
 const LINES_KEPT_FOR_ERRORS = 25
 const HEADLESS = ['--background', '--factory-startup', '--quiet', '--python-exit-code', '1', '--python']
 
+/** All that Blender is told of the surroundings. Others, such as a colour configuration, would change a picture unseen. */
+const ENVIRONMENT = ['PATH', 'HOME', 'TMPDIR', 'TMP', 'TEMP', 'SystemRoot']
+
 /** Starts headless Blender, one job at a time, and turns its failures into errors that say why. */
 export class BlenderProcess {
   private knownVersion: Promise<string> | undefined
@@ -21,34 +24,38 @@ export class BlenderProcess {
     readonly entryPoint: string,
   ) {}
 
+  /** Everything Blender says about its build, since two builds may share a version number. */
   version(): Promise<string> {
     this.knownVersion ??= this.askVersion()
     return this.knownVersion
   }
 
   /** `entryPoint` may be a private copy of the usual one. */
-  async run(command: EngineCommand, details: object, entryPoint = this.entryPoint): Promise<void> {
-    const folder = await mkdtemp(join(tmpdir(), 'wonderframe-'))
-    const job = join(folder, 'job.json')
-    try {
+  run(command: EngineCommand, details: object, entryPoint = this.entryPoint): Promise<void> {
+    return inEmptyFolder(async (folder) => {
+      const job = join(folder, 'job.json')
       await writeFile(job, JSON.stringify({ command, ...details }))
-      await this.start([...HEADLESS, entryPoint, '--', job], (line) => {
+      await this.start([...HEADLESS, entryPoint, '--', job], join(folder, 'settings'), (line) => {
         if (line.startsWith(PROGRESS_MARK)) console.log(line.slice(PROGRESS_MARK.length))
       })
-    } finally {
-      await rm(folder, { recursive: true })
-    }
+    })
   }
 
-  private async askVersion(): Promise<string> {
-    const [version = ''] = await this.start(['--version'])
-    return version
+  private askVersion(): Promise<string> {
+    return inEmptyFolder(async (folder) => (await this.start(['--version'], folder)).join('\n'))
   }
 
   /** Resolves with everything Blender said, line by line. */
-  private start(args: readonly string[], onLine: (line: string) => void = () => {}): Promise<string[]> {
+  private start(
+    args: readonly string[],
+    settingsFolder: string,
+    onLine: (line: string) => void = () => {},
+  ): Promise<string[]> {
     return new Promise((resolve, reject) => {
-      const child = spawn(this.blenderPath, args, { stdio: ['ignore', 'pipe', 'pipe'] })
+      const child = spawn(this.blenderPath, args, {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: surroundings(settingsFolder),
+      })
       const said: string[] = []
       for (const stream of [child.stdout, child.stderr]) {
         createInterface({ input: stream }).on('line', (line) => {
@@ -62,5 +69,20 @@ export class BlenderProcess {
         else reject(new Error(`Blender stopped with code ${code}:\n${said.slice(-LINES_KEPT_FOR_ERRORS).join('\n')}`))
       })
     })
+  }
+}
+
+/** The person's own Blender settings and add-ons are replaced by an empty folder: a film may not depend on them. */
+function surroundings(settingsFolder: string): NodeJS.ProcessEnv {
+  const known = Object.entries(process.env).filter(([name]) => ENVIRONMENT.includes(name))
+  return { ...Object.fromEntries(known), BLENDER_USER_RESOURCES: settingsFolder }
+}
+
+async function inEmptyFolder<Result>(work: (folder: string) => Promise<Result>): Promise<Result> {
+  const folder = await mkdtemp(join(tmpdir(), 'wonderframe-'))
+  try {
+    return await work(folder)
+  } finally {
+    await rm(folder, { recursive: true })
   }
 }
