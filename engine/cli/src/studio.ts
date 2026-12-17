@@ -7,6 +7,9 @@ import {
   type CompositorSession,
   type Cut,
   type CutShot,
+  type DrawnLayer,
+  type FilmIngredients,
+  type FilmInProgress,
   type FilmShot,
   filesNeeded,
   fitProfile,
@@ -17,6 +20,7 @@ import {
   layOutTitles,
   type MeasuredPlaces,
   type PreparedFilm,
+  type PreviewWindow,
   type Production,
   ProductionCompiler,
   type Project,
@@ -45,8 +49,7 @@ export interface StudioPlaces {
 
 interface SurveyedCut {
   readonly cut: Cut
-  /** By shot: what a viewer could see of it. */
-  readonly sights: Readonly<Record<string, Sight>>
+  readonly sights: Sights
   readonly surveys: readonly Survey[]
   readonly problems: readonly string[]
 }
@@ -57,6 +60,17 @@ export interface CheckedCut {
   /** Shots that changed since they were last measured, so what the camera sees of them is unknown. */
   readonly unmeasured: readonly string[]
 }
+
+/** A cut, held to every standard as far as that is known. */
+interface JudgedCut extends CheckedCut {
+  readonly sights: Sights
+  readonly problems: readonly string[]
+  /** Worth saying, and no reason to stop. */
+  readonly notes: readonly string[]
+}
+
+/** By shot: what a viewer could see of it, where that was measured. */
+type Sights = Readonly<Record<string, Sight>>
 
 type MeasurePlaces = (shot: CutShot, catalogue: Catalogue) => Promise<MeasuredPlaces | undefined>
 
@@ -111,17 +125,62 @@ export class Studio {
    */
   async check(): Promise<CheckedCut> {
     this.project.narrator?.start({ ...this.places, profile: this.project.profile })
-    const cut = await this.compileWith((shot, assets) => this.layers.places(shot, assets, true))
-    const catalogue = await this.catalogue()
-    const problems = await this.projectReviews(cut, catalogue)
-    const unmeasured: string[] = []
-    for (const shot of cut.shots) {
-      const sight = await this.layers.knownSight(shot, catalogue)
-      if (sight) problems.push(...this.reviewShot(shot, sight))
-      else unmeasured.push(shot.id)
-    }
+    const { cut, unmeasured, problems, notes } = await this.judge(await this.compileFromKept())
+    for (const note of notes) console.log(`- ${note}`)
     refuse(`${this.folder.id} is not ready`, problems)
     return { cut, unmeasured }
+  }
+
+  /** Follows only what was measured before, so it starts nothing. */
+  compileFromKept(): Promise<Cut> {
+    return this.compileWith((shot, catalogue) => this.layers.places(shot, catalogue, true))
+  }
+
+  /** The film with the best pictures that were drawn before, and all that is wrong with it. Draws nothing. */
+  async asItStands(cut: Cut): Promise<FilmInProgress> {
+    const { sights, problems, unmeasured } = await this.judge(cut)
+    const catalogue = await this.catalogue()
+    const film = await this.assemble(cut, sights, 'preview', (shot) => this.layers.keptPictures(shot, catalogue))
+    return {
+      ...film,
+      problems: [
+        ...problems,
+        ...(await this.folder.unvoicedShots(cut)),
+        ...unmeasured.map((id) => `${id} was not measured yet, so its labels are missing`),
+        ...this.artists
+          .filter(({ session }) => !session.kept)
+          .map(({ id }) => `${id} cannot show its work in a preview`),
+      ],
+    }
+  }
+
+  /**
+   * Draws what is missing for a preview, the quickest first: a few pictures of every shot, while they are measured,
+   * then all of it as a draft. Shots that have nothing right to show come before others.
+   */
+  async improve(cut: Cut, stop: AbortSignal): Promise<void> {
+    const catalogue = await this.catalogue()
+    const shots = await this.neediestFirst(cut, catalogue)
+    const drawAll = async (quality: Quality, framesOf: (shot: CutShot) => readonly number[]) => {
+      for (const shot of shots) await this.layers.draw(shot, catalogue, quality, framesOf(shot), stop)
+    }
+    await Promise.all([
+      drawAll('board', ({ durationInFrames }) => this.compositor.boardFrames(durationInFrames)),
+      concurrently(shots, SURVEYS_AT_ONCE, async (shot) => {
+        if (!stop.aborted) await this.layers.survey(shot, catalogue, { isCalibrated: false })
+      }),
+    ])
+    await drawAll('draft', ({ durationInFrames }) => allFrames(durationInFrames))
+  }
+
+  private async neediestFirst({ shots }: Cut, catalogue: Catalogue): Promise<CutShot[]> {
+    const needs = await Promise.all(
+      shots.map(async (shot) => {
+        const layers = await this.layers.keptPictures(shot, catalogue)
+        return layers.some(({ standing }) => standing && !standing.includes('right'))
+      }),
+    )
+    return [...shots.filter((_, index) => needs[index]), ...shots.filter((_, index) => !needs[index])]
   }
 
   /** Compiles, holds the cut to the project's own standards, then looks through the camera without rendering. */
@@ -144,11 +203,10 @@ export class Studio {
     return this.deliver(`${this.folder.id}-${quality}.mp4`, (file) => film.video(file))
   }
 
-  /** Opens the draft in the compositor's own interactive preview. */
-  async preview(): Promise<void> {
-    const film = await this.wholeFilm('draft')
-    if (!film.preview) throw new Error(`${this.project.compositor.id} has no interactive preview`)
-    await film.preview()
+  /** Opens a window in the compositor's own interactive preview. */
+  async openWindow(film: FilmInProgress): Promise<PreviewWindow> {
+    if (!this.compositor.preview) throw new Error(`${this.project.compositor.id} has no interactive preview`)
+    return this.compositor.preview(film)
   }
 
   /** Single frames, numbered within the whole film. */
@@ -230,7 +288,9 @@ export class Studio {
       ...(await this.layers.survey(shot, catalogue, { isCalibrated })),
     }))
     for (const { shot, sight, surveys } of surveyed) {
-      problems.push(...this.reviewShot(shot, sight))
+      const review = this.reviewShot(shot, sight)
+      problems.push(...review.problems)
+      for (const note of review.notes) console.log(`- ${note}`)
       for (const { calibration = [] } of surveys) {
         for (const { frame, anchor, rays, pixels } of calibration) {
           console.log(`- ${shot.id} ${frame} ${anchor}: rays ${rays}, pixels ${pixels}`)
@@ -300,10 +360,28 @@ export class Studio {
     await rename(draft, join(cacheFolder, 'production.schema.json'))
   }
 
-  private reviewShot(shot: CutShot, sight: Sight): string[] {
+  /** Holds a cut to the project's standards, and to clarity wherever it was measured. */
+  private async judge(cut: Cut): Promise<JudgedCut> {
+    const catalogue = await this.catalogue()
+    const problems = await this.projectReviews(cut, catalogue)
+    const notes: string[] = []
+    const unmeasured: string[] = []
+    const sights: Record<string, Sight> = {}
+    for (const shot of cut.shots) {
+      const sight = await this.layers.knownSight(shot, catalogue)
+      if (sight) {
+        sights[shot.id] = sight
+        const review = this.reviewShot(shot, sight)
+        problems.push(...review.problems)
+        notes.push(...review.notes)
+      } else unmeasured.push(shot.id)
+    }
+    return { cut, sights, unmeasured, problems, notes }
+  }
+
+  private reviewShot(shot: CutShot, sight: Sight): Pick<JudgedCut, 'problems' | 'notes'> {
     const { problems, notes } = new SurveyReview(this.style).examine(shot, sight)
-    for (const note of notes) console.log(`- ${note}`)
-    return problems.map(({ check, text }) => `${text} [${check}]`)
+    return { problems: problems.map(({ check, text }) => `${text} [${check}]`), notes }
   }
 
   private async wholeFilm(quality: FilmQuality): Promise<PreparedFilm> {
@@ -318,6 +396,18 @@ export class Studio {
     framesOf: (shot: CutShot) => readonly number[],
   ): Promise<PreparedFilm> {
     const catalogue = await this.catalogue()
+    return this.compositor.prepare(
+      await this.assemble(cut, sights, quality, (shot) => this.layers.draw(shot, catalogue, quality, framesOf(shot))),
+    )
+  }
+
+  /** Puts words, sound and pictures of every shot together, as plain data. */
+  private async assemble(
+    cut: Cut,
+    sights: Sights,
+    name: string,
+    layersOf: (shot: CutShot) => Promise<readonly DrawnLayer[]>,
+  ): Promise<FilmIngredients> {
     const { style, folder } = this
     const shots: FilmShot[] = []
     for (const shot of cut.shots) {
@@ -327,21 +417,21 @@ export class Studio {
         id,
         startFrame,
         durationInFrames,
-        layers: await this.layers.draw(shot, catalogue, quality, framesOf(shot)),
+        layers: await layersOf(shot),
         labels: sight ? layOutLabels(shot, sight, style) : [],
         titles: layOutTitles(shot, style),
         captions,
         speech,
       })
     }
-    return this.compositor.prepare({
-      name: `${style.id}-${quality}`,
+    return {
+      name: `${style.id}-${name}`,
       durationInFrames: cut.durationInFrames,
       shots,
       style,
       players: this.project.players,
       projectPath: folder.path,
-    })
+    }
   }
 
   /** Written elsewhere on the same disk first, so that a finished file is never replaced by half of one. */

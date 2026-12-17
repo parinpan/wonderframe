@@ -176,4 +176,12 @@ Then run `npm run wf resources <project> -- --refresh`.
 
 `npm run wf` lists them. Every one takes a project, and `--profile=<name>` shows it in another look.
 
+### Work with the preview open
+
+`npm run wf preview <project>` opens a window at once, with whatever was drawn before, and draws the rest in the background: first a few storyboard pictures of every shot, then drafts. Every edit to the project's files shows by itself.
+
+A picture that is not the film's own for that moment says so: `out of date`, `not drawn yet: nearest picture` or `no picture yet`. Everything else has the timing, staging and words of the final. Mistakes appear at the bottom, over the last version that worked.
+
+A change to code or to `project.json` needs the preview opened again, and an asset that changed needs `wf resources <project> -- --refresh`. Render only with `wf`: the button in the window would save the marks too.
+
 Rendered pictures live in `.wonderframe/<project>/`, named by a hash of everything that can change them. A render never deletes one.

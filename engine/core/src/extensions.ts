@@ -69,9 +69,25 @@ export interface Renderer {
   start(context: RenderContext): RenderSession
 }
 
-export interface KeptMeasurements {
+/**
+ * How near a picture from before is to what a frame should show: exactly that, another moment of the same shot, the
+ * shot as it was before something changed, or nothing at all.
+ */
+export type Standing = 'right' | 'nearby' | 'old' | 'none'
+
+export interface KeptPictures {
+  /** Each file's name belongs to its contents, so a picture that changed has another name. */
+  readonly source: Source
+  /** For every frame of the shot. */
+  readonly standing: readonly Standing[]
+}
+
+/** What a renderer made before. Asking starts nothing. */
+export interface KeptWork {
   survey(drawing: Drawing, catalogue: Catalogue): Promise<Survey | undefined>
   places(drawing: Drawing, catalogue: Catalogue, targets: readonly string[]): Promise<MeasuredPlaces | undefined>
+  /** The best picture there is for each of this many frames. */
+  pictures(drawing: Drawing, catalogue: Catalogue, frames: number): Promise<KeptPictures>
 }
 
 export interface RenderSession {
@@ -81,10 +97,16 @@ export interface RenderSession {
   survey(drawing: Drawing, catalogue: Catalogue, options: { readonly isCalibrated: boolean }): Promise<Survey>
   /** Optional: where the middle of each of these parts is, for every key of the layer. Needed only to follow something. */
   places?(drawing: Drawing, catalogue: Catalogue, targets: readonly string[]): Promise<MeasuredPlaces>
-  /** Optional: what it measured before for exactly this, without starting anything. */
-  readonly kept?: KeptMeasurements
-  /** Makes whichever of these frames are missing. */
-  draw(drawing: Drawing, catalogue: Catalogue, quality: Quality, frames: readonly number[]): Promise<Source>
+  /** Optional: without it, checks cannot know what was measured, and a preview stays empty until a shot is drawn. */
+  readonly kept?: KeptWork
+  /** Makes whichever of these frames are missing. When it is told to stop, what it finished stays. */
+  draw(
+    drawing: Drawing,
+    catalogue: Catalogue,
+    quality: Quality,
+    frames: readonly number[],
+    stop?: AbortSignal,
+  ): Promise<Source>
   /** Optional: what a frame costs. */
   measure?(drawing: Drawing, quality: Quality, frames: readonly number[]): Promise<FrameCost>
   /** Optional: draws this many frames without stopping, and says whether it slowed or swelled. */
@@ -96,6 +118,8 @@ export interface RenderSession {
 /** A layer with its pictures. */
 export interface DrawnLayer extends Pick<LayerPlan, 'name' | 'area' | 'mask' | 'opacity'> {
   readonly source: Source
+  /** For every frame, and only in a preview. A finished film has nothing to admit. */
+  readonly standing?: readonly Standing[]
 }
 
 export interface FilmShot {
@@ -123,6 +147,12 @@ export interface FilmIngredients {
   readonly projectPath: string
 }
 
+/** A film that is still being made. */
+export interface FilmInProgress extends FilmIngredients {
+  /** What a person should know about it, in plain words. */
+  readonly problems: readonly string[]
+}
+
 /** Puts layers, words and sound together. */
 export interface Compositor {
   readonly id: string
@@ -135,14 +165,21 @@ export interface CompositorSession {
   /** Frames of a shot of this length that a storyboard shows. */
   boardFrames(durationInFrames: number): readonly number[]
   prepare(ingredients: FilmIngredients): Promise<PreparedFilm>
+  /** Optional: opens a window in which a film in progress plays. */
+  preview?(film: FilmInProgress): Promise<PreviewWindow>
+}
+
+export interface PreviewWindow {
+  /** Shows how the film is now, while it goes on playing. */
+  show(film: FilmInProgress): Promise<void>
+  /** Resolves when the person closes it. */
+  readonly closed: Promise<void>
 }
 
 export interface PreparedFilm {
   video(file: string): Promise<void>
   still(file: string, frame: number): Promise<void>
   storyboard(file: string): Promise<void>
-  /** Optional: opens an interactive preview, and resolves when it is closed. */
-  preview?(): Promise<void>
 }
 
 export interface SpeechRequest {

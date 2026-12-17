@@ -3,6 +3,7 @@ import type { Cut, Project } from '@wonderframe/core'
 import { Benchmark } from './benchmark'
 import { Installed } from './installed'
 import { timeJobs } from './job-times'
+import { LivePreview } from './live-preview'
 import { ProjectFolder, spokenLines } from './project-folder'
 import { finishedProjects, isFinished, ProtectedFiles } from './protected-files'
 import { RecordingSession } from './recording-session'
@@ -110,8 +111,8 @@ const COMMANDS: Readonly<Record<string, Command>> = {
   },
   preview: {
     usage: '',
-    summary: "open the draft in the compositor's interactive preview",
-    run: ({ studio }) => studio.preview(),
+    summary: 'open a window that shows the film as it is, follows every edit, and draws what is missing',
+    run: ({ folder, project, places }) => new LivePreview(folder.path, () => new Studio(folder, project, places)).run(),
   },
   final: {
     usage: '',

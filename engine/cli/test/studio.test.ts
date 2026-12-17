@@ -96,7 +96,8 @@ describe('the engine makes a film from nothing but a project and its choices', (
   test('what an extension leaves out is refused plainly', async () => {
     const studio = await studioFor()
     await expect(studio.measure('final')).rejects.toThrow(/stand-in cannot time its frames/)
-    await expect(studio.preview()).rejects.toThrow(/no interactive preview/)
+    const film = await studio.asItStands(await studio.compileFromKept())
+    await expect(studio.openWindow(film)).rejects.toThrow(/no interactive preview/)
     await expect(studio.open('boil')).rejects.toThrow(/cannot save/)
   })
 })
@@ -155,6 +156,7 @@ describe('checking after an edit', () => {
             survey: async (scene, catalogue) =>
               kept ? session.survey(scene, catalogue, { isCalibrated: false }) : undefined,
             places: async () => undefined,
+            pictures: async () => ({ source: { player: 'frames', files: {}, isKept: true, data: null }, standing: [] }),
           },
         }
       },

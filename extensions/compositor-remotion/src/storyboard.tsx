@@ -1,8 +1,9 @@
-import type { FilmShot, Format, Style } from '@wonderframe/core'
+import type { Format, Style } from '@wonderframe/core'
 import { AbsoluteFill } from 'remotion'
 import type { DressedFilmProps } from './film-video'
 import { Layers } from './layers'
 import type { Players } from './player'
+import type { ServedShot } from './served'
 import type { Skin } from './skin'
 import { boardFrames, STORYBOARD_PANELS } from './storyboard-frames'
 import { Titles } from './titles'
@@ -46,14 +47,14 @@ function rowHeight(format: Format): number {
 }
 
 interface PanelProps {
-  readonly shot: FilmShot
+  readonly shot: ServedShot
   readonly style: Style
   readonly skin: Skin
   readonly players: Players
   readonly frame: number
 }
 
-function Panel({ shot: { id, layers, labels, titles }, style, skin, players, frame }: PanelProps) {
+function Panel({ shot: { layers, labels, titles }, style, skin, players, frame }: PanelProps) {
   const { width, height, safeArea } = style.format
   return (
     <div style={{ width: PANEL_WIDTH, height: panelHeight(style.format), overflow: 'hidden', borderRadius: 10 }}>
@@ -66,7 +67,7 @@ function Panel({ shot: { id, layers, labels, titles }, style, skin, players, fra
           transformOrigin: '0 0',
         }}
       >
-        <Layers shot={id} layers={layers} frame={frame} style={style} players={players} />
+        <Layers layers={layers} frame={frame} style={style} players={players} />
         <div style={{ position: 'absolute', ...safeArea, border: `3px dashed ${style.colour.paper}`, opacity: 0.45 }} />
         <skin.Labels labels={labels} style={style} frame={frame} />
         <Titles titles={titles} style={style} frame={frame} skin={skin} />
@@ -76,7 +77,7 @@ function Panel({ shot: { id, layers, labels, titles }, style, skin, players, fra
 }
 
 interface ScriptProps {
-  readonly shot: FilmShot
+  readonly shot: ServedShot
   readonly fps: number
   readonly number: number
   readonly top: number

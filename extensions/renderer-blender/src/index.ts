@@ -2,7 +2,8 @@ import { resolve } from 'node:path'
 import type { Renderer } from '@wonderframe/core'
 import { STAGE } from '@wonderframe/standard'
 import { z } from 'zod'
-import { BlenderRenderer, FRAMES } from './blender-renderer'
+import { BlenderRenderer } from './blender-renderer'
+import { FRAMES } from './kept-pictures'
 
 export { BlenderRenderer } from './blender-renderer'
 

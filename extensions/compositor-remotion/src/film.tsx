@@ -6,6 +6,8 @@ import { OWN_PLAYERS } from './players'
 import type { Skin } from './skin'
 import { Storyboard, storyboardSize } from './storyboard'
 
+export { liveFilmRoot } from './live-film'
+
 /** A Remotion root with one film, in one skin, and its storyboard. The film itself arrives as input props. */
 export function filmRoot(skin: Skin, brought: Players): ComponentType {
   // Written by our own compositor in the same command, so it is what it says.

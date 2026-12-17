@@ -31,13 +31,14 @@ export class BlenderProcess {
   }
 
   /** `entryPoint` may be a private copy of the usual one. */
-  run(command: EngineCommand, details: object, entryPoint = this.entryPoint): Promise<void> {
+  run(command: EngineCommand, details: object, entryPoint = this.entryPoint, stop?: AbortSignal): Promise<void> {
     return inEmptyFolder(async (folder) => {
       const job = join(folder, 'job.json')
       await writeFile(job, JSON.stringify({ command, ...details }))
-      await this.start([...HEADLESS, entryPoint, '--', job], join(folder, 'settings'), (line) => {
+      const say = (line: string) => {
         if (line.startsWith(PROGRESS_MARK)) console.log(line.slice(PROGRESS_MARK.length))
-      })
+      }
+      await this.start([...HEADLESS, entryPoint, '--', job], join(folder, 'settings'), say, stop)
     })
   }
 
@@ -50,12 +51,16 @@ export class BlenderProcess {
     args: readonly string[],
     settingsFolder: string,
     onLine: (line: string) => void = () => {},
+    stop?: AbortSignal,
   ): Promise<string[]> {
     return new Promise((resolve, reject) => {
+      stop?.throwIfAborted()
       const child = spawn(this.blenderPath, args, {
         stdio: ['ignore', 'pipe', 'pipe'],
         env: surroundings(settingsFolder),
       })
+      const kill = () => child.kill()
+      stop?.addEventListener('abort', kill)
       const said: string[] = []
       for (const stream of [child.stdout, child.stderr]) {
         createInterface({ input: stream }).on('line', (line) => {
@@ -67,7 +72,9 @@ export class BlenderProcess {
         reject(new Error(`Blender did not start (${message}); if it is somewhere else, set BLENDER_PATH`)),
       )
       child.once('close', (code) => {
+        stop?.removeEventListener('abort', kill)
         if (code === 0) resolve(said)
+        else if (stop?.aborted) reject(stop.reason)
         else reject(new Error(`Blender stopped with code ${code}:\n${said.slice(-LINES_KEPT_FOR_ERRORS).join('\n')}`))
       })
     })

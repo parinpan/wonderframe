@@ -1,11 +1,11 @@
-import type { DrawnLayer, Mask, Style } from '@wonderframe/core'
+import type { Mask, Style } from '@wonderframe/core'
 import type { CSSProperties } from 'react'
 import { Img, staticFile } from 'remotion'
 import type { Players } from './player'
+import { maskFile, type ServedLayer } from './served'
 
 interface LayersProps {
-  readonly shot: string
-  readonly layers: readonly DrawnLayer[]
+  readonly layers: readonly ServedLayer[]
   /** Within the shot. */
   readonly frame: number
   readonly style: Style
@@ -13,12 +13,12 @@ interface LayersProps {
 }
 
 /** Every layer of one shot on one frame, from back to front. */
-export function Layers({ shot, layers, frame, style, players }: LayersProps) {
-  return layers.map(({ name, area, mask, opacity, source }) => {
+export function Layers({ layers, frame, style, players }: LayersProps) {
+  return layers.map(({ name, folder, area, mask, opacity, source }) => {
     const Player = players[source.player]
     if (!Player) throw new Error(`no player "${source.player}" was bundled`)
     const { width, height } = area
-    const fileAt = (file: string) => staticFile(servedName(shot, name, file))
+    const fileAt = (file: string) => staticFile(`${folder}/${file}`)
     return (
       <div
         key={name}
@@ -35,16 +35,6 @@ export function Layers({ shot, layers, frame, style, players }: LayersProps) {
       </div>
     )
   })
-}
-
-/** What a mask's own picture is called among the files of its layer. Its ending says what it is. */
-export function maskFile(picture: string): string {
-  return `mask${/\.[a-z]+$/.exec(picture)?.[0] ?? ''}`
-}
-
-/** Where a layer's file is, from the served folder. */
-export function servedName(shot: string, layer: string, file: string): string {
-  return `${shot}/${layer}/${file}`
 }
 
 /** A mask is also drawn out of sight, because only an `Img` makes a frame wait until its picture is there. */

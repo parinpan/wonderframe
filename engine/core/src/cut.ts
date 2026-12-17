@@ -131,6 +131,11 @@ export interface Cut {
   readonly shots: readonly CutShot[]
 }
 
+/** What the player `frames` may be told: the file for every frame, or null where there is none. Otherwise each has its own. */
+export interface FramesShown {
+  readonly shown: readonly (string | null)[]
+}
+
 /** The file name every renderer gives a frame, and every compositor looks for. */
 export function plateName(frame: number): string {
   return `${String(frame).padStart(4, '0')}.png`

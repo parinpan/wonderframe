@@ -1,15 +1,18 @@
 import { createHash } from 'node:crypto'
-import { copyFile, mkdir, rename, writeFile } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
-import { linkOrCopy, WorkFolder } from '@wonderframe/cache'
-import type { CompositorSession, FilmIngredients, PreparedFilm } from '@wonderframe/core'
+import { mkdir, rename, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { WorkFolder } from '@wonderframe/cache'
+import type { CompositorSession, FilmIngredients, FilmInProgress, PreparedFilm, PreviewWindow } from '@wonderframe/core'
 import type { FilmProps } from './film-video'
-import { maskFile, servedName } from './layers'
-import { run } from './run'
+import { LiveWindow } from './live-window'
+import { type RemotionCommand, remotion, type StagedFiles } from './run'
+import { serveFilm } from './serving'
 import { boardFrames } from './storyboard-frames'
 
-const PACKAGE = resolve(import.meta.dirname, '..')
 const ENTRY_NAME_LENGTH = 16
+
+/** What the entry file registers: a finished film, or one that changes while it plays. */
+type Root = 'filmRoot' | 'liveFilmRoot'
 
 /** Finishes one project's films in Remotion: the profile's words and film stock over the plates. */
 export class RemotionSession implements CompositorSession {
@@ -26,23 +29,33 @@ export class RemotionSession implements CompositorSession {
   }
 
   async prepare(ingredients: FilmIngredients): Promise<PreparedFilm> {
-    const { name, durationInFrames, shots, style } = ingredients
+    const { stage, served } = await this.stageFor(ingredients)
+    const { durationInFrames, style } = ingredients
+    const props: FilmProps = { durationInFrames, style, shots: await serveFilm(ingredients, served) }
+    const propsFile = join(stage, 'props.json')
+    await writeFile(propsFile, JSON.stringify(props))
+    const entry = await this.entryFile(stage, 'filmRoot', playersFor(ingredients))
+    return new StagedFilm({ entry, propsFile, served })
+  }
+
+  async preview(film: FilmInProgress): Promise<PreviewWindow> {
+    const { stage, served } = await this.stageFor(film)
+    // Every player on offer, because the next edit may need another.
+    const entry = await this.entryFile(stage, 'liveFilmRoot', film.players)
+    return LiveWindow.open(film, { entry, propsFile: join(stage, 'props.json'), served })
+  }
+
+  private async stageFor({ name }: FilmIngredients): Promise<{ stage: string; served: string }> {
     this.stages ??= WorkFolder.create(this.stagesFolder)
     const stage = await (await this.stages).folder(name)
     const served = join(stage, 'public')
     await mkdir(served)
-    await serveAudio(ingredients, served)
-    await serveLayers(ingredients, served)
-
-    const props: FilmProps = { durationInFrames, shots, style }
-    const propsFile = join(stage, 'props.json')
-    await writeFile(propsFile, JSON.stringify(props))
-    return new StagedFilm(served, propsFile, await this.entryFile(stage, playersFor(ingredients)))
+    return { stage, served }
   }
 
   /** Bundling takes seconds and is cached by this file's path, so the same parts always get the same file. */
-  private async entryFile(stage: string, players: FilmIngredients['players']): Promise<string> {
-    const text = entryPoint(this.skinModule, players)
+  private async entryFile(stage: string, root: Root, players: FilmIngredients['players']): Promise<string> {
+    const text = entryPoint(this.skinModule, root, players)
     const name = createHash('sha256').update(text).digest('hex').slice(0, ENTRY_NAME_LENGTH)
     const file = join(this.stagesFolder, '..', `entry-${name}.ts`)
     const draft = join(stage, 'entry.ts')
@@ -59,26 +72,22 @@ function playersFor({ shots, players }: FilmIngredients): FilmIngredients['playe
 }
 
 /** Only what the film uses is named here, so nothing else is ever bundled, and nothing about the film is. */
-function entryPoint(skinModule: string, players: FilmIngredients['players']): string {
+function entryPoint(skinModule: string, root: Root, players: FilmIngredients['players']): string {
   const found = Object.entries(players).sort(([one], [other]) => one.localeCompare(other))
   const imports = found.map(([, file], index) => `import player${index} from ${JSON.stringify(file)}\n`)
   const named = found.map(([name], index) => `${JSON.stringify(name)}: player${index}`)
   return `// Written by the compositor. Do not edit.
-import { filmRoot } from '@wonderframe/compositor-remotion/film'
+import { ${root} } from '@wonderframe/compositor-remotion/film'
 import { registerRoot } from 'remotion'
 import skin from ${JSON.stringify(skinModule)}
 ${imports.join('')}
-registerRoot(filmRoot(skin, { ${named.join(', ')} }))
+registerRoot(${root}(skin, { ${named.join(', ')} }))
 `
 }
 
 /** A film with everything in place, ready to be drawn. */
 class StagedFilm implements PreparedFilm {
-  constructor(
-    private readonly served: string,
-    private readonly propsFile: string,
-    private readonly entry: string,
-  ) {}
+  constructor(private readonly files: StagedFiles) {}
 
   video(file: string): Promise<void> {
     return this.remotion('render', ['film', file])
@@ -92,35 +101,7 @@ class StagedFilm implements PreparedFilm {
     return this.remotion('still', ['storyboard', file])
   }
 
-  preview(): Promise<void> {
-    return this.remotion('studio', [])
+  private remotion(command: RemotionCommand, details: readonly string[]): Promise<void> {
+    return remotion(command, this.files, details)
   }
-
-  private remotion(command: 'render' | 'still' | 'studio', details: readonly string[]): Promise<void> {
-    const given = [`--props=${this.propsFile}`, `--public-dir=${this.served}`, '--log=error']
-    const args = ['remotion', command, this.entry, ...details, ...given]
-    return run('npx', args, PACKAGE)
-  }
-}
-
-async function serveLayers({ shots }: FilmIngredients, served: string): Promise<void> {
-  for (const { id, layers } of shots) {
-    for (const { name, source, mask } of layers) {
-      const folder = join(served, servedName(id, name, ''))
-      for (const [file, from] of Object.entries(source.files)) await serve(from, join(folder, file), source.isKept)
-      if (mask && 'picture' in mask) await serve(mask.picture, join(folder, maskFile(mask.picture)), false)
-    }
-  }
-}
-
-/** A second name for a file that never changes costs no space. Any other is copied, as it is now. */
-async function serve(from: string, to: string, isKept: boolean): Promise<void> {
-  await mkdir(dirname(to), { recursive: true })
-  await (isKept ? linkOrCopy(from, to) : copyFile(from, to))
-}
-
-/** Every voice, from the project's folder. */
-async function serveAudio({ shots, projectPath }: FilmIngredients, served: string): Promise<void> {
-  const files = new Set(shots.flatMap(({ speech }) => speech?.audioFile ?? []))
-  for (const file of files) await serve(join(projectPath, file), join(served, file), false)
 }

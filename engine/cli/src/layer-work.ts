@@ -95,13 +95,34 @@ export class LayerWork {
     return first && { firstKey: first.firstKey, tracks: Object.assign({}, ...found.map(({ tracks }) => tracks)) }
   }
 
-  async draw(shot: CutShot, catalogue: Catalogue, quality: Quality, frames: readonly number[]): Promise<DrawnLayer[]> {
+  async draw(
+    shot: CutShot,
+    catalogue: Catalogue,
+    quality: Quality,
+    frames: readonly number[],
+    stop?: AbortSignal,
+  ): Promise<DrawnLayer[]> {
     const drawn: DrawnLayer[] = []
     for (const layer of shot.layers) {
-      const { name, area, mask, opacity, content } = layer
       const source =
-        content.source ?? (await this.artistOf(layer).session.draw(drawingOf(layer), catalogue, quality, frames))
-      drawn.push({ name, area, mask, opacity, source })
+        layer.content.source ??
+        (await this.artistOf(layer).session.draw(drawingOf(layer), catalogue, quality, frames, stop))
+      drawn.push({ ...shownAs(layer), source })
+    }
+    return drawn
+  }
+
+  /** The same layers with whatever was drawn of them before. Draws nothing. */
+  async keptPictures(shot: CutShot, catalogue: Catalogue): Promise<DrawnLayer[]> {
+    const drawn: DrawnLayer[] = []
+    for (const layer of shot.layers) {
+      const { source } = layer.content
+      if (source) drawn.push({ ...shownAs(layer), source })
+      else {
+        const { kept } = this.artistOf(layer).session
+        const pictures = await kept?.pictures(drawingOf(layer), catalogue, shot.durationInFrames)
+        if (pictures) drawn.push({ ...shownAs(layer), ...pictures })
+      }
     }
     return drawn
   }
@@ -124,6 +145,10 @@ export class LayerWork {
   private ableTo({ kind, renderer }: LayerPlan): readonly Artist[] {
     return this.artists.filter(({ name, draws }) => draws.includes(kind) && (renderer === null || renderer === name))
   }
+}
+
+function shownAs({ name, area, mask, opacity }: LayerPlan): Omit<DrawnLayer, 'source'> {
+  return { name, area, mask, opacity }
 }
 
 export interface Surveyed {

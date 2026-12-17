@@ -22,17 +22,17 @@ Arrows show what may depend on what. Nothing points at a project.
 
 They are in `engine/core/src/extensions.ts`, those for movement in `action.ts`, and those for layers in `layer-kind.ts`.
 
-| Contract     | Job                                      | Optional parts                                       |
-| ------------ | ---------------------------------------- | ---------------------------------------------------- |
-| `Renderer`   | Plans to sources, and surveys            | Measure places for followers, time frames, save shot |
-| `Compositor` | Layers, words and sound to a film        | Interactive preview                                  |
-| `Narrator`   | Text to audio, with a time per letter    |                                                      |
-| `Review`     | A standard that can stop a film          |                                                      |
-| `AssetPack`  | A folder of resources with contracts     |                                                      |
-| `Profile`    | Every creative value, and the `looks`    |                                                      |
-| `Format`     | Picture size, frame rate and safe area   |                                                      |
-| `Verb`       | What an action writes to the score       |                                                      |
-| `LayerKind`  | One kind of picture, from data to source | A pen for its own verbs, files of the film's own     |
+| Contract     | Job                                      | Optional parts                                    |
+| ------------ | ---------------------------------------- | ------------------------------------------------- |
+| `Renderer`   | Plans to sources, and surveys            | What it made before, places to follow, time, save |
+| `Compositor` | Layers, words and sound to a film        | A preview that changes while it plays             |
+| `Narrator`   | Text to audio, with a time per letter    |                                                   |
+| `Review`     | A standard that can stop a film          |                                                   |
+| `AssetPack`  | A folder of resources with contracts     |                                                   |
+| `Profile`    | Every creative value, and the `looks`    |                                                   |
+| `Format`     | Picture size, frame rate and safe area   |                                                   |
+| `Verb`       | What an action writes to the score       |                                                   |
+| `LayerKind`  | One kind of picture, from data to source | A pen for its own verbs, files of the film's own  |
 
 A workflow is an extension made of skills. A project names it in its `CLAUDE.md`.
 

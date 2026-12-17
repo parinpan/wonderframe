@@ -1,14 +1,17 @@
 import { Audio } from '@remotion/media'
-import type { FilmIngredients, FilmShot, Speech, Style } from '@wonderframe/core'
+import type { FilmIngredients, Speech, Style } from '@wonderframe/core'
 import { AbsoluteFill, Sequence, staticFile, useCurrentFrame } from 'remotion'
 import { Layers } from './layers'
 import type { Players } from './player'
+import type { ServedShot } from './served'
 import type { Skin } from './skin'
 import { Titles } from './titles'
 import { useTypeface } from './use-typeface'
 
 /** Everything a film needs, as plain data, so a render can be repeated from its props file. */
-export type FilmProps = Pick<FilmIngredients, 'durationInFrames' | 'shots' | 'style'>
+export interface FilmProps extends Pick<FilmIngredients, 'durationInFrames' | 'style'> {
+  readonly shots: readonly ServedShot[]
+}
 
 export interface DressedFilmProps extends FilmProps {
   readonly skin: Skin
@@ -22,7 +25,7 @@ export function FilmVideo({ shots, style, skin, players }: DressedFilmProps) {
     <AbsoluteFill style={{ backgroundColor: style.colour.ink }}>
       {shots.map(({ id, startFrame, durationInFrames, layers }) => (
         <Sequence key={id} name={id} from={startFrame} durationInFrames={durationInFrames}>
-          <Pictures shot={id} layers={layers} style={style} players={players} />
+          <Pictures layers={layers} style={style} players={players} />
         </Sequence>
       ))}
       <skin.Finish style={style} />
@@ -39,8 +42,7 @@ export function FilmVideo({ shots, style, skin, players }: DressedFilmProps) {
   )
 }
 
-interface PicturesProps extends Pick<FilmShot, 'layers'> {
-  readonly shot: string
+interface PicturesProps extends Pick<ServedShot, 'layers'> {
   readonly style: Style
   readonly players: Players
 }
@@ -50,7 +52,7 @@ function Pictures(props: PicturesProps) {
 }
 
 interface WordsProps {
-  readonly shot: FilmShot
+  readonly shot: ServedShot
   readonly style: Style
   readonly skin: Skin
 }

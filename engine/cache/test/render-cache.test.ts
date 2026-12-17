@@ -75,6 +75,28 @@ test('finding makes nothing, and half an entry is not found', async () => {
   expect(await find([...NAMES, '3.txt'])).toBeUndefined()
 })
 
+test('looking finds whatever is there, reads nothing twice, and passes over what is damaged', async () => {
+  const cache = await RenderCache.open(path)
+  expect([...(await cache.look(ID)).names]).toEqual([])
+  await ask(['0.txt', '1.txt'])
+  await writeFile(await stored('1.txt'), 'this is wrong')
+  const held = await cache.look(ID)
+  expect([...held.names]).toEqual(['0.txt'])
+  expect(await readFile(join(held.folder, '0.txt'), 'utf8')).toBe('this is 0.txt')
+  await ask(NAMES)
+  expect([...(await cache.look(ID)).names].sort()).toEqual(NAMES)
+})
+
+test('every version of a thing can be found again, the last used first', async () => {
+  for (const key of ['a', 'b', 'c']) {
+    await ask(NAMES, { name: 'numbers', key })
+    await pause(20)
+  }
+  await ask(NAMES, { name: 'numbers', key: 'a' })
+  await ask(NAMES, { name: 'numbers-odd', key: 'z' })
+  expect(await (await RenderCache.open(path)).keysOf('numbers')).toEqual(['a', 'c', 'b'])
+})
+
 test('a maker that leaves something out is an error, not a gap', async () => {
   const cache = await RenderCache.open(path)
   await expect(cache.fill(ID, NAMES, async () => undefined)).rejects.toThrow('made without 0.txt, 1.txt, 2.txt')

@@ -12,6 +12,12 @@ export interface EntryId {
   readonly key: string
 }
 
+/** Files of one entry that are here and intact, under their own names in a private folder. */
+export interface Held {
+  readonly folder: string
+  readonly names: ReadonlySet<string>
+}
+
 /** Makes these files and publishes each in the entry's folder under its `storedName`. */
 export type Make = (missing: readonly string[], folder: string) => Promise<void>
 
@@ -27,6 +33,9 @@ const FILES_AT_ONCE = 16
  * computer, so two computers sharing a cache on a network drive may make the same thing twice, but never a wrong one.
  */
 export class RenderCache {
+  /** What was found intact, by entry, so that looking again reads only what is new. */
+  private readonly seen = new Map<string, { readonly folder: string; readonly names: Set<string> }>()
+
   private constructor(
     private readonly path: string,
     private readonly locks: string,
@@ -72,6 +81,31 @@ export class RenderCache {
     return (await this.collect(id, wanted, view)).length === 0 ? view : undefined
   }
 
+  /** Whatever is here of an entry, even half of it. Not counted as use, so that looking keeps nothing from being trimmed. */
+  async look(id: EntryId): Promise<Held> {
+    const entry = fileName(id)
+    const held = this.seen.get(entry) ?? { folder: await this.work.folder('look'), names: new Set<string>() }
+    this.seen.set(entry, held)
+    const stored = await this.stored(id)
+    const unseen = [...stored.keys()].filter((name) => !held.names.has(name))
+    const missing = new Set(await this.linkAll(id, stored, unseen, held.folder))
+    for (const name of unseen) if (!missing.has(name)) held.names.add(name)
+    return held
+  }
+
+  /** Every key that something was kept under, the last used first. */
+  async keysOf(name: string): Promise<string[]> {
+    const entries = join(this.path, 'entries')
+    const keys = (await readdir(entries))
+      .filter((entry) => entry.startsWith(`${name}-`))
+      .map((entry) => entry.slice(name.length + 1))
+      .filter((key) => !key.includes('-'))
+    const used = await Promise.all(
+      keys.map(async (key) => ({ key, ms: (await stat(join(entries, `${name}-${key}`))).mtimeMs })),
+    )
+    return used.sort((one, other) => other.ms - one.ms).map(({ key }) => key)
+  }
+
   /** Publishes one file in an entry's folder, all at once. For makers written in TypeScript. */
   async publish(folder: string, name: string, contents: Uint8Array | string): Promise<void> {
     const partial = join(this.work.path, randomUUID())
@@ -96,14 +130,29 @@ export class RenderCache {
 
   /** Links every wanted file that is here and intact into the view. Returns the rest. */
   private async collect(id: EntryId, wanted: readonly string[], view: string): Promise<string[]> {
-    const folder = this.folderOf(id)
+    const stored = await this.stored(id)
+    if (stored.size > 0) await utimes(this.folderOf(id), new Date(), new Date()).catch(() => undefined)
+    return this.linkAll(id, stored, wanted, view)
+  }
+
+  /** Every file of an entry by its own name. There may be several of one, if two computers made it. */
+  private async stored(id: EntryId): Promise<Map<string, string[]>> {
     const stored = new Map<string, string[]>()
-    for (const file of await readdir(folder).catch(() => [])) {
+    for (const file of await readdir(this.folderOf(id)).catch(() => [])) {
       const { stem, ext = '' } = STORED.exec(file)?.groups ?? {}
       if (stem) stored.set(stem + ext, [...(stored.get(stem + ext) ?? []), file])
     }
-    if (stored.size > 0) await utimes(folder, new Date(), new Date()).catch(() => undefined)
+    return stored
+  }
 
+  /** Returns those that are not there, or not intact. */
+  private async linkAll(
+    id: EntryId,
+    stored: ReadonlyMap<string, readonly string[]>,
+    wanted: readonly string[],
+    view: string,
+  ): Promise<string[]> {
+    const folder = this.folderOf(id)
     const missing: string[] = []
     for (let start = 0; start < wanted.length; start += FILES_AT_ONCE) {
       const some = wanted.slice(start, start + FILES_AT_ONCE)

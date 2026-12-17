@@ -9,7 +9,7 @@ import {
   type Drawing,
   type Endurance,
   type FrameCost,
-  type KeptMeasurements,
+  type KeptWork,
   type MeasuredPlaces,
   plateName,
   type Quality,
@@ -23,6 +23,7 @@ import {
 import { type StagePlan, stagePlanOf } from '@wonderframe/standard'
 import { z } from 'zod'
 import { BlenderProcess, type EngineCommand } from './blender-process'
+import { bestPictures, FRAMES, type Gathered } from './kept-pictures'
 import { EnduranceSchema, PhaseTimesSchema } from './phase-times'
 import { QUALITY } from './quality'
 import { SourceGraph } from './source-graph'
@@ -52,9 +53,9 @@ interface Workshop {
   readonly sources: SourceGraph
 }
 
-/** The player that every compositor brings for numbered pictures. */
-export const FRAMES = 'frames'
 const KEY_LENGTH = 16
+const BEST_FIRST: readonly Quality[] = ['final', 'draft', 'board']
+const VERSIONS_REMEMBERED = 2
 const SURVEY = 'survey.json'
 const PLACES = 'places.json'
 const PlacesSchema = z.record(z.string(), z.array(z.tuple([z.number(), z.number(), z.number()])))
@@ -76,7 +77,13 @@ export class BlenderRenderer implements RenderSession {
   }
 
   /** Renders the missing frames. The compositor is given every frame asked for, each under its usual name. */
-  async draw(drawing: Drawing, catalogue: Catalogue, quality: Quality, frames: readonly number[]): Promise<Source> {
+  async draw(
+    drawing: Drawing,
+    catalogue: Catalogue,
+    quality: Quality,
+    frames: readonly number[],
+    stop?: AbortSignal,
+  ): Promise<Source> {
     const shot = stagePlanOf(drawing)
     const { cache } = await this.workshop()
     const { key, dependencies } = await this.identify('plates', shot, catalogue, quality)
@@ -88,7 +95,7 @@ export class BlenderRenderer implements RenderSession {
         const work = await cache.work.folder('plates')
         const numbers = missing.map((name) => frameOf.get(name))
         const details = { shot, quality: QUALITY[quality], folder, work, frames: numbers }
-        await this.runOnCopies('plates', dependencies, details)
+        await this.runOnCopies('plates', dependencies, details, stop)
       },
     )
     const files = Object.fromEntries([...frameOf.keys()].map((name) => [name, join(kept, name)]))
@@ -122,8 +129,8 @@ export class BlenderRenderer implements RenderSession {
     return readPlaces(found, shot)
   }
 
-  /** The same measurements, if they were made before. */
-  readonly kept: KeptMeasurements = {
+  /** The same, if it was made before. */
+  readonly kept: KeptWork = {
     survey: async (drawing, catalogue) => {
       const shot = stagePlanOf(drawing)
       const found = await this.keptFile('survey', shot, catalogue, 'plain', SURVEY)
@@ -133,6 +140,18 @@ export class BlenderRenderer implements RenderSession {
       const shot = stagePlanOf(drawing)
       const found = await this.keptFile('places', shot, catalogue, targets.join(' '), PLACES)
       return found === undefined ? undefined : readPlaces(found, shot)
+    },
+    pictures: async (drawing, catalogue, frames) => {
+      const shot = stagePlanOf(drawing)
+      const current: Gathered[] = []
+      const before: Gathered[] = []
+      for (const quality of BEST_FIRST) {
+        const name = `${shot.id}-${quality}`
+        const { key } = await this.identify('plates', shot, catalogue, quality)
+        current.push(await this.gathered(name, key))
+        before.push(...(await this.gatheredBefore(name, key)))
+      }
+      return bestPictures(frames, current, before)
     },
   }
 
@@ -167,6 +186,18 @@ export class BlenderRenderer implements RenderSession {
     const hash = createHash('sha256').update(JSON.stringify([variant, settings, shot, await this.process.version()]))
     for (const { name, sha256 } of dependencies) hash.update(`${name} ${sha256}\n`)
     return { key: hash.digest('hex').slice(0, KEY_LENGTH), dependencies }
+  }
+
+  /** The last few versions of a shot that were drawn and are no longer right. */
+  private async gatheredBefore(name: string, key: string): Promise<Gathered[]> {
+    const { cache } = await this.workshop()
+    const others = (await cache.keysOf(name)).filter((other) => other !== key).slice(0, VERSIONS_REMEMBERED)
+    return Promise.all(others.map((other) => this.gathered(name, other)))
+  }
+
+  private async gathered(name: string, key: string): Promise<Gathered> {
+    const { cache } = await this.workshop()
+    return { version: `${name}-${key}`, ...(await cache.look({ name, key })) }
   }
 
   private async keptFile(
@@ -222,6 +253,7 @@ export class BlenderRenderer implements RenderSession {
     command: EngineCommand,
     dependencies: readonly SnapshotFile[],
     details: object,
+    stop?: AbortSignal,
   ): Promise<void> {
     const { inputs } = await this.workshop()
     const job = {
@@ -230,7 +262,7 @@ export class BlenderRenderer implements RenderSession {
       dependencies: dependencies.map(({ copy }) => copy),
       ...details,
     }
-    return this.process.run(command, job, inputs.placeOf(this.process.entryPoint))
+    return this.process.run(command, job, inputs.placeOf(this.process.entryPoint), stop)
   }
 
   /** Runs a command that answers with a file. `folder` is for anything else it needs to write. */

@@ -26,6 +26,7 @@ export {
   type Cut,
   type CutShot,
   type Focus,
+  type FramesShown,
   type KnownParts,
   type LabelRequest,
   type LayerContent,
@@ -49,12 +50,15 @@ export type {
   Endurance,
   ExtensionContext,
   FilmIngredients,
+  FilmInProgress,
   FilmShot,
   FrameCost,
-  KeptMeasurements,
+  KeptPictures,
+  KeptWork,
   Narrator,
   NarratorSession,
   PreparedFilm,
+  PreviewWindow,
   Quality,
   RenderContext,
   Renderer,
@@ -63,6 +67,7 @@ export type {
   ReviewSubject,
   SpeechRequest,
   SpokenAudio,
+  Standing,
 } from './extensions'
 export { type Format, FormatSchema } from './format'
 export type { KeyedFrames } from './keyed-frames'

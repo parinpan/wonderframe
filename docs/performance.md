@@ -21,6 +21,18 @@ The 1 s and 10 s limits are the [usual ones](https://www.nngroup.com/articles/we
 
 Cold (empty cache), warm (nothing changed), after an edit (a word, a control, a colour, an asset), seconds a frame, peak memory and its growth, and response. `wf bench <project>` times frames and keeps the results with the film, `--long=300` draws without stopping, and `--jobs` times whole commands. Results from different machines, or on battery and plugged in, are not comparable.
 
+## The preview
+
+Measured on a film of three shots, plugged in and charging, from saving a file to the window being told. The window looks for news four times a second.
+
+| After                                           | Seconds |
+| ----------------------------------------------- | ------- |
+| Opened with nothing drawn: the page answers     | 2.3     |
+| Opened with nothing drawn: the first 3D picture | 4.5     |
+| A word changed                                  | 0.8     |
+| A mistake in a file                             | 0.1     |
+| A longer line: the first new 3D picture         | 3.8     |
+
 ## An open Blender could be interactive
 
 Measured on one real scene at half size, on battery, with Blender kept open:
