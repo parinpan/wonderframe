@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { Installed, ProjectFolder, Workspace } from '../src'
+import { runCommand } from '../src/commands'
 import { FORMAT, PROFILE } from './support/stand-ins'
 
 /* A workspace on disk with invented parts, because finding them by name is what is being tested. */
@@ -102,6 +103,29 @@ describe('a name is found', () => {
     expect(library.names).toContain('rich-tea/dunk')
     expect((await open()).library.names).not.toContain('rich-tea/dunk')
   })
+})
+
+test('a film of a profile keeps its pictures and its films apart from a project of the same name', async () => {
+  const places = '({ cacheFolder, outputFolder }) { throw new Error([cacheFolder, outputFolder].join()) }'
+  for (const [name, text] of Object.entries(
+    part('extensions/narrator-loud', `export default { id: 'loud', start${places} }`),
+  ))
+    await write(name, text)
+  await write('extensions/compositor-steam/index.ts', "export default { id: 'steam', plays: [], start() {} }")
+  const film = {
+    'project.json': { ...CHOICES, narrator: 'loud' },
+    'production.json': { id: 'black-tea', shots: [{ id: 'one', layers: [], seconds: 1, beats: [] }] },
+    'words/en.json': {},
+  }
+  for (const [name, data] of Object.entries(film)) {
+    await write(`projects/black-tea/${name}`, JSON.stringify(data))
+    await write(`profiles/rich-tea/films/black-tea/${name}`, JSON.stringify(data))
+  }
+  for (const id of ['black-tea', 'rich-tea/black-tea']) {
+    const kept = [join(root, '.wonderframe', id), join(root, 'out', id)].join()
+    const options = { calibrate: false, record: false, jobs: false }
+    await expect(runCommand(['narrate', id], options, new Workspace(root))).rejects.toThrow(new Error(kept))
+  }
 })
 
 describe('a name that leads nowhere is refused', () => {

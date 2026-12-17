@@ -6,6 +6,7 @@ import { pipeline } from 'node:stream/promises'
 import { z } from 'zod'
 import { concurrently } from './concurrently'
 import { exists } from './exists'
+import type { Workspace } from './workspace'
 
 /** What a finished project declares in `protected.json`. The list is in the form `shasum` writes. */
 const DeclarationSchema = z.strictObject({
@@ -48,13 +49,26 @@ export function isFinished(projectPath: string): Promise<boolean> {
   return exists(join(projectPath, DECLARATION))
 }
 
-/** Projects that declare finished work. */
-export async function finishedProjects(projects: string): Promise<string[]> {
-  const entries = await readdir(projects, { withFileTypes: true })
-  const declared = await Promise.all(
-    entries.map(async ({ name }) => ({ name, finished: await isFinished(join(projects, name)) })),
+/** Films that declare finished work, those that profiles keep for themselves among them. */
+export async function finishedProjects(where: Workspace): Promise<string[]> {
+  const shelves = (await foldersIn(where.profiles)).map((profile) => ({
+    folder: join(where.profiles, profile, 'films'),
+    prefix: `${profile}/`,
+  }))
+  const found = await Promise.all(
+    [{ folder: where.projects, prefix: '' }, ...shelves].map(async ({ folder, prefix }) => {
+      const films = await foldersIn(folder)
+      const finished = await Promise.all(films.map((name) => isFinished(join(folder, name))))
+      return films.filter((_, index) => finished[index]).map((name) => `${prefix}${name}`)
+    }),
   )
-  return declared.filter(({ finished }) => finished).map(({ name }) => name)
+  return found.flat()
+}
+
+async function foldersIn(folder: string): Promise<string[]> {
+  if (!(await exists(folder))) return []
+  const entries = await readdir(folder, { withFileTypes: true })
+  return entries.filter((entry) => entry.isDirectory()).map(({ name }) => name)
 }
 
 async function hashOf(file: string): Promise<string | undefined> {

@@ -60,12 +60,12 @@ class Resource:
 
     def build(self, look: Look, options: dict[str, str], worn: dict[str, str]) -> Product:
         """Make it, with each of its surfaces as this look wears it."""
-        wardrobe = look.worn(worn, self.surfaces)
+        wardrobe = look.worn(worn, self.surfaces, self.lamps)
         built = self._model(wardrobe, options) if self.module is None else self._code(wardrobe, options)
         self._compare("parts", self.parts, built.parts)
         self._compare("marks", self.marks, getattr(built, "marks", {}))
         self._compare("controls", self.controls, _controls_of(built))
-        # A wardrobe and its look refuse what nobody promised. With options, one that is missing may belong to another
+        # A wardrobe refuses what nobody promised. With options, one that is missing may belong to another
         # choice, and only whoever builds every one of them can tell.
         if not options:
             self._compare("surfaces", frozenset(self.surfaces), wardrobe.used)

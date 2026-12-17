@@ -103,14 +103,16 @@ export function borrowedMovements(drawing: readonly TextFile[], movements: reado
 
 /**
  * Python of ours that a resource or a look may not import. A resource may use the renderer's engine, itself, its
- * owner's other resources and those of packs its owner declares, never a look. A look may use the engine and itself.
+ * owner's other resources and those of packs its owner declares, never a look. Nor may a check of one use more than
+ * that. A look may use the engine and itself.
  */
 export function foreignPython(files: readonly TextFile[], packages: readonly Package[]): string[] {
   return files.flatMap(({ path, text }) => {
     const [layer = '', folder = '', inside] = path.split('/')
     const { dependencies = [] } = packages.find((each) => each.layer === layer && each.folder === folder) ?? {}
     const owners = [folder, ...dependencies.map((name) => name.replace('@wonderframe/', ''))].map(ownerOf)
-    const mayUse = inside === 'resources' ? ['engine', ...owners.map((owner) => `assets.${owner}`)] : ['engine', 'look']
+    const isAboutThings = inside === 'resources' || inside === 'test'
+    const mayUse = isAboutThings ? ['engine', ...owners.map((owner) => `assets.${owner}`)] : ['engine', 'look']
     return [...text.matchAll(/^[ \t]*(?:from|import)[ \t]+([\w.]+)/gm)]
       .map(([, module = '']) => module)
       .filter((module) => /^(engine|look|assets)\b/.test(module))

@@ -83,6 +83,7 @@ def build(look, trim):
         raise ValueError("a surface is mistaken for another")
     if trim == "painted":
         look.surface("paint")
+        look.lamp("glint", (0, 0, 0), 1, 1)
     return Crate(g.rounded_box("Sides", (-1, -1, 0), (1, 1, 1), 0.05, board))
 `
 
@@ -107,7 +108,7 @@ describe('a resource of somebody new', () => {
     }
   }
 
-  test('may have a surface with one option only, and one that it never has is caught', async () => {
+  test('may have a surface or a lamp with one option only, and one that it never has is caught', async () => {
     const build = await packOf('crate', CRATE)
     const surfaces = { timber: 'Boards', metal: 'Bands', paint: 'Only if painted' }
     const crateWith = (more: object) =>
@@ -116,11 +117,19 @@ describe('a resource of somebody new', () => {
         licence: 'invented',
         parts: { whole: 'All of it' },
         options: { trim: { values: ['bare', 'painted'] } },
-        surfaces: { ...surfaces, ...more },
+        surfaces,
+        lamps: { glint: 'Only if painted' },
+        ...more,
         forms: { blender: './crate.py' },
       })
     expect(await build(crateWith({}))).toEqual({ built: 2, wrong: [] })
-    expect((await build(crateWith({ rope: 'Nothing' }))).wrong).toEqual(['crate/crate never has the surfaces rope'])
+    const never = async (more: object) => (await build(crateWith(more))).wrong
+    expect(await never({ surfaces: { ...surfaces, rope: 'Nothing' } })).toEqual([
+      'crate/crate never has the surfaces rope',
+    ])
+    expect(await never({ lamps: { glint: 'Only if painted', spark: 'Nothing' } })).toEqual([
+      'crate/crate never has the lamps spark',
+    ])
   })
 
   test('can be made just as the documents say', async () => {

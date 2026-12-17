@@ -188,7 +188,7 @@ export async function runCommand(
   where: Workspace = workspace,
 ): Promise<void> {
   // Finished films have no choices left to load, so this is the one command that opens no studio.
-  if (name === VERIFY.name) return verify(id ? [id] : await finishedProjects(where.projects), where)
+  if (name === VERIFY.name) return verify(id ? [id] : await finishedProjects(where), where)
   const command = COMMANDS[name]
   if (!command) throw new Error(name ? `there is no command "${name}"\n${usage()}` : usage())
   if (!id) throw new Error(`name a project: wf ${name} <project> ${command.usage}`)
@@ -212,7 +212,8 @@ export async function runCommand(
 async function verify(ids: readonly string[], where: Workspace): Promise<void> {
   if (ids.length === 0) throw new Error('no project here declares finished work')
   for (const id of ids) {
-    const problems = await new ProtectedFiles(where.root, new ProjectFolder(id, where.projects).path).problems()
+    const { folder, name } = where.shelfOf(id)
+    const problems = await new ProtectedFiles(where.root, new ProjectFolder(name, folder).path).problems()
     if (problems.length > 0) {
       const more = problems.length > PROBLEMS_SHOWN ? `\n  and ${problems.length - PROBLEMS_SHOWN} more` : ''
       throw new Error(`${id} is not as it was:\n  ${problems.slice(0, PROBLEMS_SHOWN).join('\n  ')}${more}`)

@@ -15,7 +15,7 @@ To make or edit a film, use `wf-produce` instead. Most films need none of this.
 | B | **Research** what the tools already do, then libraries, then our own code | What was considered, and why not |
 | C | **Plan** the smallest whole change, its risks and its pass marks. Measure first | Baseline numbers |
 | D | **Implement** in small, separate changes. No unrelated rewrites | Commits that stand alone |
-| E | **Verify.** `npm run check:full`. Try failures and bad input. Open real frames at full size | Real output, and planted mistakes that were caught |
+| E | **Verify.** `npm run check:full`, before the review and after it. Code that runs in Blender has checks there, in its owner's `test/blender/`. Try failures and bad input. Open real frames at full size | Real output, and planted mistakes that were caught |
 | F | **Challenge** it with the questions below. A fresh reviewer, who has not seen your reasoning, does this once | What was found |
 | G | **Correct** the cause, and verify again. Never pass a failed mandatory mark | The fix, or the exact blocker with evidence |
 | H | **Consolidate** documents, contracts, skills, decisions and lessons, in the layer they belong to | One coherent commit |

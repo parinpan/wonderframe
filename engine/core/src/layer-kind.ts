@@ -58,6 +58,8 @@ export interface OpenLayer {
   readonly controls: readonly Control[]
   /** Whoever has a name of their own, such as a cast. Names are unique in a shot. */
   readonly members: readonly string[]
+  /** For a member that stands on another, and so moves with it: that one, what it stands on in turn, and so on. */
+  under?(member: string): readonly string[]
   /** What labels may point at. Movements may follow those that a renderer can measure. */
   readonly parts: readonly string[]
   /** What a film may name here besides parts and controls, by the `id` of its schema. Only editors read it. */

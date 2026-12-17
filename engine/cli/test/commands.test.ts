@@ -33,6 +33,14 @@ test("a profile's own film is found beside it, and keeps its work to itself", as
   expect(where.cacheOf('porcelain/tea')).not.toBe(where.cacheOf('tea'))
 })
 
+test.each(['../../tea', 'more/porcelain/tea', '/tea', 'tea/', 'porcelain/../tea', '', '.'])(
+  '"%s" is no film, because a name never leads out of the workspace',
+  async (id) => {
+    expect(() => where.shelfOf(id)).toThrow('is not a project id')
+    if (id) await expect(wf(`survey ${id}`)).rejects.toThrow('is not a project id')
+  },
+)
+
 test('nothing is made from a finished project, and losing its work is an error', async () => {
   const declaration = { list: 'references.sha256', sha256: 'of a list that is gone' }
   await writeFile(join(where.projects, 'tea', 'protected.json'), JSON.stringify(declaration))
@@ -41,4 +49,13 @@ test('nothing is made from a finished project, and losing its work is an error',
   }
   await expect(wf('verify')).rejects.toThrow('tea is not as it was')
   await expect(wf('verify tea')).rejects.toThrow('tea is not as it was')
+})
+
+test("a profile's own film may be finished too, and is watched with the others", async () => {
+  const film = join(where.profiles, 'porcelain/films/tea')
+  await mkdir(film, { recursive: true })
+  await expect(wf('verify')).rejects.toThrow('no project here declares finished work')
+  await writeFile(join(film, 'protected.json'), JSON.stringify({ list: 'gone.sha256', sha256: 'of nothing' }))
+  await expect(wf('verify')).rejects.toThrow('porcelain/tea is not as it was')
+  await expect(wf('verify porcelain/tea')).rejects.toThrow('porcelain/tea is not as it was')
 })

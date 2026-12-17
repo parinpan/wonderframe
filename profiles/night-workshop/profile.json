@@ -559,11 +559,6 @@
         },
         "ware-d": {
           "recipe": "enamel",
-          "colour": "indigo",
-          "wear": 0.4
-        },
-        "ware-e": {
-          "recipe": "enamel",
           "colour": "moss",
           "wear": 0.4
         }

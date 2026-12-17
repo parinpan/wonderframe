@@ -15,7 +15,8 @@ WALL_Y, SHELF_Y, WARE_Y = 3.4, 3.1, 3.08
 # Each time something is put on the shelf, one of these is picked.
 FEW = ("ware-a", "ware-b", "ware-c", "mechanism")
 KINDS = ("jar", "jar", "book", "mechanism")
-MANY = ("ware-a", "ware-c", "ware-b", "ware-d", "ware-e")
+# With this arrangement the fourth never comes up, so the shelf has four colours and not five.
+MANY = ("ware-a", "ware-c", "ware-b", "ware-d", "ware-d")
 BENCH_BOARDS = 9
 # Where each lamp stands along the shelf, and how far above it.
 LAMPS = ((-1.15, 0.18), (0.95, 0.18), (1.75, 0.77), (-1.9, 0.97))

@@ -43,6 +43,21 @@ describe('a definition', () => {
       { controls: { tilt: { ...cup.controls.tilt, default: { start: 'off', ...usual } } } },
       '"off"',
     ],
+    [
+      'a control rests in one place and starts in another',
+      {
+        controls: {
+          tilt: {
+            ...rest,
+            positions: { up: 0, down: 9 },
+            mix: 'add',
+            rest: 'up',
+            default: { start: 'down', ...usual },
+          },
+        },
+      },
+      'would never be used',
+    ],
     ['a control has no position', { controls: { tilt: { ...rest, positions: {} } } }, 'at least one position'],
     [
       'a default is not offered',

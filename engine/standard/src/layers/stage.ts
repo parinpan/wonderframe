@@ -77,6 +77,7 @@ export default defineLayer({
     }
     return {
       members: cast.members,
+      under: (member) => cast.under(member),
       parts: cast.parts,
       controls: [...cast.controls, ...around, ...lamps],
       names: { Mark: cast.marks, Framing: Object.keys(look.framings), Creep: [NONE, ...Object.keys(look.creeps)] },

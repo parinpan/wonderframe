@@ -20,10 +20,15 @@ export interface Following {
   readonly seenFrom: string | undefined
 }
 
+export interface Followed {
+  readonly target: string
+  readonly seenFrom: string | undefined
+}
+
 /** Parts that something in the shot follows. Only a renderer knows where they are, so they are measured first. */
 export class FollowedPlaces {
   private readonly targets = new Set<string>()
-  private readonly follows: { readonly follower: string; readonly target: string }[] = []
+  private readonly follows: (Followed & { readonly follower: string })[] = []
   private late = 0
 
   constructor(
@@ -67,17 +72,26 @@ export class FollowedPlaces {
     }
   }
 
-  /** Notes what one action followed, and what it moved. */
-  note(followed: ReadonlySet<string>, moved: ReadonlySet<string>): void {
-    for (const target of followed)
-      for (const follower of moved) this.follows.push({ follower: ownerOf(follower), target })
+  /** Notes what one action followed, from where, and what it moved. */
+  note(followed: readonly Followed[], moved: ReadonlySet<string>): void {
+    for (const each of followed)
+      for (const follower of moved) this.follows.push({ ...each, follower: ownerOf(follower) })
   }
 
-  /** What is followed was measured standing still, so it may not itself follow. */
-  refuseChains(): void {
-    for (const { follower, target } of this.follows) {
-      const isFollower = this.follows.some((other) => other.follower === ownerOf(target))
-      if (isFollower) this.report(`"${follower}" follows "${target}", which follows something itself`)
+  /**
+   * What is followed was measured while nothing followed yet. So it may not follow, nor stand on what does, and nor may
+   * whoever it is seen from stand on that. `under` lists what a member stands on, and what that stands on.
+   */
+  refuseChains(under: (member: string) => readonly string[]): void {
+    const followers = new Set(this.follows.map(({ follower }) => follower))
+    for (const { follower, target, seenFrom } of this.follows) {
+      const its = ownerOf(target)
+      if (followers.has(its)) this.report(`"${follower}" follows "${target}", which follows something itself`)
+      for (const member of seenFrom === undefined ? [its] : [its, seenFrom]) {
+        const carrier = under(member).find((name) => followers.has(name))
+        if (carrier)
+          this.report(`"${follower}" follows "${target}", but "${member}" rides on "${carrier}", which follows`)
+      }
     }
   }
 }

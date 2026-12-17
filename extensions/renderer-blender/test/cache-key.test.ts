@@ -152,6 +152,24 @@ test('a look says which surfaces, lights and guides it lacks, all at once', () =
   )
 })
 
+test('a lamp that a thing brings along is as its look says, or as it says of any lamp', async () => {
+  const { lamps: _, ...rest } = LOOK
+  const carrying = (lamps: object) => {
+    const ball = assetOf('ball', './ball.py')
+    const definition = { ...ball.resource.definition, lamps: { candle: 'In its middle' } }
+    const drawing = drawingOf(scene)
+    const assets = { ...drawing.assets, [BALL]: { ...ball, resource: { ...ball.resource, definition } } }
+    return renderer({ ...rest, lamps }).identify('plates', { ...drawing, assets }, 'final')
+  }
+  const keyed = async (lamps: object) => (await carrying(lamps)).key
+  const its = await keyed({ candle: { colour: 'sky' }, '*': null })
+  expect(await keyed({ candle: { colour: 'sky' }, '*': { colour: 'rust' }, torch: null })).toBe(its)
+  const others = [{ candle: { colour: 'rust' }, '*': null }, { '*': null }, { candle: null, '*': { colour: 'sky' } }]
+  for (const lamps of others) expect(await keyed(lamps)).not.toBe(its)
+  expect(await keyed({ '*': { colour: 'sky' } })).toBe(its)
+  await expect(keyed({ torch: { colour: 'sky' } })).rejects.toThrow('has no lamp "candle"; it has torch')
+})
+
 test('a definition that promises something else is compared again, and its pictures are not drawn again', async () => {
   const keyOf = async (command: 'plates' | 'survey', parts: Readonly<Record<string, string>>) => {
     const drawing = drawingOf(scene)

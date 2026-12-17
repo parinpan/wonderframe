@@ -133,19 +133,21 @@ describe('what nobody states', () => {
 })
 
 test('what a thing contains is told what was chosen for it, however deep', () => {
+  type Options = Record<string, { values: string[] }>
   const size = { size: { values: ['small', 'large'] } }
-  const hands = (inner: string): ResourceDefinition => ({
+  // Each has its own name for it, so what is told must come from whatever is next to it, and not from the outermost.
+  const holds = (own: Options, inner: string, options: Record<string, string>): ResourceDefinition => ({
     ...bare,
     summary: 'A shed',
     parts: {},
     marks: { floor: 'Its floor' },
-    options: size,
-    contains: { inner: { id: inner, on: 'floor', options: { size: '{size}' } } },
+    options: own,
+    contains: { inner: { id: inner, on: 'floor', options } },
   })
   const sheds = new Catalogue([
     ...catalogue.all,
-    resource('moor/shed', hands('moor/crate')),
-    resource('moor/crate', hands('library/gate')),
+    resource('moor/shed', holds(size, 'moor/crate', { girth: '{size}' })),
+    resource('moor/crate', holds({ girth: size.size }, 'library/gate', { size: '{girth}' })),
   ])
   const film = gateFilm({ set: { id: 'moor/shed', options: { size: 'large' } } })
   const { cast } = stageOf(
@@ -153,7 +155,7 @@ test('what a thing contains is told what was chosen for it, however deep', () =>
   )
   expect(['stage', 'stage.inner', 'stage.inner.inner'].map((path) => cast[path]?.options)).toEqual([
     { size: 'large' },
-    { size: 'large' },
+    { girth: 'large' },
     { size: 'large' },
   ])
 })

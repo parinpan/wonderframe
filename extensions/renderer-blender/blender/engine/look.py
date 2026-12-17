@@ -70,8 +70,10 @@ class Grade:
 class Wardrobe:
     """A look, as one resource asks it for surfaces. A dressed one gets others than it asks for, and never knows."""
 
-    def __init__(self, look: "Look", worn: dict[str, str], promised: Mapping[str, frozenset[str]]) -> None:
-        self._look, self._worn, self._promised = look, worn, promised
+    def __init__(
+        self, look: "Look", worn: dict[str, str], promised: Mapping[str, frozenset[str]], lamps: frozenset[str]
+    ) -> None:
+        self._look, self._worn, self._promised, self._lamps = look, worn, promised, lamps
         self.used: set[str] = set()
         self.lit: set[str] = set()
 
@@ -97,7 +99,7 @@ class Wardrobe:
 
     def lamp(self, role: str, at: Place, power: float, radius: float, parent: g.Solid | None = None) -> g.Solid | None:
         """Make a small light that shines every way, if this look has any for that."""
-        self.lit.add(role)
+        self._light(role)
         light = self._look.lamp(role, "POINT", {"energy": power, "shadow_soft_size": radius}, parent)
         if light:
             light.location = at
@@ -107,12 +109,17 @@ class Wardrobe:
         self, role: str, towards: Place, strength: float, angle: float, parent: g.Solid | None = None, *, only: g.Solid
     ) -> g.Solid | None:
         """Make a light from far away, if this look has any for that. It reaches nothing but what stands on `only`."""
-        self.lit.add(role)
+        self._light(role)
         light = self._look.lamp(role, "SUN", {"energy": strength, "angle": angle}, parent)
         if light:
             light.rotation_euler = Vector(towards).to_track_quat("-Z", "Y").to_euler()
             self._look.aimed.append((light, only))
         return light
+
+    def _light(self, role: str) -> None:
+        if role not in self._lamps:
+            raise KeyError(f"its definition does not say that it has a lamp for {role}")
+        self.lit.add(role)
 
 
 class Look:
@@ -127,9 +134,9 @@ class Look:
         # Lights that shine on one thing only, and what that has to stand on. Nothing stands there until all is built.
         self.aimed: list[tuple[g.Solid, g.Solid]] = []
 
-    def worn(self, surfaces: dict[str, str], promised: Mapping[str, frozenset[str]]) -> Wardrobe:
-        """Return what one resource may ask for, by what its own surfaces are for and what each gives."""
-        return Wardrobe(self, surfaces, promised)
+    def worn(self, surfaces: dict[str, str], promised: Mapping[str, frozenset[str]], lamps: frozenset[str]) -> Wardrobe:
+        """Return what one resource may ask for: what its own surfaces are for, what each gives, and its lamps."""
+        return Wardrobe(self, surfaces, promised, lamps)
 
     def surface(self, piece: Piece) -> bpy.types.Material:
         """Find or make the material for a piece. Two that are told the same share one."""

@@ -9,7 +9,7 @@ The contracts grew by what these scenes needed, described without naming them:
 - **A control can say where it rests** (`rest`): the position that changes nothing. A film that does not mention it begins there, so nobody states 26 joints of a puppet. Several movements may share a control, so breathing, following and surprise can all move one head.
 - **A set or a thing can light the scene** (`lamps`), and a light in a look can have controls. Moonlight can then rise on a word.
 - **A part can say what it gives to the surface that covers it** (`gives`), such as height or how deep the water is. The look decides what to paint with it.
-- **A movement can ask where something is, as seen by somebody else** (`seenFrom`). A puppet turns its head by where a thing is for it, wherever both stand.
+- **A movement can ask where something is, as seen by somebody else** (`seenFrom`). A puppet turns its head by where a thing is for it, wherever both stand. What is followed may not ride on something that follows, because it was measured before that moved. A kind of layer says who carries whom (`under`).
 - **An assembled resource hands options on** to what it contains.
 - **A profile may keep films of its own,** in `profiles/<profile>/films/`, to show and measure what it has. They are ordinary films. Putting them among the projects would have made a look's test card look like a production.
 

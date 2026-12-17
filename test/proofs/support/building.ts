@@ -38,14 +38,18 @@ export async function buildAll(owner: { name: string; folder: string }, others: 
       look: await lookOf(at, Object.keys(definition.surfaces)),
       cacheFolder: join(at.root, '.wonderframe/building'),
     })
-    const unused = new Set(Object.keys(definition.surfaces))
+    const unused = {
+      surfaces: new Set(Object.keys(definition.surfaces)),
+      lamps: new Set(Object.keys(definition.lamps ?? {})),
+    }
     let refused = 0
     for (const use of usesOf(resource.id, definition)) {
       const asset = { resource: { ...resource, definition }, form: 'blender' }
       await renderer.inspect(asset, use, ANYWHERE).then(
-        ({ surfaces }) => {
+        ({ surfaces, lamps }) => {
           built += 1
-          for (const role of surfaces) unused.delete(role)
+          for (const role of surfaces) unused.surfaces.delete(role)
+          for (const role of lamps) unused.lamps.delete(role)
         },
         (error: unknown) => {
           refused += 1
@@ -53,7 +57,9 @@ export async function buildAll(owner: { name: string; folder: string }, others: 
         },
       )
     }
-    if (refused === 0 && unused.size > 0) wrong.push(`${resource.id} never has the surfaces ${[...unused].join(', ')}`)
+    for (const [kind, names] of Object.entries(unused)) {
+      if (refused === 0 && names.size > 0) wrong.push(`${resource.id} never has the ${kind} ${[...names].join(', ')}`)
+    }
   }
   return { built, wrong }
 }

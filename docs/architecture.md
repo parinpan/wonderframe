@@ -74,6 +74,7 @@ So a planet may be three things: its measured shape in a pack, its enamel in a p
 | A movement or a player depends only on its frame                                                                  | Every shot is worked out twice, in opposite orders; a test reads the source for clocks, files, dice and memory; proof 8, on finished frames |
 | A film is data, also one that a profile keeps to show itself                                                      | `test/architecture.test.ts`, for finished ones too. It finds code anywhere but in its own resources, verbs and curves                       |
 | A film is exported only in its own look                                                                           | `engine/cli/test/commands.test.ts`                                                                                                          |
+| What an owner draws with is right where only Blender can tell                                                     | `test/blender.slow.ts`, with the checks that each owner keeps in `test/blender/`                                                            |
 | What a resource promises is what is built                                                                         | Every renderer, each time it builds one                                                                                                     |
 | A claim to mean something is measured                                                                             | Storyboards, surveys, drafts, finals and the preview build it alone. `wf check` draws nothing: it says what was found, or "not measured"    |
 | Python of a resource or a look stays at home                                                                      | `test/architecture.test.ts`, and `ledger.py`, which watches every file that Blender opens                                                   |
@@ -86,22 +87,22 @@ So a planet may be three things: its measured shape in a pack, its enamel in a p
 
 Permanent, in `test/proofs/`. Each also catches a mistake planted for it. Files ending in `.slow.ts` render, and run in `npm run check:full`.
 
-| #   | Proof                                 | Status                                                                                       |
-| --- | ------------------------------------- | -------------------------------------------------------------------------------------------- |
-| 1   | The engine alone                      | passed                                                                                       |
-| 2   | Remove any profile, pack or extension | passed                                                                                       |
-| 3   | Replace the renderer                  | passed                                                                                       |
-| 4   | Add behaviours from outside           | passed, in both renderers                                                                    |
-| 5   | Add a medium from outside             | passed                                                                                       |
-| 6   | Profiles side by side                 | passed                                                                                       |
-| 7   | Switch between projects               | passed                                                                                       |
-| 8   | Any order of drawing                  | passed, for Blender and for finished frames with a layer drawn live                          |
-| 9   | A cache that breaks                   | partly verified: a final is not yet checked against a lock. Step 6                           |
-| 10  | Only what changed                     | passed                                                                                       |
-| 11  | Films with no code                    | partly verified: words and a drawing, on finished frames. With a profile's character: step 7 |
-| 12  | Change a shared default               | passed                                                                                       |
-| 13  | Finished films are safe               | partly verified: restored from this computer. From independent storage: step 10              |
-| 14  | Budgets                               | partly verified: the owner has not confirmed the objectives                                  |
-| 15  | Films that share a profile            | passed                                                                                       |
+| #   | Proof                                 | Status                                                                                            |
+| --- | ------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| 1   | The engine alone                      | passed                                                                                            |
+| 2   | Remove any profile, pack or extension | passed                                                                                            |
+| 3   | Replace the renderer                  | passed                                                                                            |
+| 4   | Add behaviours from outside           | passed, in both renderers                                                                         |
+| 5   | Add a medium from outside             | passed                                                                                            |
+| 6   | Profiles side by side                 | passed                                                                                            |
+| 7   | Switch between projects               | passed                                                                                            |
+| 8   | Any order of drawing                  | passed, for Blender and for finished frames with a layer drawn live                               |
+| 9   | A cache that breaks                   | partly verified: a final is not yet checked against a lock. Step 6                                |
+| 10  | Only what changed                     | passed                                                                                            |
+| 11  | Films with no code                    | partly verified: words and a drawing, on finished frames. With a profile's character: step 7      |
+| 12  | Change a shared default               | passed                                                                                            |
+| 13  | Finished films are safe               | partly verified: restored from this computer. From independent storage: step 10                   |
+| 14  | Budgets                               | partly verified: measured with fur and large maps too. The owner has not confirmed the objectives |
+| 15  | Films that share a profile            | passed                                                                                            |
 
 A test cannot recognise every stylistic habit. The question in `CLAUDE.md`, "Where does this belong?", covers the rest.

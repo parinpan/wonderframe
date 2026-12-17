@@ -2,7 +2,7 @@
 required-version = "==0.17.7"
 target-version = "py313"
 line-length = 120
-src = ["extensions/*/blender", "profiles/*/blender", "projects/*/assets/blender", "test/proofs/parts/blender"]
+src = ["extensions/*/blender", "profiles/*/blender", "projects/*/assets/blender", "test/proofs/parts/blender", "test/support/blender"]
 extend-exclude = ["out", ".wonderframe", "*.md"]
 
 [lint]
@@ -26,6 +26,9 @@ ignore = [
   "TRY003",        # an error should say what is wrong, where it is raised
   "PLR2004",       # geometry is full of numbers that are clear in place
 ]
+
+[lint.per-file-ignores]
+"**/test/blender/*.py" = ["D103"]  # a check's name is its sentence
 
 [lint.mccabe]
 max-complexity = 8

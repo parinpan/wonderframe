@@ -34,7 +34,7 @@ const DRAWING = /^(extensions\/(compositor|renderer)-|profiles\/).*\.tsx?$/
  * because none of that is in a film.
  */
 const MAKES_PICTURES =
-  /^extensions\/(renderer-[^/]+\/.*\.py$|compositor-[^/]+\/src\/(kit\/|players\/|(film|film-video|layers|titles)\.tsx$))/
+  /^extensions\/(renderer-[^/]+\/(?!test\/).*\.py$|compositor-[^/]+\/src\/(kit\/|players\/|(film|film-video|layers|titles)\.tsx$))/
 /** Where the numbers that an extension decides for itself are listed, each with its kind and its reason. */
 const TABLES_OF_VALUES = /\/values\.(py|ts)$/
 const SHARED_CODE = ['engine', 'extensions']
@@ -167,7 +167,7 @@ describe('shared code and documents belong to no film and no look', () => {
 
   test('every project is in production or declares its finished work', async () => {
     const projects = all.filter(({ layer }) => layer === 'projects').map(({ folder }) => folder)
-    const finished = await finishedProjects(join(ROOT, 'projects'))
+    const finished = await finishedProjects(workspace)
     expect(projects.filter((id) => living.includes(id) === finished.includes(id))).toEqual([])
   })
 
@@ -366,8 +366,10 @@ describe('these rules notice what they are for', () => {
     const importing = (path: string, module: string) =>
       foreignPython([{ path, text: `import bpy\nfrom ${module} import x\n` }], known)
     const pot = 'extensions/pack-tea/resources/pot/pot.py'
+    const check = 'extensions/pack-tea/test/blender/pots.py'
     for (const module of ['look', 'look.paint', 'assets.milk.jug', 'assets.tea_time.pot']) {
       expect(importing(pot, module), module).toHaveLength(1)
+      expect(importing(check, module), module).toHaveLength(1)
     }
     for (const module of ['engine', 'assets.tea.lid', 'assets.old_cups.cup.cup', '.lid', 'lookup']) {
       expect(importing(pot, module), module).toEqual([])

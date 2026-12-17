@@ -12,7 +12,7 @@ import { lookUp } from './names'
 import { NarrationScript } from './narration-script'
 import { SceneSpeech, type SceneSpeechData } from './narration-track'
 import { OpenScore } from './open-score'
-import { FollowedPlaces, type MeasuredPlaces } from './places'
+import { type Followed, FollowedPlaces, type MeasuredPlaces } from './places'
 import type { Beat, Layer, Shot, Words } from './production'
 import { commonPart, type Rectangle } from './rectangle'
 import { type LayerContext, opacityOf, type PlacedLayer, ShotLayers } from './shot-layers'
@@ -74,7 +74,7 @@ export class ShotCompiler {
     const { fps } = style.format
     for (const [index, beat] of shot.beats.entries()) this.play(beat, index)
     this.requireStyle()
-    this.places.refuseChains()
+    this.places.refuseChains((member) => this.layers.having(member)?.open.under?.(member) ?? [])
 
     const happenings = this.layers.all.flatMap(({ open }) => open.happenings?.() ?? [])
     const durationInFrames = this.duration()
@@ -257,7 +257,7 @@ export class ShotCompiler {
   private scoreFrom(
     { heard, early }: Cued,
     penOf: Score['penOf'],
-    { followed, moved }: { readonly followed: Set<string>; readonly moved: Set<string> },
+    { followed, moved }: { readonly followed: Followed[]; readonly moved: Set<string> },
   ): Score {
     const { pacing } = this.context.style
     return {
@@ -274,7 +274,7 @@ export class ShotCompiler {
         return this.controls.pen(target)
       },
       place: (target, { lateFrames = 0, seenFrom } = {}) => {
-        followed.add(target)
+        followed.push({ target, seenFrom })
         this.layers.requirePart(target)
         if (seenFrom !== undefined) this.layers.requireTogether(target, seenFrom)
         return this.places.of(target, { lateFrames, seenFrom })

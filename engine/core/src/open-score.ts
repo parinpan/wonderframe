@@ -1,10 +1,11 @@
 import type { Score } from './action'
 import { NOWHERE } from './control-tracks'
 import type { Report } from './moment-track'
+import type { Followed } from './places'
 
 /** Lets one verb write while it plays, and no longer. Whatever it asks for later would depend on when it was asked. */
 export class OpenScore {
-  readonly followed = new Set<string>()
+  readonly followed: Followed[] = []
   readonly moved = new Set<string>()
   private isClosed = false
 

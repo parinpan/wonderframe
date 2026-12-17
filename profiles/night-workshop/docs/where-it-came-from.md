@@ -35,6 +35,8 @@ The first film kept a library of 35 pieces. This says who owns each part of them
 | The night cloud, and the wide lens of the moor | The view over the valley needs them. It is part of step 7                                        |
 | The light `workbench`                          | No film that was kept uses it. It lit Pip's turnaround. Step 7 decides whether anything needs it |
 
+**Moved, and not seen yet.** The cottage and the village are in the library and build without fault, and proof 2 makes them each time. No scene of the showcase looks at them, so nobody has compared their pictures with the originals. The view over the valley in step 7 will.
+
 Three more pieces are not in any list: the old 2D stage, the simpler Three.js models, and the film's own shots. The first two stay in the archive only. The third belongs to that film.
 
 ## The voice of the first film, as a draft

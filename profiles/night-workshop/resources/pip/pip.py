@@ -29,6 +29,8 @@ BREATHES = ("breadth", "depth", "height")
 COATS = {"full": 1.0, "light": 0.7}
 # How far a lid is rolled back, in degrees. Open, it rests half hidden behind the brow.
 LID_OPEN, LID_SHUT = -62.0, 38.0
+# It rolls this much past shut and no further, however many blinks meet. 1 is shut.
+SHUT_TIGHT = 1.1
 # Too small to see. Nothing may be flat, or its surface has no direction.
 GONE = (0.02, 0.02, 0.02)
 # A mouth narrower than this is shut.
@@ -78,7 +80,7 @@ def _python(name: str) -> str:
 
 
 def _lid(shut: float) -> Bend:
-    return Bend(nod=-(LID_OPEN + (LID_SHUT - LID_OPEN) * shut))
+    return Bend(nod=-(LID_OPEN + (LID_SHUT - LID_OPEN) * min(shut, SHUT_TIGHT)))
 
 
 def build(look: Wardrobe, coat: str) -> Pip:

@@ -129,6 +129,11 @@ export class StageCast {
     return [...this.present.keys()].filter((alias) => alias !== this.stage)
   }
 
+  /** The stage itself is left out: what follows there is nearly always its camera, which carries nobody. */
+  under(member: string): string[] {
+    return this.beneath(member).filter((alias) => alias !== this.stage)
+  }
+
   get controls(): Control[] {
     return this.assemblies.flatMap(({ controls }) => controls.map(([target, control]) => ({ ...control, target })))
   }
@@ -241,17 +246,18 @@ export class StageCast {
 
   private refuseCircles(): void {
     for (const alias of this.members) {
-      const seen = new Set([alias])
-      let below = this.present.get(alias)?.told.on
-      while (below !== undefined) {
-        const under = ownerOf(below)
-        if (seen.has(under)) {
-          this.setting.report(`"${alias}" stands on something that stands on it`)
-          break
-        }
-        seen.add(under)
-        below = this.present.get(under)?.told.on
-      }
+      if (this.beneath(alias).includes(alias)) this.setting.report(`"${alias}" stands on something that stands on it`)
     }
+  }
+
+  /** Everything that carries a member, the nearest first. In a circle, the member itself is the last. */
+  private beneath(alias: string): string[] {
+    const found: string[] = []
+    let on = this.present.get(alias)?.told.on
+    while (on !== undefined && !found.includes(ownerOf(on))) {
+      found.push(ownerOf(on))
+      on = this.present.get(ownerOf(on))?.told.on
+    }
+    return found
   }
 }

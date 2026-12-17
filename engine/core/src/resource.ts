@@ -53,6 +53,10 @@ export const MovableSchema = z
     ({ rest, positions, mix }) => rest === undefined || (has(positions, rest) && positions[rest] === NO_CHANGE[mix]),
     'it can rest only where nothing changes: at a position of 0 where layers add, or of 1 where they multiply',
   )
+  .refine(
+    ({ rest, default: shared }) => rest === undefined || shared?.start === undefined,
+    'it begins where it rests, so a "start" under "default" would never be used',
+  )
 export type ControlDefinition = z.infer<typeof MovableSchema>
 
 const OptionSchema = z.strictObject({

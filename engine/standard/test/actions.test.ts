@@ -485,6 +485,37 @@ describe('following', () => {
     expect(() => two(from('nobody'), undefined, { glance })).toThrow('cannot be seen from "nobody"')
   })
 
+  test('what is followed may not ride on something that follows, and nor may whoever it is seen from', () => {
+    const glance = defineVerb({
+      data: z.strictObject({ target: ControlSchema, seenFrom: z.string() }),
+      play({ target, seenFrom }, score) {
+        const place = score.place('other.bolt', { seenFrom })
+        score.control(target).layer((frame) => place(frame)[0])
+      },
+    }) as unknown as Verb
+    const on = (cast: object, actions: readonly Action[]) => {
+      const film = gateFilm({
+        say: undefined,
+        seconds: 2,
+        cast: cast as never,
+        beats: [{ cue: 'start', actions: [...actions] }],
+      })
+      const compiler = new ProductionCompiler(catalogue, style, withStandard({ verbs: { watch, glance } }))
+      return () => compiler.compile(film, words, { speech: {} })
+    }
+    const gate = { id: 'library/gate' }
+    const stacked = { gate, middle: { ...gate, on: 'gate.post' }, other: { ...gate, on: 'middle.post' } }
+    // The other gate is two up from the one that follows its bolt.
+    expect(on(stacked, [other])).toThrow('but "other" rides on "gate", which follows')
+    const apart = { gate, other: gate, rider: { ...gate, on: 'gate.post' } }
+    expect(on(apart, [other])).not.toThrow()
+    expect(on(apart, [{ verb: 'glance', target: 'gate.sway', seenFrom: 'rider' }])).toThrow(
+      'but "rider" rides on "gate"',
+    )
+    // Whoever follows may look from where it stands itself.
+    expect(on(apart, [{ verb: 'glance', target: 'gate.sway', seenFrom: 'gate' }])).not.toThrow()
+  })
+
   test('two things cannot follow each other, and nothing can follow itself', () => {
     const back = { verb: 'watch', target: 'other.sway', on: 'gate.bolt' }
     expect(() => two([other, back])).toThrow('which follows something itself')

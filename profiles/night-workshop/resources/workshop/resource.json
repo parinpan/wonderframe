@@ -9,7 +9,7 @@
     "shelf": { "values": ["high", "low", "under"] },
     "wares": { "values": ["few", "many"] }
   },
-  "note": "The shelf may hang under the bench top, where only a camera that looks down sees it. Few wares have three colours, and many have five.",
+  "note": "The shelf may hang under the bench top, where only a camera that looks down sees it. Few wares have three colours, and many have four.",
   "surfaces": {
     "timber": "The bench and the shelf",
     "wall": "The far wall",
@@ -17,7 +17,6 @@
     "ware-b": "Others",
     "ware-c": "Others, and books where wares are few",
     "ware-d": "Others, where wares are many",
-    "ware-e": "Others, where wares are many",
     "mechanism": "Brass jars",
     "flame": "Small lamps on the shelf"
   },

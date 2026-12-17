@@ -1,4 +1,5 @@
 import { join, resolve } from 'node:path'
+import { NameSchema } from '@wonderframe/core'
 
 /** Where everything lives. Anything that can be made again is kept apart by project. */
 export class Workspace {
@@ -19,7 +20,10 @@ export class Workspace {
    * it has, and those are called `profile/film`.
    */
   shelfOf(id: string): { readonly folder: string; readonly name: string } {
-    const [name = '', profile] = id.split('/').reverse()
+    const [name = '', profile, ...more] = id.split('/').reverse()
+    // An id becomes part of a path, so anything else in it could lead out of this workspace.
+    const isId = [name, profile ?? name].every((part) => NameSchema.safeParse(part).success) && more.length === 0
+    if (!isId) throw new Error(`"${id}" is not a project id, nor one of a profile's own films`)
     return { folder: profile === undefined ? this.projects : join(this.profiles, profile, 'films'), name }
   }
 
