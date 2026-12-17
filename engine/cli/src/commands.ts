@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import type { Profile, Project } from '@wonderframe/core'
 import { Benchmark } from './benchmark'
 import { ProjectFolder, spokenLines } from './project-folder'
+import { finishedProjects, ProtectedFiles } from './protected-files'
 import { RecordingSession } from './recording-session'
 import { Studio } from './studio'
 import { workspace } from './workspace'
@@ -31,6 +32,7 @@ interface Command {
 }
 
 const NARRATION_TIMEOUT_MS = 120_000
+const PROBLEMS_SHOWN = 10
 
 /** Everything `wf` can do with a project. To add a command, add it here; the usage text follows. */
 const COMMANDS: Readonly<Record<string, Command>> = {
@@ -93,7 +95,8 @@ const COMMANDS: Readonly<Record<string, Command>> = {
   final: {
     usage: '',
     summary: 'full-quality film',
-    async run({ studio }) {
+    async run({ studio, options }) {
+      refuseExperiments(options)
       console.log(await studio.film('final'))
     },
   },
@@ -128,14 +131,20 @@ const COMMANDS: Readonly<Record<string, Command>> = {
   },
 }
 
+const VERIFY = { name: 'verify', usage: '[project]', summary: 'check that finished films are exactly as they were' }
 const USAGE_COLUMN = 42
 
+/** A film leaves the studio only in the look its project chose. */
+export function refuseExperiments({ profile }: Pick<CommandOptions, 'profile'>): void {
+  if (!profile) return
+  throw new Error('--profile is for looking; to export in another look, choose that profile in the project')
+}
+
 export function usage(): string {
-  const commands = Object.entries(COMMANDS).map(
-    ([name, details]) => `${`wf ${name} <project> ${details.usage}`.padEnd(USAGE_COLUMN)} ${details.summary}`,
-  )
+  const line = (command: string, summary: string) => `${command.padEnd(USAGE_COLUMN)} ${summary}`
   return [
-    ...commands,
+    ...Object.entries(COMMANDS).map(([name, { usage, summary }]) => line(`wf ${name} <project> ${usage}`, summary)),
+    line(`wf ${VERIFY.name} ${VERIFY.usage}`, VERIFY.summary),
     '',
     'Add --profile=<name> to see a project in another look. It never replaces its own films.',
   ].join('\n')
@@ -145,6 +154,8 @@ export async function runCommand(
   [name = '', id, ...details]: readonly string[],
   options: CommandOptions,
 ): Promise<void> {
+  // Finished films have no choices left to load, so this is the one command that opens no studio.
+  if (name === VERIFY.name) return verify(id ? [id] : await finishedProjects(workspace.projects))
   const command = COMMANDS[name]
   if (!command) throw new Error(name ? `there is no command "${name}"\n${usage()}` : usage())
   if (!id) throw new Error(`name a project: wf ${name} <project> ${command.usage}`)
@@ -157,6 +168,18 @@ export async function runCommand(
     outputFolder: options.profile ? join(workspace.outputOf(id), `as-${project.profile.id}`) : workspace.outputOf(id),
   })
   return command.run({ folder, project, studio, details, options })
+}
+
+async function verify(ids: readonly string[]): Promise<void> {
+  if (ids.length === 0) throw new Error('no project here declares finished work')
+  for (const id of ids) {
+    const problems = await new ProtectedFiles(workspace.root, new ProjectFolder(id).path).problems()
+    if (problems.length > 0) {
+      const more = problems.length > PROBLEMS_SHOWN ? `\n  and ${problems.length - PROBLEMS_SHOWN} more` : ''
+      throw new Error(`${id} is not as it was:\n  ${problems.slice(0, PROBLEMS_SHOWN).join('\n  ')}${more}`)
+    }
+    console.log(`${id}: exactly as it was`)
+  }
 }
 
 async function profileNamed(name: string): Promise<Profile> {

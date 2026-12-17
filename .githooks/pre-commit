@@ -1,3 +1,8 @@
 #!/bin/sh
 # Runs before every commit, so no boundary is broken quietly.
-exec npm run --silent check
+npm run --silent check || exit 1
+# A machine that keeps the finished films says so once: git config wonderframe.keepsFinishedFilms true
+# There a missing film is an error. Elsewhere it is only a film that machine never had.
+if [ "$(git config --bool wonderframe.keepsFinishedFilms)" = true ]; then
+  npm run --silent check:productions
+fi

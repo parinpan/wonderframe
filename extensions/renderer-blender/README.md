@@ -23,13 +23,14 @@ Sources go in `<pack>/blender/<pack id>/`, one file per resource, published with
 
 ## Lessons
 
-| What went wrong                                     | What catches it                                                           |
-| --------------------------------------------------- | ------------------------------------------------------------------------- |
-| A resumed render would have changed how fur lies    | `rendering.warm_up`. No automatic test yet: no current project has fur    |
-| The hidden-share estimate was badly low             | `wf survey <project> --calibrate`, run by hand                            |
-| Two surveys shared one temporary file               | File names include the shot                                               |
-| Metal went black when its light stopped reflecting  | Nothing automatic. Metal needs something to reflect; look at a full still |
-| Timings included one-off setup                      | `measure.py` discards the first frame after each settings change          |
-| An interrupted survey left half a file in the cache | `engine/files.py` is the only writer; `test/python-boundaries.test.ts`    |
+| What went wrong                                                                                                              | What catches it                                                                                  |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| A resumed render would have changed how fur lies                                                                             | `rendering.warm_up`, and `test/proofs/08-any-order.slow.ts`                                      |
+| Fur lay differently in every process. Blender lists a UV sphere's faces in a new order each time, and fur follows that order | The same proof. Grow fur on points you placed, an icosphere or a box, never on `create_uvsphere` |
+| The hidden-share estimate was badly low                                                                                      | `wf survey <project> --calibrate`, run by hand                                                   |
+| Two surveys shared one temporary file                                                                                        | File names include the shot                                                                      |
+| Metal went black when its light stopped reflecting                                                                           | Nothing automatic. Metal needs something to reflect; look at a full still                        |
+| Timings included one-off setup                                                                                               | `measure.py` discards the first frame after each settings change                                 |
+| An interrupted survey left half a file in the cache                                                                          | `engine/files.py` is the only writer; `test/python-boundaries.test.ts`                           |
 
 **Cycles, not Eevee.** In one comparison of the same scene, Eevee took 10.7 s including set-up and Cycles about 5 s a frame once compiled, but Eevee left grain in soft haze and lit surfaces that should have been dark.

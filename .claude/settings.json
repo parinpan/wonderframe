@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(/out/**)",
+      "Edit(/projects/*/plates/**)",
+      "Edit(/projects/*/narration/**)",
+      "Edit(/projects/*/protected.json)"
+    ]
+  }
+}

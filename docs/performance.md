@@ -1,0 +1,35 @@
+# Performance
+
+Absolute objectives, so that slow drift cannot pass. They are for an M4 Pro with 24 GB, plugged in. **The owner has not confirmed them yet.** Until then a miss is reported. Afterwards it fails the checks. It is never met by lowering quality.
+
+|                | Objective                                                                             |
+| -------------- | ------------------------------------------------------------------------------------- |
+| Responsiveness | `wf check` after an edit: 1 s                                                         |
+|                | A preview opens, and the first picture of a changed shot appears: 10 s                |
+|                | An edit to words, sound or captions shows in 2 s                                      |
+|                | A draft of one changed 10-second shot: 3 min                                          |
+| Throughput     | A 90-second final in 8 h, so 10 s a frame with everything else included               |
+|                | Starting, building scenes and putting the film together: at most 5% of a final        |
+| Memory         | Peak 8 GB, and no growth beyond 10% over 300 frames                                   |
+| Cache          | Wrong reuse: 0. Redraws when no declared file or compiled value changed: 0            |
+| Scale          | From 10 to 5,000 assets and 1 to 1,000 films, one film's commands slow by at most 10% |
+|                | Checking time grows no faster than the number of shots                                |
+
+The 1 s and 10 s limits are the [usual ones](https://www.nngroup.com/articles/website-response-times/) for keeping a train of thought, and attention.
+
+## How each kind of film is measured
+
+Cold (empty cache), warm (nothing changed), after an edit (a word, a control, a colour, an asset), seconds a frame, peak memory and its growth, and response. `wf bench <project>` times frames and keeps the results with the film. Results from different machines, or on battery and plugged in, are not comparable.
+
+## An open Blender could be interactive
+
+Measured on one real scene at half size, on battery, with Blender kept open:
+
+| Picture               | Seconds      |
+| --------------------- | ------------ |
+| Storyboard            | 0.055        |
+| Lit, one sample       | 0.20 to 0.33 |
+| Draft quality         | 0.42 to 0.59 |
+| Setting every control | 0.0005       |
+
+Today each command starts a new Blender, which costs about 1 s to build the scene and 1 s to warm up. A session that stays open is the way to dragging a control and seeing it move. It is not built, and needs no change to how scenes are described.

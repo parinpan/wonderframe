@@ -2,7 +2,7 @@
 required-version = "==0.17.7"
 target-version = "py313"
 line-length = 120
-src = ["extensions/*/blender", "profiles/*/blender", "projects/*/assets/blender"]
+src = ["extensions/*/blender", "profiles/*/blender", "projects/*/assets/blender", "test/proofs/parts/blender"]
 extend-exclude = ["out", ".wonderframe", "*.md"]
 
 [lint]

@@ -16,6 +16,6 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["engine", "extensions", "profiles", "projects", "test", "vitest.config.ts"],
+  "include": ["engine", "extensions", "profiles", "projects", "test", "vitest.config.ts", "vitest.full.config.ts"],
   "exclude": ["**/node_modules", "**/plates"]
 }

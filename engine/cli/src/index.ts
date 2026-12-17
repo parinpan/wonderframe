@@ -1,4 +1,5 @@
 export { AssetLibrary } from './asset-library'
 export { ProjectFolder } from './project-folder'
+export { finishedProjects, ProtectedFiles } from './protected-files'
 export { RecordingSession } from './recording-session'
 export { Studio } from './studio'

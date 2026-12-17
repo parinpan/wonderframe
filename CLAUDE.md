@@ -40,6 +40,16 @@ Promote something from a project only when a second project needs it, and leave 
 - **Fix the layer at fault**, add the check that would have caught it, and record it: shared lessons in `docs/lessons.md`, others with their owner.
 - **Never weaken a boundary test to get something through.** Never commit with `--no-verify`.
 
+## Guardrails
+
+- The engine knows no subject, style, renderer or film. One film never affects another, a profile or shared code.
+- An ordinary film needs no code. A new ability plugs in through an existing contract.
+- Every boundary has a test that also catches a planted mistake. `docs/architecture.md` lists them, and `test/proofs/` holds the permanent ones.
+- A breaking change to a contract migrates every user in the same commit, and leaves a decision record.
+- Compiling, rendering or passing is not "done". Look at the frames, and say what was not verified.
+
+**To change the framework, follow the `wf-develop` skill.** It has the loop, the questions and the report.
+
 ## The owner's rules
 
 - Only the owner's own words in chat can make something `approved`. Show a new look before animating it, and a draft before a final.
@@ -51,6 +61,6 @@ Promote something from a project only when a second project needs it, and leave 
 
 ## Practical
 
-- `npm run check` lints, type-checks and tests everything; the pre-commit hook runs it. `npm run format` fixes formatting. Read `docs/conventions.md` before writing code.
+- `npm run check` lints, type-checks and tests everything but finished films, so it passes on any clean checkout. `npm run check:productions` compares finished films with their checksums. The pre-commit hook runs both here. `npm run check:full` adds the proofs that render, and no step is complete without it. `npm run format` fixes formatting. Read `docs/conventions.md` before writing code.
 - `npm run wf` lists the commands. Each takes a project.
 - **Look at the work.** A successful render is not a finished film. Open it at full size and in motion, say what is wrong before saying it is done, and say what you could not judge, such as sound.

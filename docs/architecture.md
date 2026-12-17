@@ -43,15 +43,39 @@ A workflow is an extension made of skills. A project names it in its `CLAUDE.md`
 
 ## What keeps it this way
 
-| Rule                                                 | Enforced by                                              |
-| ---------------------------------------------------- | -------------------------------------------------------- |
-| Packages depend only downwards                       | `test/architecture.test.ts`, on manifests                |
-| Code imports only what its manifest declares         | Biome `noUndeclaredDependencies`, and a test for Python  |
-| Shared code and documents name no project or profile | A test that reads the names from the projects themselves |
-| The engine and extensions hold no colour             | `test/architecture.test.ts`                              |
-| The engine works with parts it has never seen        | `engine/cli/test/studio.test.ts`, on invented stand-ins  |
-| Every profile is complete and independent            | `test/architecture.test.ts`                              |
-| Nothing new appears outside the four layers          | `test/architecture.test.ts`                              |
-| None of this is skipped                              | The pre-commit hook runs `npm run check`                 |
+| Rule                                                 | Enforced by                                                                               |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Packages depend only downwards                       | `test/architecture.test.ts`, on manifests                                                 |
+| Code imports only what its manifest declares         | Biome `noUndeclaredDependencies`, and a test for Python                                   |
+| Shared code and documents name no project or profile | A test that reads the names from the projects themselves                                  |
+| The engine and extensions hold no colour             | `test/architecture.test.ts`                                                               |
+| The engine works with parts it has never seen        | `engine/cli/test/studio.test.ts`, on invented stand-ins                                   |
+| Every profile is complete and independent            | `test/architecture.test.ts`                                                               |
+| Nothing new appears outside the four layers          | `test/architecture.test.ts`                                                               |
+| Finished films never change                          | `npm run check:productions`, `engine/cli/test/protected-files.test.ts`, read-only folders |
+| A film is exported only in its own look              | `engine/cli/test/commands.test.ts`                                                        |
+| None of this is skipped                              | The pre-commit hook runs both checks                                                      |
+
+## The proofs
+
+Permanent, in `test/proofs/`. Each also catches a mistake planted for it. Files ending in `.slow.ts` render, and run in `npm run check:full`.
+
+| #   | Proof                                 | Status                                                   |
+| --- | ------------------------------------- | -------------------------------------------------------- |
+| 1   | The engine alone                      | passed                                                   |
+| 2   | Remove any profile, pack or extension | deferred to step 4                                       |
+| 3   | Replace the renderer                  | deferred to step 4                                       |
+| 4   | Add behaviours from outside           | deferred to step 3                                       |
+| 5   | Add a medium from outside             | deferred to step 3                                       |
+| 6   | Profiles side by side                 | deferred to step 4                                       |
+| 7   | Switch between projects               | deferred to step 3                                       |
+| 8   | Any order of drawing                  | partly verified: Blender frames, not yet finished frames |
+| 9   | A cache that breaks                   | deferred to step 3                                       |
+| 10  | Only what changed                     | deferred to step 4                                       |
+| 11  | Films with no code                    | deferred to steps 4 and 7                                |
+| 12  | Change a shared default               | deferred to step 4                                       |
+| 13  | Finished films are safe               | partly verified: no restore rehearsed yet                |
+| 14  | Budgets                               | deferred to step 4                                       |
+| 15  | Films that share a profile            | deferred to step 4                                       |
 
 A test cannot recognise every stylistic habit. The question in `CLAUDE.md`, "Where does this belong?", covers the rest.
