@@ -1,6 +1,6 @@
 import { access, readdir, readFile } from 'node:fs/promises'
 import { dirname, extname, join, relative, resolve } from 'node:path'
-import { AdditionsSchema, type ProjectChoices, ProjectSchema } from '@wonderframe/core'
+import { type Additions, AdditionsSchema, type ProjectChoices, ProjectSchema } from '@wonderframe/core'
 import { z } from 'zod'
 
 export const ROOT = resolve(import.meta.dirname, '..')
@@ -70,7 +70,7 @@ function film({
   keywords,
   profile,
   format,
-  renderer,
+  renderers,
   compositor,
   narrator,
   reviews,
@@ -79,7 +79,7 @@ function film({
   const dependencies = [
     `profile-${profile}`,
     `formats-${format.split('/')[0]}`,
-    `renderer-${renderer}`,
+    ...renderers.map((name) => `renderer-${name}`),
     `compositor-${compositor}`,
     ...(narrator === null ? [] : [`narrator-${narrator}`]),
     ...reviews.map((name) => `review-${name}`),
@@ -117,8 +117,20 @@ export async function textFiles(places: readonly string[], matching: RegExp): Pr
 
 const AddingSchema = z.looseObject({ wonderframe: AdditionsSchema.optional(), adds: AdditionsSchema.optional() })
 
-/** Every file that a package or a film lists as a verb or a curve, and every file of ours that those import. */
-export async function movementFiles(all: readonly Package[]): Promise<TextFile[]> {
+/** Every file listed as a verb, a curve or a kind of layer, and every file of ours that those import. */
+export function movementFiles(all: readonly Package[]): Promise<TextFile[]> {
+  return listedFiles(all, ({ verbs, curves, layers }) => Object.values({ ...curves, ...verbs, ...layers }))
+}
+
+/** The same, for whatever plays a source in a compositor. */
+export function playerFiles(all: readonly Package[]): Promise<TextFile[]> {
+  return listedFiles(all, ({ players = {} }) => Object.values(players).flatMap((files) => Object.values(files)))
+}
+
+async function listedFiles(
+  all: readonly Package[],
+  listedIn: (adds: Additions) => readonly string[],
+): Promise<TextFile[]> {
   const found = new Map<string, string>()
   const follow = async (path: string): Promise<void> => {
     if (found.has(path)) return
@@ -126,7 +138,8 @@ export async function movementFiles(all: readonly Package[]): Promise<TextFile[]
     found.set(path, text)
     for (const [, near = ''] of text.matchAll(/from ['"](\.[^'"]*)['"]/g)) {
       const file = join(dirname(path), near)
-      for (const each of [file, `${file}.ts`]) if (extname(each) !== '' && (await exists(each))) await follow(each)
+      for (const each of [file, `${file}.ts`, `${file}.tsx`])
+        if (extname(each) !== '' && (await exists(each))) await follow(each)
     }
   }
   for (const { layer, folder } of all) {
@@ -134,8 +147,7 @@ export async function movementFiles(all: readonly Package[]): Promise<TextFile[]
     for (const manifest of ['package.json', 'project.json']) {
       if (!(await exists(join(home, manifest)))) continue
       const { wonderframe, adds } = AddingSchema.parse(await readJson(join(home, manifest)))
-      const { verbs = {}, curves = {} } = wonderframe ?? adds ?? {}
-      for (const file of [...Object.values(verbs), ...Object.values(curves)]) await follow(join(home, file))
+      for (const file of listedIn(wonderframe ?? adds ?? {})) await follow(join(home, file))
     }
   }
   return [...found].map(([path, text]) => ({ path: relative(ROOT, path), text }))

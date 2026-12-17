@@ -21,10 +21,10 @@ export class AssetLibrary {
     return new Catalogue((await Promise.all(this.packs.map(readPack))).flat())
   }
 
-  /** Asks the renderer what each pack promises, and writes it down. */
-  async refresh(renderer: Pick<RenderSession, 'describe'>): Promise<void> {
+  /** Asks the film's renderers what each pack promises, and writes it down. */
+  async refresh(renderers: readonly Pick<RenderSession, 'describe'>[]): Promise<void> {
     for (const pack of this.packs) {
-      const resources = await renderer.describe(pack)
+      const resources = (await Promise.all(renderers.map((renderer) => renderer.describe(pack)))).flat()
       const published = { sourceHash: await fingerprint(pack), resources }
       await writeFile(catalogueOf(pack), `${JSON.stringify(published, null, 2)}\n`)
     }

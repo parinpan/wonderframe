@@ -38,6 +38,30 @@ export function likeness(a: Picture, b: Picture): number {
   return 10 * Math.log10(BRIGHTEST ** 2 / (squares / a.pixels.length))
 }
 
+interface Area {
+  readonly left: number
+  readonly top: number
+  readonly width: number
+  readonly height: number
+}
+
+export function cutOut({ width: across, channels, pixels }: Picture, { left, top, width, height }: Area): Picture {
+  const rows = Array.from({ length: height }, (_, row) => {
+    const from = ((top + row) * across + left) * channels
+    return [...pixels.subarray(from, from + width * channels)]
+  })
+  return { width, height, channels, pixels: Uint8Array.from(rows.flat()) }
+}
+
+/** Red, green and blue, from 0 to 255. */
+export function meanColour({ channels, pixels }: Picture): number[] {
+  const sums = [0, 0, 0]
+  for (let at = 0; at < pixels.length; at += channels) {
+    for (const channel of sums.keys()) sums[channel] = (sums[channel] ?? 0) + (pixels[at + channel] ?? 0)
+  }
+  return sums.map((sum) => (sum * channels) / pixels.length)
+}
+
 /** Undoes the PNG row filters: each byte was stored as its difference from its neighbours. */
 function unfilter(rows: Buffer, stride: number, channels: number): Uint8Array {
   const height = rows.length / (stride + 1)

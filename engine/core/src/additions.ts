@@ -18,5 +18,12 @@ export const AdditionsSchema = z.strictObject({
   curves: FilesSchema.optional(),
   /** One JSON file with every phrase, by name. */
   phrases: OwnFileSchema.regex(/\.json$/, 'use ./path/to/file.json').optional(),
+  /** Files whose default export is a kind of layer. */
+  layers: FilesSchema.optional(),
+  /** For each compositor, files whose default export plays a source of this owner's, by the name of the player. */
+  players: z.record(NameSchema, z.record(NameSchema, OwnFileSchema)).optional(),
 })
 export type Additions = z.infer<typeof AdditionsSchema>
+
+/** A film may move things in its own way. Whole new kinds of picture are for everyone, so they need a package. */
+export const FilmAdditionsSchema = AdditionsSchema.omit({ layers: true, players: true })

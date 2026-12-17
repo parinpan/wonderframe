@@ -1,13 +1,15 @@
 import { cp, mkdir, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { AssetLibrary, Installed, ProjectFolder, Studio, Workspace } from '@wonderframe/cli'
 import type { Action, Additions, Profile, ProjectChoices } from '@wonderframe/core'
 import type { BlenderRenderer } from '@wonderframe/renderer-blender'
+import { stagesIn } from '@wonderframe/standard'
 import { packages, ROOT } from '../../repository'
 import { IsolatedCopy } from './isolated-copy'
 
 const FUZZY = join(ROOT, 'test/proofs/parts/blender/fuzzy')
 const DAYLIGHT = join(ROOT, 'test/proofs/parts/blender/daylight')
+const BARE_SKIN = join(ROOT, 'test/proofs/parts/remotion/bare.tsx')
 const LENIENT: Profile['standards'] = {
   longestStillSeconds: 60,
   mostHidden: 1,
@@ -23,20 +25,27 @@ export interface InventedFilm extends Pick<ProjectChoices, 'id' | 'profile' | 'f
   readonly framing?: string
   /** What happens besides the ball's one hop, when the word "up" is said. */
   readonly actions?: readonly Action[]
+  /** Layers in front of the table and its balls. */
+  readonly inFront?: readonly object[]
+  /** Whether there is a table at all. Without one, nothing is drawn in three dimensions. */
+  readonly isFlat?: boolean
 }
 
-function choicesOf({ seconds: _, actions: __, framing: ___, ...chosen }: InventedFilm): ProjectChoices {
-  const tools = { renderer: 'blender', compositor: 'remotion', narrator: null, packs: [] }
-  return { summary: 'Invented', keywords: [], language: 'en', ...tools, ...chosen }
+function choicesOf(film: InventedFilm): ProjectChoices {
+  const { id, profile, format, reviews, packs = [] } = film
+  const tools = { renderers: ['blender'], compositor: 'remotion', narrator: null }
+  return { summary: 'Invented', keywords: [], language: 'en', ...tools, id, profile, format, reviews, packs }
 }
 
 const HOP: Action = { verb: 'run', target: 'ball.hop', to: 'up' }
 
-function productionOf({ id, seconds, actions = [HOP], framing = 'wide' }: InventedFilm): object {
+function productionOf(film: InventedFilm): object {
+  const { id, seconds, actions = [HOP], framing = 'wide', inFront = [], isFlat = false } = film
   const beats = [{ cue: 'up', actions }]
   const camera = { on: 'ball.whole', framing }
   const cast = { ball: { id: 'thing.ball' }, other: { id: 'thing.ball' } }
-  return { id, shots: [{ id: 'hop', set: { id: 'set.table' }, cast, say: 'line', seconds, camera, beats }] }
+  const stage = { kind: 'stage', set: { id: 'set.table' }, cast, camera }
+  return { id, shots: [{ id: 'hop', layers: isFlat ? inFront : [stage, ...inFront], say: 'line', seconds, beats }] }
 }
 
 /** Invented films in a workspace of their own, made with the repository's real extensions and profiles. */
@@ -52,6 +61,11 @@ export class InventedWorkspace {
     const workspace = new InventedWorkspace(copy, new Workspace(copy.path))
     for (const film of films) await workspace.add(film)
     return workspace
+  }
+
+  /** Adds a whole film from a folder, as someone would put one in `projects/`. */
+  async plantFilm(folder: string): Promise<void> {
+    await cp(folder, join(this.where.projects, basename(folder)), { recursive: true })
   }
 
   /** Adds a review that only this workspace has. `source` is its whole module. */
@@ -70,13 +84,17 @@ export class InventedWorkspace {
     for (const [file, text] of Object.entries(files)) await writeFile(join(path, file), text)
   }
 
-  /** Adds the profile `daylight`: soft light, grey things, and standards that object to nothing. */
+  /** Adds the profile `daylight`: soft light, grey things, nothing over the pictures, and standards that object to nothing. */
   async plantDaylight(): Promise<void> {
     const [borrowed] = (await packages()).filter(({ layer }) => layer === 'profiles')
     const { default: profile } = (await import(borrowed?.name ?? '')) as { default: Profile }
     const path = join(this.where.profiles, 'daylight')
     await cp(DAYLIGHT, join(path, 'blender/daylight'), { recursive: true })
-    const looks = { ...profile.looks, 'renderer-blender': { path: join(path, 'blender'), package: 'daylight' } }
+    await cp(BARE_SKIN, join(path, 'skin.tsx'))
+    const looks = {
+      'renderer-blender': { path: join(path, 'blender'), package: 'daylight' },
+      'compositor-remotion': { skin: join(path, 'skin.tsx') },
+    }
     const daylight: Profile = { ...profile, id: 'daylight', looks, framings: ['near', 'far'], standards: LENIENT }
     await writeFile(join(path, 'package.json'), JSON.stringify({ type: 'module', exports: './index.ts' }))
     await writeFile(join(path, 'index.ts'), `export default ${JSON.stringify(daylight)}`)
@@ -114,14 +132,16 @@ export async function openFilm(root: string, id: string): Promise<string> {
   const places = { root, cacheFolder: where.cacheOf(id), outputFolder: where.outputOf(id) }
   const context = { ...places, profile: project.profile, assets: project.assets }
   // The contract has no keys, but this renderer does, and they cover everything that can change a picture.
-  const renderer = project.renderer.start(context) as BlenderRenderer
+  const renderer = project.renderers[0]?.part.start(context) as BlenderRenderer
 
   const library = new AssetLibrary(project.assets)
-  await library.refresh(renderer)
+  await library.refresh([renderer])
   const catalogue = await library.read()
   const cut = await new Studio(folder, project, places).compile()
   const keys = await Promise.all(
-    cut.shots.map(async ({ scene }) => (await renderer.identify('plates', scene, catalogue, 'final')).key),
+    cut.shots
+      .flatMap(stagesIn)
+      .map(async (stage) => (await renderer.identify('plates', stage, catalogue, 'final')).key),
   )
   const subject = { cut, catalogue, projectPath: folder.path }
   const said = (await Promise.all(project.reviews.map((review) => review.examine(subject)))).flat()

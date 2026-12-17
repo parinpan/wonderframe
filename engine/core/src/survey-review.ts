@@ -1,10 +1,10 @@
-import { LabelCheck } from './checks/label-check'
 import type { Finding, ShotCheck } from './checks/shot-check'
 import { StillnessCheck } from './checks/stillness-check'
 import { SubjectCheck } from './checks/subject-check'
-import type { CutShot } from './scene-plan'
+import { WordsCheck } from './checks/words-check'
+import type { CutShot } from './cut'
+import type { Sight } from './sight'
 import type { Style } from './style'
-import type { Survey } from './survey'
 
 export interface ShotReview {
   readonly problems: readonly Finding[]
@@ -19,13 +19,13 @@ export class SurveyReview {
   constructor(style: Style) {
     this.checks = [
       new SubjectCheck(style),
-      new LabelCheck(style),
+      new WordsCheck(style),
       new StillnessCheck(style.standards.longestStillSeconds),
     ]
   }
 
-  examine(shot: CutShot, survey: Survey): ShotReview {
-    const findings = this.checks.flatMap((check) => check.examine(shot, survey))
+  examine(shot: CutShot, sight: Sight): ShotReview {
+    const findings = this.checks.flatMap((check) => check.examine(shot, sight))
     const reasons = new Map(shot.allow.map(({ check, because }) => [check, because]))
     const allowed = findings.filter(({ check }) => reasons.has(check))
     return {

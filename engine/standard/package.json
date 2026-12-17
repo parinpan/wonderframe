@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The verbs and curves that come with the engine. They have no privileges: anyone can add others the same way.",
+  "description": "The verbs, curves and kinds of layer that come with the engine. They have no privileges: anyone can add others the same way.",
   "exports": "./src/index.ts",
   "wonderframe": {
     "verbs": {
@@ -11,12 +11,17 @@
       "attend": "./src/verbs/attend.ts",
       "camera": "./src/verbs/camera.ts",
       "reveal": "./src/verbs/reveal.ts",
-      "run": "./src/verbs/run.ts"
+      "run": "./src/verbs/run.ts",
+      "write": "./src/verbs/write.ts"
     },
     "curves": {
       "cruise": "./src/curves/cruise.ts",
       "settle": "./src/curves/settle.ts",
       "snap": "./src/curves/snap.ts"
+    },
+    "layers": {
+      "picture": "./src/layers/picture.ts",
+      "stage": "./src/layers/stage.ts"
     }
   },
   "dependencies": {

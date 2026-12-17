@@ -28,4 +28,7 @@ Mistakes in shared code, and what now catches each. Lessons about one look, tool
 | Two jobs shared the machine, so one looked slower                                                        | Nothing automatic. Time with nothing else running, and repeat in the order new, old, new         |
 | JSON keeps the last of two equal keys, so a choice or a line could vanish                                | `readData` refuses them; `installed.test.ts`                                                     |
 | `constructor` passed as an anchor, because every object answers to that name                             | Names that people type go through `lookUp`                                                       |
+| Two films in a proof differed by their length, so their cameras crept differently and one looked changed | Compare the plans before blaming the pictures                                                    |
+| A proof's pass mark was set before anyone measured what right and wrong score                            | Write both scores beside the mark, as proof 8 does                                               |
+| A rule for subjects, that they need room in the safe area, also refused decoration in a corner           | A kind asks for that room only if it needs it; `layers.test.ts`                                  |
 | A proof compared a film with one opened in the same folder and environment, so some leaks showed in both | Compare with one made alone, first, somewhere clean                                              |

@@ -15,7 +15,7 @@ export interface Style extends Omit<Profile, 'looks'> {
 export function fitProfile({ looks: _, ...profile }: Profile, format: Format): Style {
   const scale = Math.min(format.width, format.height) / REFERENCE_PX
   const { type, standards } = profile
-  const { captions, labels } = type
+  const { captions, labels, titles } = type
   return {
     ...profile,
     format,
@@ -29,6 +29,7 @@ export function fitProfile({ looks: _, ...profile }: Profile, format: Format): S
         gapPx: labels.gapPx * scale,
         widthPx: labels.widthPx * scale,
       },
+      ...(titles && { titles: { ...titles, px: titles.px * scale, widthPx: titles.widthPx * scale } }),
     },
     standards: {
       ...standards,
@@ -36,6 +37,11 @@ export function fitProfile({ looks: _, ...profile }: Profile, format: Format): S
       smallestGapPx: standards.smallestGapPx * scale,
     },
   }
+}
+
+/** All of it, whatever is safe. */
+export function wholePicture({ width, height }: Format): Rectangle {
+  return { left: 0, top: 0, width, height }
 }
 
 /** The strip of the safe area that belongs to captions. */

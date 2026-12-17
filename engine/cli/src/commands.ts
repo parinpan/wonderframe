@@ -74,7 +74,7 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     summary: 'compile, then check every shot through the camera, without rendering',
     async run({ studio, options }) {
       const { cut, surveys } = await studio.survey({ isCalibrated: options.calibrate })
-      const slowest = Math.max(...surveys.map((survey) => survey.seconds))
+      const slowest = Math.max(0, ...surveys.map((survey) => survey.seconds))
       console.log(`${lengthOf(cut)}, all clear; slowest survey ${slowest} s`)
     },
   },
@@ -133,7 +133,7 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     usage: '<shot>',
     summary: "save a shot in the renderer's own format",
     async run({ studio, details: [shot = ''] }) {
-      console.log(await studio.open(shot))
+      console.log((await studio.open(shot)).join('\n'))
     },
   },
   bench: {

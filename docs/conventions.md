@@ -38,3 +38,4 @@
 | A check on content        | A `Review`, in an extension                                                |
 | A `wf` command            | An entry in `COMMANDS`                                                     |
 | A movement                | A verb, phrase or curve in a pack, a profile or one film. See `engine.md`  |
+| A kind of picture         | A kind of layer in a pack. See `engine.md`                                 |

@@ -11,10 +11,10 @@ test('a voice recorded while a film is being finished does not reach it', async 
     const voice = join(folder, 'project/narration/one.mp3')
     await mkdir(join(voice, '..'), { recursive: true })
     await writeFile(voice, 'the first take')
-    const scene = { id: 'one', durationInFrames: 1 }
-    const cut = { shots: [{ scene, speech: { text: 'One.', audioFile: 'narration/one.mp3', startFrame: 0 } }] }
+    const speech = { text: 'One.', audioFile: 'narration/one.mp3', startFrame: 0 }
+    const shots = [{ id: 'one', durationInFrames: 1, layers: [], speech }]
     const projectPath = join(folder, 'project')
-    const ingredients = { name: 'film', cut, labels: {}, style: {}, plateFolders: {}, projectPath }
+    const ingredients = { name: 'film', shots, style: {}, players: {}, projectPath }
     const stages = join(folder, 'stages')
     await new RemotionSession(stages, 'a-skin').prepare(ingredients as unknown as FilmIngredients)
     await writeFile(voice, 'the second take')

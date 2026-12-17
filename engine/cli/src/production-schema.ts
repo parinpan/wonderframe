@@ -1,12 +1,13 @@
 import {
-  type ActionLibrary,
-  type ActionSet,
-  CAMERA,
-  CAMERA_CONTROLS,
   type Catalogue,
   dataOf,
+  type GivenFile,
+  type Library,
+  type Loaded,
   type Production,
   ProductionSchema,
+  ShotLayers,
+  type Style,
   type Words,
 } from '@wonderframe/core'
 import { z } from 'zod'
@@ -16,47 +17,71 @@ export interface KnownNames {
   readonly production: Production
   readonly catalogue: Catalogue
   readonly words: Words
-  readonly framings: readonly string[]
+  readonly style: Style
   /** Everything it may use, and what of that it does use, which alone is loaded. */
-  readonly library: ActionLibrary
-  readonly actions: ActionSet
+  readonly library: Library
+  readonly loaded: Loaded
+  readonly files: Readonly<Record<string, GivenFile>>
 }
+
+type Shape = z.core.JSONSchema.BaseSchema
 
 /** The shape of a production for an editor, with the names that exist in this one project. */
 export function productionSchemaFor(names: KnownNames): object {
-  const { production, catalogue, words, framings, library, actions } = names
-  const cast = production.shots.flatMap((shot) =>
-    Object.entries({ ...shot.cast, set: shot.set }).map(([alias, { id }]) => ({ alias, resource: catalogue.find(id) })),
-  )
-  const namesOf = (kind: 'anchors' | 'drivers') =>
-    cast.flatMap(({ alias, resource }) => Object.keys(resource?.[kind] ?? {}).map((name) => `${alias}.${name}`))
-  const positions = catalogue.all.flatMap(({ drivers }) =>
-    Object.values(drivers).flatMap((driver) => Object.keys(driver.positions)),
-  )
+  const { production, catalogue, words, style, library, loaded } = names
+  // What is wrong with a layer is for `wf check` to say. Here it only offers fewer names.
+  const layers = production.shots.flatMap((shot) => new ShotLayers(shot, names, () => undefined))
+  const controls = layers.flatMap((layer) => layer.controls)
   const known: Readonly<Record<string, readonly string[]>> = {
-    Anchor: namesOf('anchors'),
-    Control: [...namesOf('drivers'), ...Object.keys(CAMERA_CONTROLS).map((name) => `${CAMERA}.${name}`)],
-    Position: positions,
-    Framing: framings,
+    Anchor: layers.flatMap(({ all }) => all.flatMap(({ open }) => open.parts)),
+    Control: controls.map(({ target }) => target),
+    Position: controls.flatMap(({ driver }) => Object.keys(driver.positions)),
+    Framing: style.framings,
     WordsKey: Object.keys(words),
     ResourceId: catalogue.all.map(({ id }) => id),
     CurveName: library.curveNames,
   }
 
   const schema = jsonOf(ProductionSchema)
-  const used = library.names.flatMap((name) => dataOf(name, actions)?.extend({ verb: z.literal(name) }) ?? [])
-  const unused = library.names.filter((name) => !dataOf(name, actions)).map((name) => ({ const: name }))
-  for (const shape of used) Object.assign(schema.$defs ?? {}, jsonOf(shape).$defs)
-  const shapes = used.map((shape) => ({ ...jsonOf(shape), $schema: undefined, $defs: undefined }))
-  const open = { type: 'object' as const, properties: { verb: { anyOf: unused } }, required: ['verb'] }
-  schema.$defs = { ...schema.$defs, Action: { anyOf: unused.length > 0 ? [...shapes, open] : shapes } }
-  for (const [id, names] of Object.entries(known)) {
-    if (names.length > 0 && schema.$defs?.[id]) schema.$defs[id] = { enum: [...new Set(names)].sort() }
+  const definitions: Record<string, Shape> = { ...schema.$defs }
+  const layerShape = definitions.Layer
+  definitions.Action = oneOf('verb', library.names, (name) => dataOf(name, loaded), definitions)
+  definitions.Layer = oneOf(
+    'kind',
+    library.layerNames,
+    (name) => loaded.layers.get(name)?.data,
+    definitions,
+    layerShape,
+  )
+  for (const [id, offered] of Object.entries(known)) {
+    if (offered.length > 0 && definitions[id]) definitions[id] = { enum: [...new Set(offered)].sort() }
   }
-  return schema
+  return { ...schema, $defs: definitions }
+}
+
+/**
+ * One shape for each name: complete where it is loaded, and only the name where it is not. `common` is what every one
+ * of them may say. Any definitions that the shapes bring are added to the others.
+ */
+function oneOf(
+  key: string,
+  names: readonly string[],
+  shapeOf: (name: string) => z.ZodObject | undefined,
+  definitions: Record<string, Shape>,
+  common: Shape = {},
+): Shape {
+  const shapes = names.map((name) => {
+    const shape = shapeOf(name)
+    if (!shape) return { type: 'object' as const, properties: { [key]: { const: name } }, required: [key] }
+    const { $defs, $schema: _, ...own } = jsonOf(shape.strict())
+    for (const [id, definition] of Object.entries($defs ?? {})) definitions[id] ??= definition
+    const properties = { ...common.properties, ...own.properties, [key]: { const: name } }
+    return { ...own, properties, required: [key, ...(own.required ?? [])] }
+  })
+  return { anyOf: shapes }
 }
 
 /** As a person writes it, before a verb turns it into anything else. */
-function jsonOf(shape: z.ZodType) {
+function jsonOf(shape: z.ZodType): Shape {
   return z.toJSONSchema(shape, { io: 'input' })
 }

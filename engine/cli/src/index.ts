@@ -1,6 +1,6 @@
 export { AssetLibrary } from './asset-library'
 export { Installed } from './installed'
-export { InstalledActions, type Shelf } from './installed-actions'
+export { InstalledLibrary, type Shelf } from './installed-library'
 export { ProjectFolder } from './project-folder'
 export { finishedProjects, ProtectedFiles } from './protected-files'
 export { RecordingSession } from './recording-session'

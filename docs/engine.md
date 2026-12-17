@@ -3,7 +3,7 @@
 You say what happens. The engine works out how.
 
 ```
-words + shots ──compile──▶ plan ──survey──▶ plates ──compose──▶ film
+words + shots ──compile──▶ plan ──survey──▶ pictures ──compose──▶ film
 ```
 
 `docs/architecture.md` explains the layers. This page is about making a film.
@@ -16,6 +16,7 @@ projects/<id>/
   project.json       every choice, by name, and the keywords only it may use
   production.json    shots
   words/en.json      everything said or written
+  pictures/          drawings and photos, if it has any
   assets/            models and sets, if it has its own
 ```
 
@@ -27,14 +28,15 @@ projects/<id>/
   "profile": "somebodys-look",
   "format": "social/landscape",
   "language": "en",
-  "renderer": "blender",
+  "renderers": ["blender"],
   "compositor": "remotion",
   "narrator": null,
-  "reviews": []
+  "reviews": [],
+  "packs": []
 }
 ```
 
-Names are folders: `"renderer": "blender"` is `extensions/renderer-blender`, and `"social/landscape"` is `landscape.json` in `extensions/formats-social`.
+Names are folders: the renderer `"blender"` is `extensions/renderer-blender`, and `"social/landscape"` is `landscape.json` in `extensions/formats-social`.
 
 ## Declare shots
 
@@ -42,9 +44,14 @@ Names are folders: `"renderer": "blender"` is `extensions/renderer-blender`, and
 {
   "id": "cooling",
   "say": "cooling",
-  "set": { "id": "set.kitchen" },
-  "cast": { "kettle": { "id": "thing.kettle", "options": { "size": "small" } } },
-  "camera": { "on": "kettle.whole", "framing": "wide" },
+  "layers": [
+    {
+      "kind": "stage",
+      "set": { "id": "set.kitchen" },
+      "cast": { "kettle": { "id": "thing.kettle", "options": { "size": "small" } } },
+      "camera": { "on": "kettle.whole", "framing": "wide" }
+    }
+  ],
   "beats": [
     {
       "cue": "lid",
@@ -64,14 +71,41 @@ Names are folders: `"renderer": "blender"` is `extensions/renderer-blender`, and
 | `reveal`   | `target`, `as`            | Opens something the way its contract says                        |
 | `annotate` | `target`, `words`, `side` | Labels it. Labels above or below get their own room in the frame |
 | `camera`   | `on`, `framing`           | Travels to a new view                                            |
+| `write`    | `words`, `at`, `seconds`  | Writes words on their own, at the `top`, `middle` or `bottom`    |
 
 All but `attend` may say how many `seconds` they take, and `run` which `curve` it follows: `settle`, `cruise`, `snap`, or one that somebody added.
 
-The camera has controls too, such as `camera.turn` and `camera.distance`. They move it around the view it has, and only a verb that layers movement can use them.
+A stage's camera has controls too, such as `stage.orbit` and `stage.distance`. They move it around the view it has, and only a verb that layers movement can use them.
 
 `npm run wf check <project>` refuses a name that does not exist. It also writes a schema with every name that does. Put `"$schema": "../../.wonderframe/<project>/production.schema.json"` first in `production.json`, and an editor completes them as you type.
 
-Every shot needs a set from the project's assets. An empty one is allowed.
+## Layers
+
+A shot's `layers` lie over each other, the first at the back. With none, it is a title card.
+
+| Kind      | Takes                   | Is                                                                                         |
+| --------- | ----------------------- | ------------------------------------------------------------------------------------------ |
+| `stage`   | `set`, `cast`, `camera` | A 3D scene, for a renderer that draws stages                                               |
+| `picture` | `file`, `fit`, `parts`  | One `.png`, `.jpg` or `.svg` from the film's folder. Its `parts` are places to put a label |
+
+Every kind may also say:
+
+| Field      | Is                                                                                                                            |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `name`     | What beats call it. Without one, its kind's name: `stage.opacity`, `picture.opacity`                                          |
+| `area`     | `left`, `top`, `width` and `height`, as shares of the picture. Without one, it fills the picture                              |
+| `mask`     | `{ "shape": "ellipse" }`, `{ "shape": "rounded", "corner": 0.1 }`, or `{ "picture": "pictures/torn.png" }`, shown where solid |
+| `renderer` | Which renderer draws it, where the film has two that could                                                                    |
+
+An inset is a layer with an `area`. A fade is the layer's `opacity`, from `shown` to `hidden`:
+
+```json
+{ "verb": "run", "target": "picture.opacity", "to": "hidden", "seconds": 0.5, "curve": "settle" }
+```
+
+To let something begin hidden, give the shot `"begin": { "picture.opacity": "hidden" }`.
+
+A film of words and pictures needs no renderer: `"renderers": []`. `test/proofs/films/siphon` is a whole one.
 
 ## Add a movement
 
@@ -113,6 +147,18 @@ The film then uses `"verb": "<film, pack or profile>/wobble"`. `engine/standard/
 - **A curve must come to rest at 1.** It is asked about shares above 1 too, so end with `Math.min(1, share)`, or let it settle soon after.
 - **To use a particular curve in a verb, import it** from `@wonderframe/standard`. `score.curve` finds only those that the film or its cast names.
 
+## Add a kind of layer
+
+Footage, a chart or a map that draws itself would each be one. Make a pack that lists a file under `layers`, made with `defineLayer`. `engine/core/src/layer-kind.ts` says what it may offer, and `engine/standard/src/layers/picture.ts` is the shortest one to copy from.
+
+It ends as a **source**: the name of a player, the files it may load, and plain data. `frames` and `still` exist in every compositor. For anything else, list your own player too, once for each compositor it should work in:
+
+```json
+{ "wonderframe": { "layers": { "bar": "./bar.ts" }, "players": { "remotion": { "bar": "./bar-player.tsx" } } } }
+```
+
+A player gets its frame, its size, the style and the data, and may look at nothing else. The source calls it `<pack>/bar`. `test/proofs/support/gauges.ts` has a whole example.
+
 ## Add an asset
 
 A film's assets are in its `assets/` folder. What goes inside depends on the renderer; see its README. Every resource publishes a contract:
@@ -130,4 +176,4 @@ Then run `npm run wf resources <project> -- --refresh`.
 
 `npm run wf` lists them. Every one takes a project, and `--profile=<name>` shows it in another look.
 
-Plates live in `.wonderframe/<project>/`, named by a hash of everything that can change them. A render never deletes one.
+Rendered pictures live in `.wonderframe/<project>/`, named by a hash of everything that can change them. A render never deletes one.

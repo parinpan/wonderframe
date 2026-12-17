@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { AssetLibrary, finishedProjects, Installed, ProjectFolder, workspace } from '@wonderframe/cli'
 import { type Profile, ProfileSchema } from '@wonderframe/core'
 import { describe, expect, test } from 'vitest'
-import { exists, LAYERS, livingProjects, movementFiles, packages, ROOT, textFiles } from './repository'
+import { exists, LAYERS, livingProjects, movementFiles, packages, playerFiles, ROOT, textFiles } from './repository'
 import {
   codeInFilm,
   colours,
@@ -13,6 +13,7 @@ import {
   mentions,
   ownedNames,
   reachingMovements,
+  reachingPictures,
   styledAssets,
   thinkingWhileDrawing,
 } from './rules'
@@ -72,17 +73,26 @@ test('the engine works out every value, and what draws only plays them', async (
   expect(thinkingWhileDrawing(drawing)).toEqual([])
 })
 
-test('a verb or a curve sees its frame, and nothing of the world', async () => {
+test('whatever moves or draws sees its frame, and nothing of the world', async () => {
   const files = await movementFiles(all)
   expect(files.length).toBeGreaterThan(7)
   expect(reachingMovements(files)).toEqual([])
+  const components = (
+    await textFiles(['extensions', 'profiles'], /^(extensions\/compositor-|profiles\/).*\.tsx$/)
+  ).filter(({ path }) => !(path.includes('/test/') || WRITTEN_BY_OTHERS.test(path)))
+  expect(components.length).toBeGreaterThan(8)
+  expect(reachingPictures([...components, ...(await playerFiles(all))])).toEqual([])
 })
 
-test('the core knows no verb, curve or renderer by name', async () => {
+test('the core knows no verb, curve, renderer or kind of layer by name', async () => {
   const core = (await textFiles(['engine/core'], /\.(tsx?|json)$/)).filter(({ text }) => text.includes('@wonderframe/'))
   expect(core.map(({ path }) => path)).toEqual(['engine/core/package.json'])
   const source = await textFiles(['engine/core/src'], /\.ts$/)
-  expect(source.filter(({ text }) => /'(settle|cruise|snap|run|reveal|annotate|attend)'/.test(text))).toEqual([])
+  expect(
+    source.filter(({ text }) =>
+      /'(settle|cruise|snap|run|reveal|annotate|attend|write|stage|picture|frames|still)'(?! in )/.test(text),
+    ),
+  ).toEqual([])
 })
 
 describe('shared code and documents belong to no film and no look', () => {
@@ -219,6 +229,13 @@ describe('these rules notice what they are for', () => {
     expect(reachingMovements(file('const { random } = Math'))).not.toEqual([])
     const innocent = "import { defineVerb } from '@wonderframe/core'\nimport { half } from './half'\n// Not the Date"
     expect(reachingMovements(file(innocent))).toEqual([])
+  })
+
+  test('a picture that looks at a clock, or is drawn with something of its own', () => {
+    const file = (text: string) => [{ path: 'extensions/pack-tea/steam.tsx', text }]
+    expect(reachingPictures(file('const now = performance.now()'))).toHaveLength(1)
+    expect(reachingPictures(file("import { motion } from 'some-animation'"))).toHaveLength(1)
+    expect(reachingPictures(file("import { Img } from 'remotion'"))).toEqual([])
   })
 
   test('an asset that reaches for a look', () => {

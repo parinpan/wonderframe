@@ -1,8 +1,9 @@
-import { access, writeFile } from 'node:fs/promises'
+import { access, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   type Cut,
   estimateSpeech,
+  type GivenFile,
   lookUp,
   NarrationScript,
   type NarrationTrack,
@@ -72,12 +73,23 @@ export class ProjectFolder {
     if (!takes.some(({ audioFile }) => audioFile !== null)) return []
     return shots
       .filter(({ speech }) => speech?.audioFile === null)
-      .map(({ scene }) => `${scene.id}: its words do not match any recorded take`)
+      .map(({ id }) => `${id}: its words do not match any recorded take`)
   }
 
   async narration(): Promise<NarrationTrack | undefined> {
     if (!(await exists(join(this.path, 'narration.json')))) return undefined
     return readData(join(this.path, 'narration.json'), NarrationTrackSchema)
+  }
+
+  /** Pictures and other files of the film's own, by the path that the film gives. */
+  async files(paths: readonly string[]): Promise<Record<string, GivenFile>> {
+    const read = paths.map(async (name) => {
+      const path = join(this.path, name)
+      const bytes = await readFile(path).catch(() => undefined)
+      if (!bytes) throw new Error(`projects/${this.id} has no file "${name}"`)
+      return [name, { path, bytes }] as const
+    })
+    return Object.fromEntries(await Promise.all(read))
   }
 
   saveNarration(track: NarrationTrack): Promise<void> {

@@ -1,8 +1,11 @@
-import { type CutShot, type Format, type LabelBox, plateName, type Style } from '@wonderframe/core'
-import { AbsoluteFill, Img, staticFile } from 'remotion'
-import type { SkinnedFilmProps } from './film-video'
+import type { FilmShot, Format, Style } from '@wonderframe/core'
+import { AbsoluteFill } from 'remotion'
+import type { DressedFilmProps } from './film-video'
+import { Layers } from './layers'
+import type { Players } from './player'
 import type { Skin } from './skin'
 import { boardFrames, STORYBOARD_PANELS } from './storyboard-frames'
+import { Titles } from './titles'
 import { useTypeface } from './use-typeface'
 
 const PANEL_WIDTH = 432
@@ -15,25 +18,19 @@ export function storyboardSize(shots: number, format: Format): { width: number; 
 }
 
 /** One row a shot: plain shapes, the real camera, the real labels, and the words being spoken. */
-export function Storyboard({ cut, labels, style, plates, skin }: SkinnedFilmProps) {
+export function Storyboard({ shots, style, skin, players }: DressedFilmProps) {
   useTypeface(style.type)
   const { colour, type, format } = style
   return (
     <AbsoluteFill style={{ backgroundColor: colour.paper, fontFamily: `"${type.family}"`, color: colour.ink }}>
-      {cut.shots.map((shot, row) => (
-        <div key={shot.scene.id} style={{ position: 'absolute', left: GAP, top: GAP + row * rowHeight(format) }}>
-          {boardFrames(shot.scene.durationInFrames).map((frame, column) => (
+      {shots.map((shot, row) => (
+        <div key={shot.id} style={{ position: 'absolute', left: GAP, top: GAP + row * rowHeight(format) }}>
+          {boardFrames(shot.durationInFrames).map((frame, column) => (
             <div key={frame} style={{ position: 'absolute', left: column * COLUMN }}>
-              <Panel
-                labels={labels[shot.scene.id] ?? []}
-                style={style}
-                skin={skin}
-                folder={plates[shot.scene.id] ?? ''}
-                frame={frame}
-              />
+              <Panel shot={shot} style={style} skin={skin} players={players} frame={frame} />
             </div>
           ))}
-          <Script shot={shot} number={row + 1} top={panelHeight(format)} />
+          <Script shot={shot} fps={format.fps} number={row + 1} top={panelHeight(format)} />
         </div>
       ))}
     </AbsoluteFill>
@@ -49,14 +46,14 @@ function rowHeight(format: Format): number {
 }
 
 interface PanelProps {
-  readonly labels: readonly LabelBox[]
+  readonly shot: FilmShot
   readonly style: Style
   readonly skin: Skin
-  readonly folder: string
+  readonly players: Players
   readonly frame: number
 }
 
-function Panel({ labels, style, skin, folder, frame }: PanelProps) {
+function Panel({ shot: { id, layers, labels, titles }, style, skin, players, frame }: PanelProps) {
   const { width, height, safeArea } = style.format
   return (
     <div style={{ width: PANEL_WIDTH, height: panelHeight(style.format), overflow: 'hidden', borderRadius: 10 }}>
@@ -69,15 +66,24 @@ function Panel({ labels, style, skin, folder, frame }: PanelProps) {
           transformOrigin: '0 0',
         }}
       >
-        <Img src={staticFile(`${folder}/${plateName(frame)}`)} style={{ width: '100%', height: '100%' }} />
+        <Layers shot={id} layers={layers} frame={frame} style={style} players={players} />
         <div style={{ position: 'absolute', ...safeArea, border: `3px dashed ${style.colour.paper}`, opacity: 0.45 }} />
         <skin.Labels labels={labels} style={style} frame={frame} />
+        <Titles titles={titles} style={style} frame={frame} skin={skin} />
       </div>
     </div>
   )
 }
 
-function Script({ shot: { scene, speech }, number, top }: { shot: CutShot; number: number; top: number }) {
+interface ScriptProps {
+  readonly shot: FilmShot
+  readonly fps: number
+  readonly number: number
+  readonly top: number
+}
+
+function Script({ shot: { id, durationInFrames, speech, titles }, fps, number, top }: ScriptProps) {
+  const written = titles.map(({ title }) => title.text).join(' / ')
   return (
     <div
       style={{
@@ -89,10 +95,10 @@ function Script({ shot: { scene, speech }, number, top }: { shot: CutShot; numbe
       }}
     >
       <b>
-        {number}. {scene.id}
+        {number}. {id}
       </b>{' '}
-      <span style={{ opacity: 0.65 }}>{(scene.durationInFrames / scene.fps).toFixed(1)} s</span>
-      <div>{speech ? `“${speech.text}”` : 'No words'}</div>
+      <span style={{ opacity: 0.65 }}>{(durationInFrames / fps).toFixed(1)} s</span>
+      <div>{speech ? `“${speech.text}”` : written || 'No words'}</div>
     </div>
   )
 }

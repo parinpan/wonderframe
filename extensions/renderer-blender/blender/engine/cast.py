@@ -10,8 +10,6 @@ from . import contract
 from .look import Look
 from .shot import Shot
 
-SET = "set"
-
 
 @dataclass(frozen=True)
 class Bounds:
@@ -22,13 +20,13 @@ class Bounds:
 
 
 class Cast:
-    """Every resource a shot uses, under the name the production gave it."""
+    """Every resource a shot uses, under the name the production gave it. The set goes by the name of the stage."""
 
     def __init__(self, shot: Shot, look: Look) -> None:
         self.shot = shot
         self.members: dict[str, Any] = {
             alias: contract.find(part.id, part.module).build(look, **part.options)
-            for alias, part in {SET: shot.set, **shot.cast}.items()
+            for alias, part in {shot.name: shot.set, **shot.cast}.items()
         }
         bpy.context.view_layer.update()
 

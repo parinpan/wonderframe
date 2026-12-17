@@ -1,7 +1,8 @@
 import { resolve } from 'node:path'
 import type { Renderer } from '@wonderframe/core'
+import { STAGE } from '@wonderframe/standard'
 import { z } from 'zod'
-import { BlenderRenderer } from './blender-renderer'
+import { BlenderRenderer, FRAMES } from './blender-renderer'
 
 export { BlenderRenderer } from './blender-renderer'
 
@@ -15,6 +16,8 @@ const USUAL_PLACE = '/Applications/Blender.app/Contents/MacOS/Blender'
 
 const blender: Renderer = {
   id: ID,
+  draws: [STAGE],
+  player: FRAMES,
   start({ root, cacheFolder, profile, assets }) {
     const look = LookSchema.safeParse(profile.looks[ID])
     if (!look.success) throw new Error(`the profile "${profile.id}" does not say how it looks in ${ID}`)

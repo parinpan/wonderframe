@@ -1,7 +1,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import type { Compositor, FilmIngredients, Profile, Project, Renderer, Resource, Survey } from '@wonderframe/core'
-import { InstalledActions } from '../../src/installed-actions'
+import { stagePlanOf } from '@wonderframe/standard'
+import { InstalledLibrary } from '../../src/installed-library'
 
 const STANDARD = resolve(import.meta.dirname, '../../../standard')
 const standard = JSON.parse(await readFile(join(STANDARD, 'package.json'), 'utf8'))
@@ -90,9 +91,12 @@ export const PROFILE: Profile = {
 export function renderer(rendered: string[] = []): Renderer {
   return {
     id: 'stand-in',
+    draws: ['stage'],
+    player: 'frames',
     start: () => ({
       describe: async () => [KETTLE, KITCHEN],
-      survey: async ({ id, cast, durationInFrames }): Promise<Survey> => {
+      survey: async (drawing): Promise<Survey> => {
+        const { id, cast, durationInFrames } = stagePlanOf(drawing)
         const every = Array.from({ length: durationInFrames }, (): [number, number, number, number] => [
           300, 300, 700, 700,
         ])
@@ -104,9 +108,9 @@ export function renderer(rendered: string[] = []): Renderer {
           hidden: Object.fromEntries(names.map((name) => [name, [[0, 0]]])),
         }
       },
-      plates: async ({ id }, _, quality, frames) => {
-        rendered.push(`${id} ${quality} ${frames.length}`)
-        return `/plates/${id}`
+      draw: async (drawing, _, quality, frames) => {
+        rendered.push(`${stagePlanOf(drawing).id} ${quality} ${frames.length}`)
+        return { player: 'frames', files: {}, isKept: true, data: null }
       },
     }),
   }
@@ -116,6 +120,7 @@ export function renderer(rendered: string[] = []): Renderer {
 export function compositor(received: FilmIngredients[] = []): Compositor {
   return {
     id: 'stand-in',
+    plays: ['frames', 'still'],
     start: () => ({
       boardFrames: () => [0, 1],
       prepare: async (ingredients) => {
@@ -127,15 +132,19 @@ export function compositor(received: FilmIngredients[] = []): Compositor {
   }
 }
 
+const STAGE = {
+  kind: 'stage',
+  set: { id: 'set.kitchen' },
+  cast: { kettle: { id: 'thing.kettle' } },
+  camera: { on: 'kettle.whole', framing: 'any' },
+}
 const PRODUCTION = {
   id: 'tea',
   shots: [
     {
       id: 'boil',
-      set: { id: 'set.kitchen' },
-      cast: { kettle: { id: 'thing.kettle' } },
+      layers: [STAGE],
       say: 'boil',
-      camera: { on: 'kettle.whole', framing: 'any' },
       beats: [
         {
           cue: 'lid',
@@ -148,10 +157,8 @@ const PRODUCTION = {
     },
     {
       id: 'wait',
-      set: { id: 'set.kitchen' },
-      cast: { kettle: { id: 'thing.kettle' } },
+      layers: [STAGE],
       seconds: 2,
-      camera: { on: 'kettle.whole', framing: 'any' },
       beats: [],
     },
   ],
@@ -175,12 +182,13 @@ export async function makeProject(root: string, choices: Partial<Project> = {}):
     profile: PROFILE,
     format: FORMAT,
     language: 'en',
-    renderer: renderer(),
+    renderers: [{ name: 'stand-in', part: renderer() }],
     compositor: compositor(),
     narrator: null,
     assets: [{ id: 'models', path: join(path, 'assets') }],
     reviews: [],
-    actions: await InstalledActions.open([{ owner: null, folder: STANDARD, adds: standard.wonderframe }]),
+    library: await InstalledLibrary.open([{ owner: null, folder: STANDARD, adds: standard.wonderframe }], 'stand-in'),
+    players: {},
     ...choices,
   }
 }

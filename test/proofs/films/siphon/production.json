@@ -1,0 +1,44 @@
+{
+  "id": "siphon",
+  "shots": [
+    {
+      "id": "question",
+      "layers": [],
+      "seconds": 2.5,
+      "beats": [
+        { "cue": "start", "actions": [{ "verb": "write", "words": "question", "at": "middle", "seconds": 2.5 }] }
+      ]
+    },
+    {
+      "id": "tube",
+      "say": "tube",
+      "layers": [
+        {
+          "kind": "picture",
+          "file": "pictures/siphon.svg",
+          "fit": "whole",
+          "area": { "left": 0.1, "top": 0.155, "width": 0.8, "height": 0.37 },
+          "parts": {
+            "high": { "left": 0.08, "top": 0.34, "width": 0.36, "height": 0.26 },
+            "low": { "left": 0.58, "top": 0.74, "width": 0.36, "height": 0.16 }
+          }
+        }
+      ],
+      "begin": { "picture.opacity": "hidden" },
+      "beats": [
+        {
+          "cue": "start",
+          "actions": [{ "verb": "run", "target": "picture.opacity", "to": "shown", "seconds": 0.8, "curve": "settle" }]
+        },
+        {
+          "cue": "higher",
+          "actions": [{ "verb": "annotate", "target": "picture.high", "words": "high", "side": "below" }]
+        },
+        {
+          "cue": "lower",
+          "actions": [{ "verb": "annotate", "target": "picture.low", "words": "low", "side": "below" }]
+        }
+      ]
+    }
+  ]
+}

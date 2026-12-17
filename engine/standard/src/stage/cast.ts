@@ -1,33 +1,45 @@
-import { CAMERA } from './camera-controls'
-import type { Catalogue, Resource } from './catalogue'
-import type { Control } from './control-tracks'
-import type { Report } from './moment-track'
-import { lookUp } from './names'
-import type { Shot } from './production'
-import type { ResolvedPart } from './scene-plan'
+import {
+  type Catalogue,
+  type Control,
+  lookUp,
+  NameSchema,
+  type Report,
+  type Resource,
+  splitTarget,
+} from '@wonderframe/core'
+import { z } from 'zod'
+import type { ResolvedPart } from './plan'
 
-const SET = 'set'
+export const PartSchema = z.strictObject({
+  id: z.string().meta({ id: 'ResourceId' }),
+  options: z.record(z.string(), z.string()).optional(),
+})
+type Part = z.infer<typeof PartSchema>
 
-/** The set and cast of one shot, looked up in the project's assets. Anything missing is reported. */
-export class ShotCast {
+export const CastSchema = z.record(NameSchema, PartSchema)
+
+/** The set and cast of one stage, looked up in the project's assets. Anything missing is reported. */
+export class StageCast {
   constructor(
-    private readonly shot: Shot,
+    /** What the film calls the stage. The set's parts go by this name. */
+    private readonly stage: string,
+    private readonly parts: { readonly set: Part; readonly cast: Readonly<Record<string, Part>> },
     private readonly catalogue: Catalogue,
     private readonly report: Report,
-  ) {
-    for (const taken of [SET, CAMERA]) {
-      if (taken in shot.cast) report(`nobody in the cast may be called "${taken}"`)
-    }
+  ) {}
+
+  get members(): string[] {
+    return Object.keys(this.parts.cast)
   }
 
-  /** The anchor the room is lit for: the whole of the first cast member. */
+  /** What the room is lit for: the whole of the first cast member. */
   get lead(): string {
-    const [first = SET] = Object.keys(this.shot.cast)
+    const [first = this.stage] = this.members
     return `${first}.whole`
   }
 
   get controls(): Control[] {
-    return Object.keys(this.shot.cast).flatMap((alias) =>
+    return this.members.flatMap((alias) =>
       Object.entries(this.resource(alias)?.drivers ?? {}).map(([name, driver]) => ({
         target: `${alias}.${name}`,
         driver,
@@ -35,12 +47,20 @@ export class ShotCast {
     )
   }
 
+  get anchors(): string[] {
+    return [this.stage, ...this.members].flatMap((alias) =>
+      Object.keys(this.resource(alias)?.anchors ?? {}).map((name) => `${alias}.${name}`),
+    )
+  }
+
   resolveSet(): ResolvedPart {
-    return this.resolve(SET, this.shot.set)
+    return this.resolve(this.stage, this.parts.set)
   }
 
   resolveMembers(): Record<string, ResolvedPart> {
-    return Object.fromEntries(Object.entries(this.shot.cast).map(([alias, part]) => [alias, this.resolve(alias, part)]))
+    return Object.fromEntries(
+      Object.entries(this.parts.cast).map(([alias, part]) => [alias, this.resolve(alias, part)]),
+    )
   }
 
   requireAnchor(target: string): void {
@@ -58,11 +78,11 @@ export class ShotCast {
   }
 
   private resource(alias: string): Resource | undefined {
-    const part = alias === SET ? this.shot.set : lookUp(this.shot.cast, alias)
+    const part = alias === this.stage ? this.parts.set : lookUp(this.parts.cast, alias)
     return part && this.catalogue.find(part.id)
   }
 
-  private resolve(alias: string, { id, options = {} }: Shot['set']): ResolvedPart {
+  private resolve(alias: string, { id, options = {} }: Part): ResolvedPart {
     const resource = this.catalogue.find(id)
     if (!resource) {
       this.report(`there is no "${id}" in this project's assets`)
@@ -76,9 +96,4 @@ export class ShotCast {
     )
     return { id, version: resource.version, module: resource.module, options: { ...defaults, ...options } }
   }
-}
-
-export function splitTarget(target: string): [alias: string, name: string] {
-  const [alias = '', name = ''] = target.split('.')
-  return [alias, name]
 }

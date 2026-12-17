@@ -2,7 +2,8 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { RenderCache } from '@wonderframe/cache'
-import { Catalogue, type Quality, type Resource, type ScenePlan } from '@wonderframe/core'
+import { Catalogue, type Quality, type Resource } from '@wonderframe/core'
+import { STAGE, type StagePlan } from '@wonderframe/standard'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { BlenderRenderer } from '../src'
 
@@ -20,9 +21,10 @@ let copy = ''
 
 const scene = {
   id: 'one',
+  name: 'stage',
   set: { id: 'set.room', version: '1.0.0', module: 'shapes.room', options: {} },
   cast: { ball: { id: 'thing.ball', version: '1.0.0', module: 'shapes.ball', options: {} } },
-} as unknown as ScenePlan
+} as unknown as StagePlan
 
 beforeEach(async () => {
   copy = await mkdtemp(join(tmpdir(), 'wonderframe-key-'))
@@ -85,12 +87,19 @@ test('drafts and finals never share plates', async () => {
 
 test('what was measured before is found again without measuring, and only for exactly the same thing', async () => {
   const cut = { ...scene, firstKey: -1 }
+  const drawing = { kind: STAGE, plan: cut }
   const { kept } = renderer()
   const places = { 'ball.whole': [[0, 1, 2]] }
   const survey = { shot: 'one', seconds: 1, anchors: {}, hidden: {} }
   const ways = [
-    ['survey', 'plain', 'survey.json', survey, (shot: ScenePlan) => kept.survey(shot, catalogue)],
-    ['places', 'ball.whole', 'places.json', places, (shot: ScenePlan) => kept.places(shot, catalogue, ['ball.whole'])],
+    ['survey', 'plain', 'survey.json', survey, (plan: object) => kept.survey({ kind: STAGE, plan }, catalogue)],
+    [
+      'places',
+      'ball.whole',
+      'places.json',
+      places,
+      (plan: object) => kept.places({ kind: STAGE, plan }, catalogue, ['ball.whole']),
+    ],
   ] as const
   for (const [command, variant, file, contents, find] of ways) {
     expect(await find(cut)).toBeUndefined()
@@ -101,7 +110,7 @@ test('what was measured before is found again without measuring, and only for ex
     )
     expect(await find({ ...cut, fps: 12 })).toBeUndefined()
   }
-  expect(await kept.survey(cut, catalogue)).toEqual(survey)
-  expect(await kept.places(cut, catalogue, ['ball.whole'])).toEqual({ firstKey: -1, tracks: places })
-  expect(await kept.places(cut, catalogue, ['ball.other'])).toBeUndefined()
+  expect(await kept.survey(drawing, catalogue)).toEqual(survey)
+  expect(await kept.places(drawing, catalogue, ['ball.whole'])).toEqual({ firstKey: -1, tracks: places })
+  expect(await kept.places(drawing, catalogue, ['ball.other'])).toBeUndefined()
 })

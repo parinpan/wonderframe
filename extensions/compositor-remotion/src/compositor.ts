@@ -1,15 +1,10 @@
 import { createHash } from 'node:crypto'
 import { copyFile, mkdir, rename, writeFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { linkOrCopy, WorkFolder } from '@wonderframe/cache'
-import {
-  type CompositorSession,
-  type FilmIngredients,
-  type PreparedFilm,
-  plateName,
-  type ScenePlan,
-} from '@wonderframe/core'
+import type { CompositorSession, FilmIngredients, PreparedFilm } from '@wonderframe/core'
 import type { FilmProps } from './film-video'
+import { maskFile, servedName } from './layers'
 import { run } from './run'
 import { boardFrames } from './storyboard-frames'
 
@@ -26,29 +21,28 @@ export class RemotionSession implements CompositorSession {
 
   private stages: Promise<WorkFolder> | undefined
 
-  boardFrames(scene: ScenePlan): readonly number[] {
-    return boardFrames(scene.durationInFrames)
+  boardFrames(durationInFrames: number): readonly number[] {
+    return boardFrames(durationInFrames)
   }
 
   async prepare(ingredients: FilmIngredients): Promise<PreparedFilm> {
-    const { name, cut, labels, style } = ingredients
+    const { name, durationInFrames, shots, style } = ingredients
     this.stages ??= WorkFolder.create(this.stagesFolder)
     const stage = await (await this.stages).folder(name)
     const served = join(stage, 'public')
     await mkdir(served)
     await serveAudio(ingredients, served)
-    await servePlates(ingredients, served)
+    await serveLayers(ingredients, served)
 
-    const plates = Object.fromEntries(cut.shots.map(({ scene }) => [scene.id, scene.id]))
-    const props: FilmProps = { cut, labels, style, plates }
+    const props: FilmProps = { durationInFrames, shots, style }
     const propsFile = join(stage, 'props.json')
     await writeFile(propsFile, JSON.stringify(props))
-    return new StagedFilm(served, propsFile, await this.entryFile(stage))
+    return new StagedFilm(served, propsFile, await this.entryFile(stage, playersFor(ingredients)))
   }
 
-  /** Bundling takes seconds and is cached by this file's path, so the same skin always gets the same file. */
-  private async entryFile(stage: string): Promise<string> {
-    const text = entryPoint(this.skinModule)
+  /** Bundling takes seconds and is cached by this file's path, so the same parts always get the same file. */
+  private async entryFile(stage: string, players: FilmIngredients['players']): Promise<string> {
+    const text = entryPoint(this.skinModule, players)
     const name = createHash('sha256').update(text).digest('hex').slice(0, ENTRY_NAME_LENGTH)
     const file = join(this.stagesFolder, '..', `entry-${name}.ts`)
     const draft = join(stage, 'entry.ts')
@@ -58,14 +52,23 @@ export class RemotionSession implements CompositorSession {
   }
 }
 
-/** Only the chosen profile is named here, so no other is ever bundled, and nothing about the film is. */
-function entryPoint(skinModule: string): string {
+/** Players that came with a kind of layer, and that this film needs. */
+function playersFor({ shots, players }: FilmIngredients): FilmIngredients['players'] {
+  const needed = new Set(shots.flatMap(({ layers }) => layers.map(({ source }) => source.player)))
+  return Object.fromEntries(Object.entries(players).filter(([name]) => needed.has(name)))
+}
+
+/** Only what the film uses is named here, so nothing else is ever bundled, and nothing about the film is. */
+function entryPoint(skinModule: string, players: FilmIngredients['players']): string {
+  const found = Object.entries(players).sort(([one], [other]) => one.localeCompare(other))
+  const imports = found.map(([, file], index) => `import player${index} from ${JSON.stringify(file)}\n`)
+  const named = found.map(([name], index) => `${JSON.stringify(name)}: player${index}`)
   return `// Written by the compositor. Do not edit.
 import { filmRoot } from '@wonderframe/compositor-remotion/film'
 import { registerRoot } from 'remotion'
 import skin from ${JSON.stringify(skinModule)}
-
-registerRoot(filmRoot(skin))
+${imports.join('')}
+registerRoot(filmRoot(skin, { ${named.join(', ')} }))
 `
 }
 
@@ -100,31 +103,24 @@ class StagedFilm implements PreparedFilm {
   }
 }
 
-/** Hard links cost no space, and leave the cache untouched. Stills and boards have only some of their frames. */
-async function servePlates({ cut, plateFolders }: FilmIngredients, served: string): Promise<void> {
-  for (const { scene } of cut.shots) {
-    const from = plateFolders[scene.id] ?? ''
-    const to = join(served, scene.id)
-    await mkdir(to, { recursive: true })
-    for (let frame = 0; frame < scene.durationInFrames; frame += 1) {
-      await linkIfThere(join(from, plateName(frame)), join(to, plateName(frame)))
+async function serveLayers({ shots }: FilmIngredients, served: string): Promise<void> {
+  for (const { id, layers } of shots) {
+    for (const { name, source, mask } of layers) {
+      const folder = join(served, servedName(id, name, ''))
+      for (const [file, from] of Object.entries(source.files)) await serve(from, join(folder, file), source.isKept)
+      if (mask && 'picture' in mask) await serve(mask.picture, join(folder, maskFile(mask.picture)), false)
     }
   }
 }
 
-/** Copied, because a new recording is written over the old one. */
-async function serveAudio({ cut, projectPath }: FilmIngredients, served: string): Promise<void> {
-  const files = new Set(cut.shots.flatMap(({ speech }) => speech?.audioFile ?? []))
-  for (const file of files) {
-    await mkdir(join(served, file, '..'), { recursive: true })
-    await copyFile(join(projectPath, file), join(served, file))
-  }
+/** A second name for a file that never changes costs no space. Any other is copied, as it is now. */
+async function serve(from: string, to: string, isKept: boolean): Promise<void> {
+  await mkdir(dirname(to), { recursive: true })
+  await (isKept ? linkOrCopy(from, to) : copyFile(from, to))
 }
 
-async function linkIfThere(from: string, to: string): Promise<void> {
-  try {
-    await linkOrCopy(from, to)
-  } catch (error) {
-    if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error
-  }
+/** Every voice, from the project's folder. */
+async function serveAudio({ shots, projectPath }: FilmIngredients, served: string): Promise<void> {
+  const files = new Set(shots.flatMap(({ speech }) => speech?.audioFile ?? []))
+  for (const file of files) await serve(join(projectPath, file), join(served, file), false)
 }

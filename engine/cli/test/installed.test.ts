@@ -14,7 +14,7 @@ const CHOICES = {
   profile: 'plain-tea',
   format: 'round/small',
   language: 'en',
-  renderer: 'steam',
+  renderers: ['steam'],
   compositor: 'steam',
   narrator: null,
   reviews: ['taste'],
@@ -70,8 +70,8 @@ const open = (profile?: string) => {
 
 describe('a name is found', () => {
   test('as a folder, and nothing is loaded that is not used', async () => {
-    const { renderer, compositor, reviews, profile, format, assets, actions } = await open()
-    expect([renderer.id, compositor.id, reviews.map(({ id }) => id), profile.id]).toEqual([
+    const { renderers, compositor, reviews, profile, format, assets, library } = await open()
+    expect([renderers[0]?.part.id, compositor.id, reviews.map(({ id }) => id), profile.id]).toEqual([
       'steam',
       'steam',
       ['taste'],
@@ -79,22 +79,22 @@ describe('a name is found', () => {
     ])
     expect(format).toEqual({ id: 'round/small', ...SMALL })
     expect(assets).toEqual([{ id: 'black_tea_assets', path: join(root, 'projects/black-tea/assets') }])
-    expect(actions.names).toEqual(['cups/pour', 'cups/sip'])
-    await expect(actions.verb('cups/pour')).rejects.toThrow('loaded without being used')
+    expect(library.names).toEqual(['cups/pour', 'cups/sip'])
+    await expect(library.verb('cups/pour')).rejects.toThrow('loaded without being used')
   })
 
   test('another profile may be tried without touching the project', async () => {
-    const { profile, actions } = await open('rich-tea')
+    const { profile, library } = await open('rich-tea')
     expect(profile.id).toBe('rich-tea')
-    expect(actions.names).toContain('rich-tea/dunk')
-    expect((await open()).actions.names).not.toContain('rich-tea/dunk')
+    expect(library.names).toContain('rich-tea/dunk')
+    expect((await open()).library.names).not.toContain('rich-tea/dunk')
   })
 })
 
 describe('a name that leads nowhere is refused', () => {
   test.each([
-    [{ renderer: 'smoke' }, 'there is no renderer called "smoke"; there is steam'],
-    [{ renderer: '../review-taste' }, 'there is no renderer called "../review-taste"'],
+    [{ renderers: ['smoke'] }, 'there is no renderer called "smoke"; there is steam'],
+    [{ renderers: ['../review-taste'] }, 'there is no renderer called "../review-taste"'],
     [{ profile: 'strong' }, 'there is no profile called "strong"; there is plain-tea, rich-tea'],
     [{ format: 'round/huge' }, 'there is no format called "round/huge"; round has small'],
     [{ format: 'square/small' }, 'there is no package of formats called "square"; there is round'],
@@ -127,9 +127,9 @@ describe('what a film adds for itself', () => {
   test('goes by its own name, and nobody else sees it', async () => {
     await choose({ adds })
     await write('projects/black-tea/code/swirl.ts', 'export default (share: number) => share')
-    const { actions } = await open()
-    expect(actions.names).toContain('black-tea/stir')
-    expect((await actions.curve('black-tea/swirl'))?.(0.5)).toBe(0.5)
+    const { library } = await open()
+    expect(library.names).toContain('black-tea/stir')
+    expect((await library.curve('black-tea/swirl'))?.(0.5)).toBe(0.5)
   })
 
   test.each(['./../green-tea/code/stir.ts', './code/../../green-tea/stir.ts', '/elsewhere/stir.ts'])(
@@ -143,18 +143,18 @@ describe('what a film adds for itself', () => {
   test('is loaded anew for whoever must not share what it remembers', async () => {
     await choose({ adds })
     await write('projects/black-tea/code/swirl.ts', 'let asked = 0\nexport default () => (asked += 1)')
-    const { actions } = await open()
-    const asked = async (from = actions) => (await from.curve('black-tea/swirl'))?.(0)
-    expect([await asked(), await asked(), await asked(actions.afresh())]).toEqual([1, 2, 1])
+    const { library } = await open()
+    const asked = async (from = library) => (await from.curve('black-tea/swirl'))?.(0)
+    expect([await asked(), await asked(), await asked(library.afresh())]).toEqual([1, 2, 1])
   })
 
   test('must be what it says it is', async () => {
     await choose({ adds })
     await write('projects/black-tea/code/stir.ts', 'export default { play() {} }')
     await write('projects/black-tea/code/swirl.ts', 'export default 3')
-    const { actions } = await open()
-    await expect(actions.verb('black-tea/stir')).rejects.toThrow('is not a verb')
-    await expect(actions.curve('black-tea/swirl')).rejects.toThrow('is not a curve')
+    const { library } = await open()
+    await expect(library.verb('black-tea/stir')).rejects.toThrow('is not a verb')
+    await expect(library.curve('black-tea/swirl')).rejects.toThrow('is not a curve')
   })
 
   test('two owners may not share a name, nor a verb and a phrase', async () => {

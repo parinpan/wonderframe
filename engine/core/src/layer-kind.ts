@@ -1,0 +1,75 @@
+import type { z } from 'zod'
+import type { Catalogue } from './catalogue'
+import type { Control } from './control-tracks'
+import type { LayerContent, Moment, Track } from './cut'
+import type { KeyedFrames } from './keyed-frames'
+import type { Report } from './moment-track'
+import type { Rectangle } from './rectangle'
+import type { Style } from './style'
+
+/*
+ * How anyone adds a kind of picture. The engine knows none by name. Its own two, a 3D stage and a still picture, are in
+ * `engine/standard`, and come in through the same door as everyone else's.
+ */
+
+/** A file of the film's own, already read, because working out a shot never touches a disk. */
+export interface GivenFile {
+  readonly path: string
+  readonly bytes: Uint8Array
+}
+
+/** Where one layer is opened. */
+export interface LayerSetting {
+  /** What the film calls the layer. Its own parts and controls go by `<name>.<part>`. */
+  readonly name: string
+  /** Unique in the film, and fit for a file name. */
+  readonly id: string
+  /** Of the layer's own area, in pixels. */
+  readonly size: Pick<Rectangle, 'width' | 'height'>
+  readonly style: Style
+  readonly catalogue: Catalogue
+  /** One of the files that `files` named. A missing one has been reported. */
+  file(path: string): GivenFile | undefined
+  readonly report: Report
+}
+
+/** All that is known once every beat has been told. */
+export interface LayerEnding {
+  readonly frames: KeyedFrames
+  readonly durationInFrames: number
+  /** The part of the layer that captions and labels leave free, in its own pixels. Asking where there is none is an error. */
+  clear(): Rectangle
+  /** Its parts that labels point at. */
+  readonly labelled: readonly string[]
+  track(control: string): Track
+  isMoved(control: string): boolean
+}
+
+export interface OpenLayer {
+  /** What beats may move. Each target starts with the layer's name, or with one of its members'. */
+  readonly controls: readonly Control[]
+  /** Whoever has a name of their own, such as a cast. Names are unique in a shot. */
+  readonly members: readonly string[]
+  /** What labels may point at, and movements may follow. */
+  readonly parts: readonly string[]
+  /** What verbs made for this kind write with, as an object of functions. Each beat, numbered, gets its own. */
+  pen?(beat: number): object
+  /** What else a viewer sees happen, besides controls that move. Asked for after the last beat. */
+  happenings?(): readonly Moment[]
+  /** The frame on which everything here is over, where the controls do not say. Asked for after the last beat. */
+  end?(): number
+  finish(ending: LayerEnding): LayerContent
+}
+
+export interface LayerKind<Shape extends z.ZodRawShape = z.ZodRawShape> {
+  /** What a shot says of such a layer, besides its kind, name, area, mask and renderer. */
+  readonly data: z.ZodObject<Shape>
+  /** The film's own files it needs. */
+  files?(data: z.infer<z.ZodObject<Shape>>): readonly string[]
+  open(data: z.infer<z.ZodObject<Shape>>, setting: LayerSetting): OpenLayer
+}
+
+/** Only gives a kind of layer its types. */
+export function defineLayer<Shape extends z.ZodRawShape>(kind: LayerKind<Shape>): LayerKind<Shape> {
+  return kind
+}

@@ -1,4 +1,5 @@
 import type { Catalogue, Cut, CutShot } from '@wonderframe/core'
+import { stagesIn } from '@wonderframe/standard'
 import type { FactSheet } from './fact-sheet'
 
 /** Every shot rests on a sourced fact, and everything the picture bends is admitted. */
@@ -9,7 +10,7 @@ export class FactReview {
   ) {}
 
   examine({ shots }: Cut): string[] {
-    const shown = new Set(shots.map(({ scene }) => scene.id))
+    const shown = new Set(shots.map(({ id }) => id))
     const supported = new Set(this.sheet.facts.flatMap(({ scenes }) => scenes))
     return [
       ...[...shown.difference(supported)].map((id) => `${id}: no sourced fact supports this shot`),
@@ -19,15 +20,18 @@ export class FactReview {
   }
 
   /** Controls that bend the facts when they move, and really do move, and that the fact sheet does not own up to. */
-  private undeclared({ scene }: CutShot): string[] {
+  private undeclared(shot: CutShot): string[] {
     const { simplifications } = this.sheet
-    return Object.entries(scene.controls).flatMap(([alias, tracks]) => {
-      const drivers = this.catalogue.find(scene.cast[alias]?.id ?? '')?.drivers ?? {}
-      return Object.entries(tracks)
-        .filter(([, values]) => values.some((value) => value !== values[0]))
-        .map(([name]) => ({ name, declare: drivers[name]?.declare ?? '' }))
-        .filter(({ declare }) => declare !== '' && !simplifications.includes(declare))
-        .map(({ name, declare }) => `${scene.id}: "${alias}.${name}" bends the facts; declare "${declare}"`)
-    })
+    const stages = stagesIn(shot)
+    return stages.flatMap(({ cast, controls }) =>
+      Object.entries(controls).flatMap(([alias, tracks]) => {
+        const drivers = this.catalogue.find(cast[alias]?.id ?? '')?.drivers ?? {}
+        return Object.entries(tracks)
+          .filter(([, values]) => values.some((value) => value !== values[0]))
+          .map(([name]) => ({ name, declare: drivers[name]?.declare ?? '' }))
+          .filter(({ declare }) => declare !== '' && !simplifications.includes(declare))
+          .map(({ name, declare }) => `${shot.id}: "${alias}.${name}" bends the facts; declare "${declare}"`)
+      }),
+    )
   }
 }

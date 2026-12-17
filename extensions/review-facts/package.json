@@ -7,6 +7,7 @@
   "exports": "./src/index.ts",
   "dependencies": {
     "@wonderframe/core": "*",
+    "@wonderframe/standard": "*",
     "zod": "^4.6.7"
   }
 }

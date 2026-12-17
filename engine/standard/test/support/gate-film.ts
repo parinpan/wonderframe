@@ -10,6 +10,7 @@ import {
   type Resource,
   type Words,
 } from '@wonderframe/core'
+import { type StagePlan, stagesIn } from '../../src'
 import { standard } from './standard'
 import { annotate, at, attend, run } from './verbs'
 
@@ -121,28 +122,26 @@ export function speech(text = SPOKEN, secondsPerLetter = 0.1) {
   }
 }
 
-export function gateFilm(change: Partial<Production['shots'][number]> = {}): Production {
-  return {
-    id: 'film',
-    shots: [
-      {
-        id: 'one',
-        set: { id: 'set.room' },
-        cast: { gate: { id: 'instrument.gate' } },
-        say: 'line',
-        camera: { on: 'gate.whole', framing: 'wide' },
-        beats: [
-          at(
-            'slides',
-            run('gate.slide', { to: 'open' }),
-            attend('gate.bolt'),
-            annotate('gate.bolt', 'tag', { side: 'below' }),
-          ),
-        ],
-        ...change,
-      },
-    ],
+type Shot = Production['shots'][number]
+/** Changes to the shot, or to the stage that is its only layer. */
+export type ShotChange = Partial<Shot> & { readonly set?: object; readonly cast?: object; readonly camera?: object }
+
+export function gateFilm({ set, cast, camera, ...change }: ShotChange = {}): Production {
+  const stage = {
+    kind: 'stage',
+    set: set ?? { id: 'set.room' },
+    cast: cast ?? { gate: { id: 'instrument.gate' } },
+    camera: camera ?? { on: 'gate.whole', framing: 'wide' },
   }
+  const beats = [
+    at(
+      'slides',
+      run('gate.slide', { to: 'open' }),
+      attend('gate.bolt'),
+      annotate('gate.bolt', 'tag', { side: 'below' }),
+    ),
+  ]
+  return { id: 'film', shots: [{ id: 'one', layers: [stage], say: 'line', beats, ...change }] }
 }
 
 export const compile = (film: Production, spoken = speech()): Cut =>
@@ -152,7 +151,12 @@ export const only = (cut: Cut) => {
   if (!shot) throw new Error('no shot')
   return shot
 }
+export const stageOf = (shot: CutShot): StagePlan => {
+  const [stage] = stagesIn(shot)
+  if (!stage) throw new Error('no stage')
+  return stage
+}
 
-export const slideOf = ({ scene }: CutShot) => scene.controls.gate?.slide ?? []
+export const slideOf = (shot: CutShot) => stageOf(shot).controls.gate?.slide ?? []
 /** The last frame before the gate begins to slide. */
-export const movesFrom = (shot: CutShot) => slideOf(shot).lastIndexOf(0) + shot.scene.firstKey
+export const movesFrom = (shot: CutShot) => slideOf(shot).lastIndexOf(0) + stageOf(shot).firstKey

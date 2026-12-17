@@ -5,7 +5,7 @@
   "profile": "night-workshop",
   "format": "social/vertical",
   "language": "en",
-  "renderer": "blender",
+  "renderers": ["blender"],
   "compositor": "remotion",
   "narrator": null,
   "reviews": ["facts"],

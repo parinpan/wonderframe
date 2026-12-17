@@ -1,6 +1,6 @@
 import type { Curve } from './action'
+import type { Moment, Track } from './cut'
 import { progressOf, type Report } from './moment-track'
-import type { Moment, Track } from './scene-plan'
 
 /** Motion blur looks a little before and after each frame, so there are values there too. */
 const KEYS_BEFORE = 1

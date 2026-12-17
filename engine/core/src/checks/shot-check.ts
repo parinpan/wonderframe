@@ -1,5 +1,5 @@
-import type { CutShot } from '../scene-plan'
-import type { Survey } from '../survey'
+import type { CutShot } from '../cut'
+import type { Sight } from '../sight'
 
 export interface Finding {
   /** The name a shot uses to allow it. */
@@ -9,5 +9,5 @@ export interface Finding {
 
 /** One way a shot can fail to read. */
 export interface ShotCheck {
-  examine(shot: CutShot, survey: Survey): Finding[]
+  examine(shot: CutShot, sight: Sight): Finding[]
 }

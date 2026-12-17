@@ -1,7 +1,7 @@
 import type { Place } from './action'
+import type { WantedPlaces } from './cut'
 import type { Report } from './moment-track'
-import type { WantedPlaces } from './scene-plan'
-import { splitTarget } from './shot-cast'
+import { splitTarget } from './names'
 
 /** Where parts of one shot are on every frame, as a renderer measured them. */
 export interface MeasuredPlaces {
@@ -22,10 +22,17 @@ export class FollowedPlaces {
     private readonly report: Report,
   ) {}
 
-  /** Null when nothing is followed, or when all of it was measured. */
-  wanted(keyedFrom: number): WantedPlaces | null {
-    if (this.targets.size === 0 || this.measured) return null
-    return { targets: [...this.targets].sort(), firstKey: keyedFrom - this.late }
+  /** Something is followed, and nobody has measured where it is. */
+  get isUnmeasured(): boolean {
+    return this.targets.size > 0 && !this.measured
+  }
+
+  /** What to measure, by whoever has it. */
+  wanted(keyedFrom: number, layerOf: (target: string) => string): Record<string, WantedPlaces> {
+    if (!this.isUnmeasured) return {}
+    const firstKey = keyedFrom - this.late
+    const byLayer = Map.groupBy([...this.targets].sort(), layerOf)
+    return Object.fromEntries([...byLayer].map(([layer, targets]) => [layer, { targets, firstKey }]))
   }
 
   /** How many frames before the first the scene must be played, for whoever follows late. */

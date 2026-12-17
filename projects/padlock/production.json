@@ -6,9 +6,14 @@
     {
       "id": "inside",
       "say": "inside",
-      "set": { "id": "set.workshop" },
-      "cast": { "lock": { "id": "instrument.padlock" } },
-      "camera": { "on": "lock.case", "framing": "wide" },
+      "layers": [
+        {
+          "kind": "stage",
+          "set": { "id": "set.workshop" },
+          "cast": { "lock": { "id": "instrument.padlock" } },
+          "camera": { "on": "lock.case", "framing": "wide" }
+        }
+      ],
       "beats": [
         { "cue": "start", "actions": [{ "verb": "reveal", "target": "lock.case", "as": "cutaway" }] },
         { "cue": "start", "plusSeconds": 0.7, "actions": [{ "verb": "attend", "target": "lock.works" }] },
@@ -40,10 +45,15 @@
     {
       "id": "wrong-key",
       "say": "wrong-key",
-      "set": { "id": "set.workshop" },
-      "cast": { "lock": { "id": "instrument.padlock", "options": { "key": "wrong" } } },
+      "layers": [
+        {
+          "kind": "stage",
+          "set": { "id": "set.workshop" },
+          "cast": { "lock": { "id": "instrument.padlock", "options": { "key": "wrong" } } },
+          "camera": { "on": "lock.works", "framing": "detail" }
+        }
+      ],
       "begin": { "lock.open-case": "open" },
-      "camera": { "on": "lock.works", "framing": "detail" },
       "beats": [
         { "cue": "push", "actions": [{ "verb": "run", "target": "lock.key", "to": "in" }] },
         {
@@ -74,10 +84,15 @@
     {
       "id": "right-key",
       "say": "right-key",
-      "set": { "id": "set.workshop" },
-      "cast": { "lock": { "id": "instrument.padlock" } },
+      "layers": [
+        {
+          "kind": "stage",
+          "set": { "id": "set.workshop" },
+          "cast": { "lock": { "id": "instrument.padlock" } },
+          "camera": { "on": "lock.works", "framing": "explain" }
+        }
+      ],
       "begin": { "lock.open-case": "open" },
-      "camera": { "on": "lock.works", "framing": "explain" },
       "beats": [
         { "cue": "push", "actions": [{ "verb": "run", "target": "lock.key", "to": "in" }] },
         {

@@ -20,9 +20,9 @@ FIRST_DISTANCE = 10
 
 @dataclass(frozen=True)
 class Around:
-    """How far the camera has left its framing. The compiler's `camera-controls.ts` gives the units."""
+    """How far the camera has left its framing. The stage's `camera.ts` gives the units."""
 
-    turn: float = 0
+    orbit: float = 0
     rise: float = 0
     distance: float = 1
     across: float = 0
@@ -54,7 +54,7 @@ class View:
     def moved(self, around: Around, aspect: float) -> "View":
         """Stand elsewhere around the same subject."""
         right = self.turn @ Vector((1, 0, 0))
-        swing = Quaternion((0, 0, 1), math.radians(around.turn)) @ Quaternion(right, math.radians(-around.rise))
+        swing = Quaternion((0, 0, 1), math.radians(around.orbit)) @ Quaternion(right, math.radians(-around.rise))
         facing, offset = swing @ self.turn, swing @ (self.place - self.centre) * around.distance
         tall = (facing.inverted() @ offset).z * SENSOR_HEIGHT / self.focal
         shift = facing @ Vector((around.across * tall * aspect, around.up * tall, 0))

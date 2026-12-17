@@ -7,6 +7,15 @@ export interface Rectangle {
 
 export type Edges = readonly [left: number, top: number, right: number, bottom: number]
 
+/** Where two rectangles overlap, if they do. */
+export function commonPart(one: Rectangle, other: Rectangle): Rectangle | undefined {
+  const left = Math.max(one.left, other.left)
+  const top = Math.max(one.top, other.top)
+  const width = Math.min(one.left + one.width, other.left + other.width) - left
+  const height = Math.min(one.top + one.height, other.top + other.height) - top
+  return width > 0 && height > 0 ? { left, top, width, height } : undefined
+}
+
 /** A rectangle on screen, in pixels from the top left, and the questions layout asks of it. */
 export class ScreenBox implements Rectangle {
   readonly left: number

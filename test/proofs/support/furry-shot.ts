@@ -1,9 +1,9 @@
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import type { Resource, ScenePlan } from '@wonderframe/core'
-import { Catalogue } from '@wonderframe/core'
+import { Catalogue, plateName, type Resource } from '@wonderframe/core'
 import { BlenderRenderer } from '@wonderframe/renderer-blender'
+import { STAGE, type StagePlan } from '@wonderframe/standard'
 import { ROOT } from '../../repository'
 import { likeness, type Picture, readPicture } from './picture'
 
@@ -25,8 +25,9 @@ function moving(start: number, length: number): number[] {
 }
 
 /** An invented shot with everything that has ever depended on order: fur, motion blur and a moving camera. */
-export const FURRY_SHOT: ScenePlan = {
+export const FURRY_SHOT: StagePlan = {
   id: 'hop',
+  name: 'stage',
   fps: 30,
   durationInFrames: FRAMES,
   size: { width: 540, height: 960 },
@@ -77,10 +78,10 @@ export class FurryStudio {
 
   /** Draws these frames, in this order, in one new Blender, and reads them back by number. `cache` is a name or a path. */
   async draw(cache: string, frames: readonly number[]): Promise<Map<number, Picture>> {
-    const plates = await this.renderer(cache).plates(FURRY_SHOT, new Catalogue([] as Resource[]), 'final', frames)
-    const pictures = frames.map(
-      async (frame) => [frame, await readPicture(join(plates, `${String(frame).padStart(4, '0')}.png`))] as const,
-    )
+    const drawing = { kind: STAGE, plan: FURRY_SHOT }
+    const catalogue = new Catalogue([] as Resource[])
+    const { files } = await this.renderer(cache).draw(drawing, catalogue, 'final', frames)
+    const pictures = frames.map(async (frame) => [frame, await readPicture(files[plateName(frame)] ?? '')] as const)
     return new Map(await Promise.all(pictures))
   }
 

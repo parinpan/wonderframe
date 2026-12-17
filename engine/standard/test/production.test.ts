@@ -9,7 +9,7 @@ import {
   ProductionCompiler,
   ProjectSchema,
   pictureArea,
-  type Survey,
+  type Sight,
   SurveyReview,
   type Words,
 } from '@wonderframe/core'
@@ -26,6 +26,7 @@ import {
   SPOKEN,
   slideOf,
   speech,
+  stageOf,
   style,
   words,
 } from './support/gate-film'
@@ -51,13 +52,15 @@ describe('compiling a production', () => {
 
   test('the same resource can appear twice, with different options', () => {
     const cast = { left: { id: 'instrument.gate' }, right: { id: 'instrument.gate', options: { size: 'large' } } }
-    const { scene } = only(
-      compile(
-        gateFilm({
-          cast,
-          camera: { on: 'right.whole', framing: 'wide' },
-          beats: [at('slides', run('right.slide', { to: 'open' }))],
-        }),
+    const scene = stageOf(
+      only(
+        compile(
+          gateFilm({
+            cast,
+            camera: { on: 'right.whole', framing: 'wide' },
+            beats: [at('slides', run('right.slide', { to: 'open' }))],
+          }),
+        ),
       ),
     )
     expect(scene.cast.left?.options.size).toBe('small')
@@ -67,8 +70,8 @@ describe('compiling a production', () => {
   })
 
   test('labels below a subject make room for themselves', () => {
-    const bare = only(compile(gateFilm({ beats: [at('slides', attend('gate.bolt'))] }))).scene.pictureArea
-    expect(only(compile(gateFilm())).scene.pictureArea.height).toBeLessThan(bare.height)
+    const bare = stageOf(only(compile(gateFilm({ beats: [at('slides', attend('gate.bolt'))] })))).pictureArea
+    expect(stageOf(only(compile(gateFilm()))).pictureArea.height).toBeLessThan(bare.height)
   })
 
   test.each([
@@ -114,9 +117,9 @@ describe('a shot without a voice', () => {
   const silent = { say: undefined, seconds: 4, beats: [at('start', attend('gate.bolt'))] }
 
   test('lasts as long as it is told to', () => {
-    const { scene, speech: spoken } = only(compile(gateFilm(silent)))
+    const { durationInFrames, speech: spoken } = only(compile(gateFilm(silent)))
     expect(spoken).toBeNull()
-    expect(scene.durationInFrames).toBe(120)
+    expect(durationInFrames).toBe(120)
   })
 
   test('has no words to hang a cue on', () => {
@@ -192,7 +195,7 @@ describe('moments that collide', () => {
 
   test('the eye may go somewhere other than the camera in the same beat', () => {
     const beats = [at('slides', moveCamera('gate.whole', 'near'), attend('gate.bolt'))]
-    const { attention } = only(compile(gateFilm({ beats }))).scene
+    const { attention } = stageOf(only(compile(gateFilm({ beats }))))
     expect(attention.map(({ on }) => on)).toEqual(['gate.whole', 'gate.bolt'])
   })
 
@@ -206,16 +209,16 @@ describe('a shot lasts long enough', () => {
   const late = { cue: 'slides', plusSeconds: 3 }
 
   test('for the camera to arrive', () => {
-    const { scene } = only(compile(gateFilm({ beats: [at(late, moveCamera('gate.bolt', 'near'))] })))
+    const scene = stageOf(only(compile(gateFilm({ beats: [at(late, moveCamera('gate.bolt', 'near'))] }))))
     const move = scene.camera.at(-1)
     expect(scene.durationInFrames).toBeGreaterThan((move?.frame ?? 0) + (move?.length ?? 0))
   })
 
   test('for its last label to be read', () => {
-    const { scene, labels } = only(
+    const { durationInFrames, labels } = only(
       compile(gateFilm({ beats: [at(late, annotate('gate.bolt', 'tag', { side: 'below' }))] })),
     )
-    expect(scene.durationInFrames - (labels[0]?.startFrame ?? 0)).toBeGreaterThanOrEqual(30)
+    expect(durationInFrames - (labels[0]?.startFrame ?? 0)).toBeGreaterThanOrEqual(30)
   })
 
   test('and no movement takes no time at all', () => {
@@ -228,11 +231,9 @@ describe('a shot lasts long enough', () => {
 describe('looking through the camera', () => {
   const shot = only(compile(gateFilm()))
   type Box = [number, number, number, number]
-  const look = (change: { bolt?: Box; hidden?: number } = {}): Survey => {
-    const every = <T>(value: T) => Array.from({ length: shot.scene.durationInFrames }, () => value)
+  const look = (change: { bolt?: Box; hidden?: number } = {}): Sight => {
+    const every = <T>(value: T) => Array.from({ length: shot.durationInFrames }, () => value)
     return {
-      shot: 'one',
-      seconds: 1,
       anchors: {
         'gate.whole': every<Box>([200, 480, 800, 1000]),
         'gate.bolt': every(change.bolt ?? ([300, 600, 600, 900] as Box)),
@@ -246,8 +247,14 @@ describe('looking through the camera', () => {
       },
     }
   }
-  const checks = (survey: Survey, film = shot) =>
+  const checks = (survey: Sight, film = shot) =>
     new SurveyReview(style).examine(film, survey).problems.map(({ check }) => check)
+
+  /** The same shot, with something else to say about its only layer. */
+  const holding = (change: object) => ({
+    ...shot,
+    layers: shot.layers.map((layer) => ({ ...layer, content: { ...layer.content, ...change } })),
+  })
 
   test('passes a clear shot', () => expect(checks(look({ bolt: [300, 700, 600, 1000] }))).toEqual([]))
   test.each([
@@ -259,22 +266,16 @@ describe('looking through the camera', () => {
   ])('flags a subject that is %s', (_, change, check) => expect(checks(look(change))).toContain(check))
 
   test('judges a subject even when it is held for no time', () => {
-    const { scene } = shot
-    const brief = { frame: scene.durationInFrames - 1, length: 15, on: 'gate.bolt', progress: [] }
-    const film = { ...shot, scene: { ...scene, attention: [brief] } }
-    expect(checks(look({ hidden: 0.7 }), film)).toContain('subject-hidden')
+    const brief = { frame: shot.durationInFrames - 1, length: 15, on: 'gate.bolt' }
+    expect(checks(look({ hidden: 0.7 }), holding({ subjects: [brief] }))).toContain('subject-hidden')
   })
 
   test('judges a label against the view it is shown in', () => {
-    const elsewhere = {
-      frame: shot.scene.durationInFrames - 1,
-      length: 1,
-      on: 'gate.bolt',
-      framing: 'near',
-      progress: [],
-    }
-    const film = { ...shot, scene: { ...shot.scene, camera: [...shot.scene.camera, elsewhere] } }
-    expect(checks(look({ bolt: [300, 500, 600, 700] }), film)).toContain('label-covers')
+    const { views = [] } = shot.layers[0]?.content ?? {}
+    const elsewhere = { frame: shot.durationInFrames - 1, length: 1, on: 'gate.bolt' }
+    expect(checks(look({ bolt: [300, 500, 600, 700] }), holding({ views: [...views, elsewhere] }))).toContain(
+      'label-covers',
+    )
   })
 
   test('flags a label whose subject is behind the camera', () => {
@@ -307,12 +308,14 @@ describe('looking through the camera', () => {
 })
 
 describe('what a renderer and a skin are given', () => {
-  const { scene, captions, speech: said } = only(compile(gateFilm()))
+  const film = only(compile(gateFilm()))
+  const { captions, speech: said } = film
+  const scene = stageOf(film)
 
   test('a value for every frame, with room either side for motion blur', () => {
     const tracks = [
       scene.elapsed,
-      slideOf(only(compile(gateFilm()))),
+      slideOf(film),
       ...[...scene.camera, ...scene.attention].map(({ progress }) => progress),
     ]
     for (const track of tracks) expect(track).toHaveLength(scene.durationInFrames + 3)

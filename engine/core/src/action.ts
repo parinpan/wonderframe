@@ -1,6 +1,7 @@
 import { z } from 'zod'
+import type { LabelRequest, Moment, PlacedTitle } from './cut'
+import type { LayerKind } from './layer-kind'
 import { BlankSchema, NameSchema } from './names'
-import type { Moment, PlacedLabel } from './scene-plan'
 import type { Style } from './style'
 
 /*
@@ -41,7 +42,7 @@ export type ValueAt = (frame: number, shot: { readonly durationInFrames: number 
 
 export type Place = readonly [x: number, y: number, z: number]
 
-/** One control of a cast member, or of the camera. */
+/** One control: of a cast member, of a camera, or of a layer. */
 export interface ControlPen {
   /** How long a move takes when nobody says, and along which curve. Not every control has a usual way. */
   readonly seconds: number | undefined
@@ -56,15 +57,6 @@ export interface ControlPen {
    * happening, and the shot does not wait for it.
    */
   layer(valueAt: ValueAt, happens?: Moment): void
-}
-
-/** The camera, and where the viewer looks. */
-export interface StagePen {
-  attend(on: string, moment: Moment, curve: Curve): void
-  /** Travels to a new view. The eye goes along, unless something in the same beat sends it elsewhere. */
-  travel(view: { readonly on: string; readonly framing: string }, moment: Moment, curve: Curve): void
-  /** The control that shows what is inside or behind a part, and the position to run it to. */
-  wayToReveal(target: string, style: string): { readonly target: string; readonly to: string } | undefined
 }
 
 /**
@@ -91,8 +83,15 @@ export interface Score {
    * anything itself. `lateFrames` is how far behind the frame it will be asked for.
    */
   place(target: string, lateFrames?: number): (frame: number) => Place
-  label(label: PlacedLabel): void
-  readonly stage: StagePen
+  /** Words tied to a part. */
+  label(label: LabelRequest): void
+  /** Words on their own. */
+  write(title: PlacedTitle): void
+  /**
+   * What only one kind of layer offers, such as a camera, on whichever layer has this part. Each kind says what its pen
+   * can do. Undefined, and reported, when the part is somewhere else.
+   */
+  penOf(kind: string, target: string): object | undefined
   /** Says what is wrong, in plain words. The shot is named already. */
   report(problem: string): void
 }
@@ -139,14 +138,16 @@ function holdsNumber(value: unknown): boolean {
   return typeof value === 'object' && value !== null && Object.values(value).some(holdsNumber)
 }
 
-/** Finds actions and curves by name, loading only what is asked for. */
-export interface ActionLibrary {
+/** Finds actions, curves and kinds of layer by name, loading only what is asked for. */
+export interface Library {
   /** Every verb and phrase a film here may use. */
   readonly names: readonly string[]
   readonly curveNames: readonly string[]
   verb(name: string): Promise<Verb | undefined>
   phrase(name: string): Promise<Phrase | undefined>
   curve(name: string): Promise<Curve | undefined>
-  /** The same verbs and curves, loaded anew, so that nothing one remembers from a shot can reach the next. */
-  afresh(): ActionLibrary
+  readonly layerNames: readonly string[]
+  layer(name: string): Promise<LayerKind | undefined>
+  /** The same things, loaded anew, so that nothing one remembers from a shot can reach the next. */
+  afresh(): Library
 }

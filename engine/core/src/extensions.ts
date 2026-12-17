@@ -1,8 +1,9 @@
+import type { Captions } from './captions'
 import type { Catalogue, Resource } from './catalogue'
-import type { LabelBox } from './labels'
+import type { Cut, LayerPlan, Source, Speech } from './cut'
+import type { LabelBox, TitleBox } from './labels'
 import type { MeasuredPlaces } from './places'
 import type { Profile } from './profile'
-import type { Cut, ScenePlan } from './scene-plan'
 import type { Style } from './style'
 import type { Survey } from './survey'
 
@@ -52,59 +53,87 @@ export interface RenderContext extends ExtensionContext {
   readonly assets: readonly AssetPack[]
 }
 
-/** Turns resolved shots into pictures. */
+/** One layer for a renderer to draw. `plan` is whatever its kind makes, and every value in it is worked out. */
+export interface Drawing {
+  readonly kind: string
+  readonly plan: unknown
+}
+
+/** Draws layers that cannot draw themselves. */
 export interface Renderer {
   readonly id: string
+  /** The kinds of layer it draws. */
+  readonly draws: readonly string[]
+  /** The player that shows what it makes. */
+  readonly player: string
   start(context: RenderContext): RenderSession
 }
 
 export interface KeptMeasurements {
-  survey(scene: ScenePlan, catalogue: Catalogue): Promise<Survey | undefined>
-  places(scene: ScenePlan, catalogue: Catalogue, targets: readonly string[]): Promise<MeasuredPlaces | undefined>
+  survey(drawing: Drawing, catalogue: Catalogue): Promise<Survey | undefined>
+  places(drawing: Drawing, catalogue: Catalogue, targets: readonly string[]): Promise<MeasuredPlaces | undefined>
 }
 
 export interface RenderSession {
   /** Reads what a pack's resources promise. */
   describe(pack: AssetPack): Promise<Resource[]>
-  /** Measures what the camera would see, without rendering. */
-  survey(scene: ScenePlan, catalogue: Catalogue, options: { readonly isCalibrated: boolean }): Promise<Survey>
-  /** Optional: where the middle of each of these parts is, for every key of the scene. Needed only to follow something. */
-  places?(scene: ScenePlan, catalogue: Catalogue, targets: readonly string[]): Promise<MeasuredPlaces>
-  /** Optional: what it measured before for exactly this scene, without starting anything. */
+  /** Measures what would be seen, without rendering. Names are the film's own, and pixels are the layer's. */
+  survey(drawing: Drawing, catalogue: Catalogue, options: { readonly isCalibrated: boolean }): Promise<Survey>
+  /** Optional: where the middle of each of these parts is, for every key of the layer. Needed only to follow something. */
+  places?(drawing: Drawing, catalogue: Catalogue, targets: readonly string[]): Promise<MeasuredPlaces>
+  /** Optional: what it measured before for exactly this, without starting anything. */
   readonly kept?: KeptMeasurements
-  /** Renders whichever of these frames are missing, and returns the folder of `plateName` files. */
-  plates(scene: ScenePlan, catalogue: Catalogue, quality: Quality, frames: readonly number[]): Promise<string>
+  /** Makes whichever of these frames are missing. */
+  draw(drawing: Drawing, catalogue: Catalogue, quality: Quality, frames: readonly number[]): Promise<Source>
   /** Optional: what a frame costs. */
-  measure?(scene: ScenePlan, quality: Quality, frames: readonly number[]): Promise<FrameCost>
+  measure?(drawing: Drawing, quality: Quality, frames: readonly number[]): Promise<FrameCost>
   /** Optional: draws this many frames without stopping, and says whether it slowed or swelled. */
-  endure?(scene: ScenePlan, quality: Quality, frames: number): Promise<Endurance>
-  /** Optional: saves the shot in the renderer's own format and returns the file. */
-  save?(scene: ScenePlan, catalogue: Catalogue): Promise<string>
+  endure?(drawing: Drawing, quality: Quality, frames: number): Promise<Endurance>
+  /** Optional: saves the layer in the renderer's own format and returns the file. */
+  save?(drawing: Drawing, catalogue: Catalogue): Promise<string>
+}
+
+/** A layer with its pictures. */
+export interface DrawnLayer extends Pick<LayerPlan, 'name' | 'area' | 'mask' | 'opacity'> {
+  readonly source: Source
+}
+
+export interface FilmShot {
+  readonly id: string
+  readonly startFrame: number
+  readonly durationInFrames: number
+  /** From back to front. Words go over all of them. */
+  readonly layers: readonly DrawnLayer[]
+  readonly labels: readonly LabelBox[]
+  readonly titles: readonly TitleBox[]
+  readonly captions: Captions | null
+  readonly speech: Speech | null
 }
 
 /** Everything a compositor needs to finish a film. */
 export interface FilmIngredients {
   /** Unique within the project. */
   readonly name: string
-  readonly cut: Cut
-  /** Where each shot's labels sit, by shot id. */
-  readonly labels: Readonly<Record<string, readonly LabelBox[]>>
+  readonly durationInFrames: number
+  readonly shots: readonly FilmShot[]
   readonly style: Style
-  /** Where each shot's plates are, by shot id. */
-  readonly plateFolders: Readonly<Record<string, string>>
-  /** Audio paths in the cut are relative to here. */
+  /** Files that play sources the compositor does not know itself, by the name of the player. */
+  readonly players: Readonly<Record<string, string>>
+  /** Audio paths are relative to here. */
   readonly projectPath: string
 }
 
-/** Puts plates, words and sound together. */
+/** Puts layers, words and sound together. */
 export interface Compositor {
   readonly id: string
+  /** The players it brings. Others come with the kinds of layer that need them. */
+  readonly plays: readonly string[]
   start(context: ExtensionContext): CompositorSession
 }
 
 export interface CompositorSession {
-  /** Frames of each shot a storyboard shows. */
-  boardFrames(scene: ScenePlan): readonly number[]
+  /** Frames of a shot of this length that a storyboard shows. */
+  boardFrames(durationInFrames: number): readonly number[]
   prepare(ingredients: FilmIngredients): Promise<PreparedFilm>
 }
 

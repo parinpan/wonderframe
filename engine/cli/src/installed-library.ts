@@ -1,9 +1,10 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import {
-  type ActionLibrary,
   type Additions,
   type Curve,
+  type LayerKind,
+  type Library,
   NameSchema,
   type Phrase,
   PhraseSchema,
@@ -12,7 +13,7 @@ import {
 import { z } from 'zod'
 import { readData } from './data-file'
 
-/** One owner of verbs, curves and phrases: a package, or the film itself. */
+/** One owner of movements and kinds of layer: a package, or the film itself. */
 export interface Shelf {
   /** Null for the engine's own, which need no owner's name. */
   readonly owner: string | null
@@ -27,10 +28,13 @@ interface Lists {
   readonly verbFiles: Map<string, string>
   readonly curveFiles: Map<string, string>
   readonly phrases: Map<string, Phrase>
+  readonly layerFiles: Map<string, string>
+  /** Files that play sources, in one compositor. */
+  readonly playerFiles: Map<string, string>
 }
 
-/** The actions and curves one film may use. Reading the lists runs no code; a file is loaded when it is used. */
-export class InstalledActions implements ActionLibrary {
+/** The movements and kinds of layer one film may use. Reading the lists runs no code; a file is loaded when it is used. */
+export class InstalledLibrary implements Library {
   private static loadings = 0
 
   private constructor(
@@ -39,18 +43,25 @@ export class InstalledActions implements ActionLibrary {
     private readonly loading: number,
   ) {}
 
-  static async open(shelves: readonly Shelf[]): Promise<InstalledActions> {
+  /** Players are only those for the compositor the film chose. */
+  static async open(shelves: readonly Shelf[], compositor: string): Promise<InstalledLibrary> {
     const owners = shelves.map(({ owner }) => owner)
     const twice = owners.find((owner, index) => owners.indexOf(owner) !== index)
-    if (twice) throw new Error(`two owners are called "${twice}", so nobody could tell their actions apart`)
-    const lists: Lists = { verbFiles: new Map(), curveFiles: new Map(), phrases: new Map() }
-    for (const shelf of shelves) await list(shelf, lists)
-    return new InstalledActions(lists, 0)
+    if (twice) throw new Error(`two owners are called "${twice}", so nobody could tell apart what they add`)
+    const lists: Lists = {
+      verbFiles: new Map(),
+      curveFiles: new Map(),
+      phrases: new Map(),
+      layerFiles: new Map(),
+      playerFiles: new Map(),
+    }
+    for (const shelf of shelves) await list(shelf, lists, compositor)
+    return new InstalledLibrary(lists, 0)
   }
 
-  afresh(): ActionLibrary {
-    InstalledActions.loadings += 1
-    return new InstalledActions(this.lists, InstalledActions.loadings)
+  afresh(): Library {
+    InstalledLibrary.loadings += 1
+    return new InstalledLibrary(this.lists, InstalledLibrary.loadings)
   }
 
   get names(): readonly string[] {
@@ -59,6 +70,23 @@ export class InstalledActions implements ActionLibrary {
 
   get curveNames(): readonly string[] {
     return [...this.lists.curveFiles.keys()]
+  }
+
+  get layerNames(): readonly string[] {
+    return [...this.lists.layerFiles.keys()]
+  }
+
+  /** Where each player is. A compositor loads them itself, in its own way. */
+  get players(): Readonly<Record<string, string>> {
+    return Object.fromEntries(this.lists.playerFiles)
+  }
+
+  async layer(name: string): Promise<LayerKind | undefined> {
+    const kind = await this.load<LayerKind>(this.lists.layerFiles.get(name))
+    if (kind && !(typeof kind.open === 'function' && kind.data instanceof z.ZodObject)) {
+      throw new Error(`"${name}" is not a kind of layer: its file must export one made with defineLayer, by default`)
+    }
+    return kind
   }
 
   async verb(name: string): Promise<Verb | undefined> {
@@ -90,10 +118,18 @@ export class InstalledActions implements ActionLibrary {
   }
 }
 
-async function list({ owner, folder, adds }: Shelf, { verbFiles, curveFiles, phrases }: Lists): Promise<void> {
+async function list({ owner, folder, adds }: Shelf, lists: Lists, compositor: string): Promise<void> {
   const named = (name: string) => (owner === null ? name : `${owner}/${name}`)
-  for (const [name, file] of Object.entries(adds.verbs ?? {})) verbFiles.set(named(name), join(folder, file))
-  for (const [name, file] of Object.entries(adds.curves ?? {})) curveFiles.set(named(name), join(folder, file))
+  const { verbFiles, curveFiles, phrases, layerFiles, playerFiles } = lists
+  const files: readonly (readonly [Map<string, string>, Readonly<Record<string, string>> | undefined])[] = [
+    [verbFiles, adds.verbs],
+    [curveFiles, adds.curves],
+    [layerFiles, adds.layers],
+    [playerFiles, adds.players?.[compositor]],
+  ]
+  for (const [place, added = {}] of files) {
+    for (const [name, file] of Object.entries(added)) place.set(named(name), join(folder, file))
+  }
   if (adds.phrases === undefined) return
   for (const [name, phrase] of Object.entries(await readData(join(folder, adds.phrases), PhrasesSchema))) {
     if (verbFiles.has(named(name))) throw new Error(`"${named(name)}" is both a verb and a phrase`)

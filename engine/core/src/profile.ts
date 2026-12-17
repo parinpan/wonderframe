@@ -58,6 +58,16 @@ export const ProfileSchema = z.strictObject({
       gapPx: z.number(),
       widthPx: z.number(),
     }),
+    /** Words on their own, such as on a title card. Only for a profile whose films write them. */
+    titles: z
+      .strictObject({
+        px: z.number(),
+        weight: z.number(),
+        lineHeight: z.number(),
+        letterWidth: ShareSchema,
+        widthPx: z.number(),
+      })
+      .optional(),
   }),
   colour: z.strictObject({ ink: ColourSchema, paper: ColourSchema, stress: ColourSchema }),
   /** When a picture stops being clear enough to ship. */

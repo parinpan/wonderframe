@@ -1,15 +1,16 @@
 import {
   type Action,
-  type ActionSet,
   Catalogue,
   fitProfile,
+  type LayerKind,
+  type Loaded,
   type MeasuredPlaces,
   ProductionCompiler,
   type Resource,
   type SceneSpeechData,
   type Verb,
 } from '@wonderframe/core'
-import { wander } from '@wonderframe/standard'
+import { STAGE, stageLayer, stagesIn, wander } from '@wonderframe/standard'
 import { expect, test } from 'vitest'
 import profile from '../../src'
 import original from './original.json'
@@ -91,6 +92,12 @@ function play({ joints, frames, words, beats, verbs, places }: Scene): Tracks {
     characterStartSeconds: letters.slice(0, -1),
     characterEndSeconds: letters.slice(0, -1),
   }
+  const stage = {
+    kind: 'stage',
+    set: { id: 'test.puppet' },
+    cast: { pip: { id: 'test.puppet' }, orrery: { id: 'test.puppet' } },
+    camera: { on: 'pip.whole', framing: profile.framings[0] ?? '' },
+  }
   const film = {
     id: 'trial',
     shots: [
@@ -98,26 +105,25 @@ function play({ joints, frames, words, beats, verbs, places }: Scene): Tracks {
         id: 'one',
         say: 'line',
         seconds: frames / FPS,
-        set: { id: 'test.puppet' },
-        cast: { pip: { id: 'test.puppet' }, orrery: { id: 'test.puppet' } },
-        camera: { on: 'pip.whole', framing: profile.framings[0] ?? '' },
+        layers: [stage],
         beats: beats.map((beat) => ({ plusSeconds: 0, ...beat })),
       },
     ],
   }
-  const actions: ActionSet = {
+  const loaded: Loaded = {
     verbs: new Map(Object.entries(verbs) as [string, Verb][]),
     phrases: new Map(),
     curves: new Map(),
+    layers: new Map([[STAGE, stageLayer as LayerKind]]),
   }
   const line = heard.map(([word]) => `{${word}}${word}`).join(' ')
-  const cut = new ProductionCompiler(new Catalogue([resource]), style, actions).compile(
+  const cut = new ProductionCompiler(new Catalogue([resource]), style, loaded).compile(
     film,
     { line },
     { speech: { line: speech }, ...(places && { places: { one: places } }) },
   )
   expect(cut.durationInFrames).toBe(frames)
-  return cut.shots[0]?.scene.controls.pip ?? {}
+  return cut.shots.flatMap(stagesIn)[0]?.controls.pip ?? {}
 }
 
 /** The joint and frame that is farthest from the original, and by how much. */

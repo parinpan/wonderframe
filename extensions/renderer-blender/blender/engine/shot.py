@@ -78,6 +78,7 @@ class Shot:
     """Everything needed to build, light and film one shot."""
 
     id: str
+    name: str
     fps: int
     frames: int
     size: Size
@@ -104,6 +105,7 @@ class Shot:
 
         return cls(
             id=plan["id"],
+            name=plan["name"],
             fps=plan["fps"],
             frames=plan["durationInFrames"],
             size=Size(**plan["size"]),

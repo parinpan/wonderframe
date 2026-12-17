@@ -24,7 +24,6 @@ export class OpenScore {
   }
 
   guard(score: Score): Score {
-    const { stage } = score
     return {
       ...score,
       control: (target) => (this.mayWrite() ? score.control(target) : NOWHERE),
@@ -32,16 +31,22 @@ export class OpenScore {
       label: (label) => {
         if (this.mayWrite()) score.label(label)
       },
-      stage: {
-        attend: (...told) => {
-          if (this.mayWrite()) stage.attend(...told)
-        },
-        travel: (...told) => {
-          if (this.mayWrite()) stage.travel(...told)
-        },
-        wayToReveal: (...asked) => stage.wayToReveal(...asked),
+      write: (title) => {
+        if (this.mayWrite()) score.write(title)
+      },
+      penOf: (kind, target) => {
+        const pen = this.mayWrite() ? score.penOf(kind, target) : undefined
+        return pen && this.guardPen(pen)
       },
     }
+  }
+
+  private guardPen(pen: object): object {
+    const guarded = Object.entries(pen).map(([name, write]) => [
+      name,
+      (...told: readonly unknown[]) => (this.mayWrite() ? write(...told) : undefined),
+    ])
+    return Object.fromEntries(guarded)
   }
 
   private mayWrite(): boolean {

@@ -1,26 +1,29 @@
 import type { ComponentType } from 'react'
 import { Composition, getInputProps } from 'remotion'
 import { type FilmProps, FilmVideo } from './film-video'
+import type { Players } from './player'
+import { OWN_PLAYERS } from './players'
 import type { Skin } from './skin'
 import { Storyboard, storyboardSize } from './storyboard'
 
 /** A Remotion root with one film, in one skin, and its storyboard. The film itself arrives as input props. */
-export function filmRoot(skin: Skin): ComponentType {
+export function filmRoot(skin: Skin, brought: Players): ComponentType {
   // Written by our own compositor in the same command, so it is what it says.
   const props = getInputProps() as unknown as FilmProps
-  const { cut, style } = props
+  const { durationInFrames, shots, style } = props
+  const players = { ...OWN_PLAYERS, ...brought }
   const { width, height, fps } = style.format
   // Called once, as the entry file loads, so these never change identity.
   // biome-ignore lint/correctness/noComponentHookFactories: see above
-  const Film = () => <FilmVideo {...props} skin={skin} />
+  const Film = () => <FilmVideo {...props} skin={skin} players={players} />
   // biome-ignore lint/correctness/noComponentHookFactories: see above
-  const Board = () => <Storyboard {...props} skin={skin} />
+  const Board = () => <Storyboard {...props} skin={skin} players={players} />
   return () => (
     <>
       <Composition
         id="film"
         component={Film}
-        durationInFrames={cut.durationInFrames}
+        durationInFrames={durationInFrames}
         width={width}
         height={height}
         fps={fps}
@@ -30,7 +33,7 @@ export function filmRoot(skin: Skin): ComponentType {
         component={Board}
         durationInFrames={1}
         fps={fps}
-        {...storyboardSize(cut.shots.length, style.format)}
+        {...storyboardSize(shots.length, style.format)}
       />
     </>
   )

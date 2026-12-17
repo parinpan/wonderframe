@@ -1,7 +1,7 @@
+import type { CutShot, PlacedLabel, PlacedTitle } from './cut'
 import type { Edges, Rectangle } from './rectangle'
-import type { CutShot, PlacedLabel } from './scene-plan'
-import type { Style } from './style'
-import type { Survey } from './survey'
+import type { Sight } from './sight'
+import { pictureArea, type Style } from './style'
 
 export interface LabelBox extends Rectangle {
   readonly label: PlacedLabel
@@ -10,14 +10,21 @@ export interface LabelBox extends Rectangle {
   readonly subject: readonly (Edges | null)[]
 }
 
+export interface TitleBox extends Rectangle {
+  readonly title: PlacedTitle
+  readonly lines: readonly string[]
+}
+
 type LabelType = Style['type']['labels']
+/** What any written words need for their size to be known. */
+type Lettering = Pick<LabelType, 'px' | 'lineHeight' | 'letterWidth' | 'widthPx'>
 
 /** Where each label sits, and what it points at. Checks and films both use this, so what is checked is what is drawn. */
-export function layOutLabels(shot: CutShot, survey: Survey, style: Style): LabelBox[] {
+export function layOutLabels(shot: CutShot, sight: Sight, style: Style): LabelBox[] {
   const type = style.type.labels
   return shot.labels.flatMap((label) => {
-    const seen = survey.anchors[label.target] ?? []
-    const middle = Math.floor((label.startFrame + Math.min(label.endFrame, shot.scene.durationInFrames - 1)) / 2)
+    const seen = sight.anchors[label.target] ?? []
+    const middle = Math.floor((label.startFrame + Math.min(label.endFrame, shot.durationInFrames - 1)) / 2)
     const anchor = seen[middle]
     if (!anchor) return []
     const lines = wrapLabel(label.text, type)
@@ -25,6 +32,20 @@ export function layOutLabels(shot: CutShot, survey: Survey, style: Style): Label
     const beside = placeBeside(anchor, label.side, size, type.gapPx)
     const subject = seen.slice(label.startFrame, label.endFrame)
     return [{ label, lines, subject, ...size, ...slideIntoView(beside, label.side, size, style.format.safeArea) }]
+  })
+}
+
+/** Where each title sits, clear of the captions. */
+export function layOutTitles({ titles }: CutShot, style: Style): TitleBox[] {
+  const type = style.type.titles
+  if (!type) return []
+  const area = pictureArea(style)
+  return titles.map((title) => {
+    const lines = wrapLabel(title.text, type)
+    const size = sizeOf(lines, type)
+    const spare = area.height - size.height
+    const down = { top: 0, middle: spare / 2, bottom: spare }[title.place]
+    return { title, lines, ...size, left: area.left + (area.width - size.width) / 2, top: area.top + down }
   })
 }
 
@@ -36,7 +57,7 @@ export function labelRoom(text: string, type: LabelType): number {
 type Size = Pick<Rectangle, 'width' | 'height'>
 type Corner = Pick<Rectangle, 'left' | 'top'>
 
-function sizeOf(lines: readonly string[], { px, lineHeight, letterWidth }: LabelType): Size {
+function sizeOf(lines: readonly string[], { px, lineHeight, letterWidth }: Lettering): Size {
   const longest = Math.max(...lines.map(({ length }) => length))
   return {
     width: Math.ceil(longest * px * letterWidth),
@@ -76,7 +97,7 @@ function clamp(value: number, low: number, high: number): number {
   return Math.max(low, Math.min(value, high))
 }
 
-function wrapLabel(text: string, { px, widthPx, letterWidth }: LabelType): string[] {
+function wrapLabel(text: string, { px, widthPx, letterWidth }: Lettering): string[] {
   const lettersPerLine = Math.floor(widthPx / (px * letterWidth))
   const lines: string[] = []
   for (const word of text.split(' ')) {

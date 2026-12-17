@@ -1,9 +1,9 @@
 import type { ControlPen, ValueAt } from './action'
 import type { Driver } from './catalogue'
+import type { Moment, Track as Values } from './cut'
 import type { KeyedFrames } from './keyed-frames'
 import { MomentTrack, type Movement, progressOf, type Report } from './moment-track'
 import { lookUp } from './names'
-import type { Moment, Track as Values } from './scene-plan'
 
 /** A control, and what it is called in this shot: `gate.slide`. */
 export interface Control {

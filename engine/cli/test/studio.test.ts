@@ -2,15 +2,16 @@ import { access, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  type ActionLibrary,
   defineVerb,
   type ExtensionContext,
   type FilmIngredients,
+  type Library,
   type NarratorSession,
   type Project,
   type Renderer,
   type Verb,
 } from '@wonderframe/core'
+import { stagePlanOf, stagesIn } from '@wonderframe/standard'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { z } from 'zod'
 import { Benchmark, type Measurement } from '../src/benchmark'
@@ -27,6 +28,8 @@ beforeEach(async () => {
 })
 afterEach(() => rm(scratch, { recursive: true }))
 
+const chosen = (part: Renderer) => [{ name: 'any', part }]
+
 async function studioFor(choices: Partial<Project> = {}): Promise<Studio> {
   const project = await makeProject(scratch, choices)
   const studio = new Studio(new ProjectFolder('tea', scratch), project, {
@@ -42,13 +45,12 @@ describe('the engine makes a film from nothing but a project and its choices', (
   test('any renderer and compositor will do', async () => {
     const rendered: string[] = []
     const received: FilmIngredients[] = []
-    const studio = await studioFor({ renderer: renderer(rendered), compositor: compositor(received) })
+    const studio = await studioFor({ renderers: chosen(renderer(rendered)), compositor: compositor(received) })
     await studio.film('draft')
-    expect(rendered).toEqual(['boil draft 37', 'wait draft 50'])
+    expect(rendered).toEqual(['boil-stage draft 37', 'wait-stage draft 50'])
     const [film] = received
-    expect(film?.cut.shots.map(({ speech }) => speech?.text ?? null)).toEqual(['Lift the lid.', null])
-    expect(film?.labels.boil?.map(({ lines }) => lines)).toEqual([['The lid']])
-    expect(film?.labels.wait).toEqual([])
+    expect(film?.shots.map(({ speech }) => speech?.text ?? null)).toEqual(['Lift the lid.', null])
+    expect(film?.shots.map(({ labels }) => labels.map(({ lines }) => lines))).toEqual([[['The lid']], []])
     expect(film?.style).toMatchObject({ id: 'test', format: { id: 'square' } })
     expect(film?.style).not.toHaveProperty('looks')
   })
@@ -59,7 +61,7 @@ describe('the engine makes a film from nothing but a project and its choices', (
     const slower = { ...PROFILE, id: 'slower', pacing: { ...pacing, tailSeconds: 2 } }
     await (await studioFor({ compositor: compositor(received) })).film('draft')
     await (await studioFor({ compositor: compositor(received), profile: slower })).film('draft')
-    const [first, second] = received.map(({ name, cut }) => ({ name, frames: cut.durationInFrames }))
+    const [first, second] = received.map(({ name, durationInFrames }) => ({ name, frames: durationInFrames }))
     expect(second?.name).not.toBe(first?.name)
     expect(second?.frames).toBeGreaterThan(first?.frames ?? 0)
   })
@@ -106,7 +108,7 @@ describe('a project folder', () => {
     keywords: [],
     format: 'any/square',
     language: 'en',
-    renderer: 'any',
+    renderers: ['any'],
     compositor: 'any',
     narrator: null,
     reviews: [],
@@ -132,7 +134,7 @@ describe('a project folder', () => {
     await expect((await declare('project.json', misspelled)).choices()).rejects.toThrow(/project\.json:(.|\n)*rendrer/)
     await expect((await declare('project.json', '{ "id": ')).choices()).rejects.toThrow(/project\.json is not JSON/)
     const unfinished = { id: 'tea', shots: [{ id: 'boil' }] }
-    await expect((await declare('production.json', unfinished)).production()).rejects.toThrow(/at shots\[0\]\.camera/)
+    await expect((await declare('production.json', unfinished)).production()).rejects.toThrow(/at shots\[0\]\.layers/)
   })
 })
 
@@ -161,11 +163,11 @@ describe('checking after an edit', () => {
 
   test('measures nothing, and says which shots nobody has measured', async () => {
     const started: string[] = []
-    expect((await (await studioFor({ renderer: measuring(false, started) })).check()).unmeasured).toEqual([
+    expect((await (await studioFor({ renderers: chosen(measuring(false, started)) })).check()).unmeasured).toEqual([
       'boil',
       'wait',
     ])
-    expect((await (await studioFor({ renderer: measuring(true, started) })).check()).unmeasured).toEqual([])
+    expect((await (await studioFor({ renderers: chosen(measuring(true, started)) })).check()).unmeasured).toEqual([])
     expect((await (await studioFor()).check()).unmeasured).toEqual(['boil', 'wait'])
     expect(started).toEqual([])
   })
@@ -173,7 +175,7 @@ describe('checking after an edit', () => {
   test('still objects to what was measured, and to what the project itself forbids', async () => {
     const { standards } = PROFILE
     const strict = { ...PROFILE, standards: { ...standards, smallestSubjectPx: 900 } }
-    const studio = await studioFor({ renderer: measuring(true, []), profile: strict })
+    const studio = await studioFor({ renderers: chosen(measuring(true, [])), profile: strict })
     await expect(studio.check()).rejects.toThrow(/boil/)
     const review = { id: 'strict', examine: async () => ['no kettle is this quiet'] }
     await expect((await studioFor({ reviews: [review] })).check()).rejects.toThrow('no kettle is this quiet')
@@ -194,12 +196,13 @@ describe('checking after an edit', () => {
     const { $defs } = JSON.parse(await readFile(join(scratch, 'cache/production.schema.json'), 'utf8'))
     expect($defs).toMatchObject({
       Anchor: { enum: ['kettle.lid', 'kettle.whole'] },
-      Control: { enum: expect.arrayContaining(['camera.turn', 'kettle.lid']) },
-      Position: { enum: ['off', 'on'] },
+      Control: { enum: expect.arrayContaining(['stage.orbit', 'kettle.lid']) },
+      Position: { enum: ['hidden', 'home', 'off', 'on', 'shown'] },
       Framing: { enum: ['any'] },
       WordsKey: { enum: ['boil', 'lid'] },
       ResourceId: { enum: ['set.kitchen', 'thing.kettle'] },
     })
+    expect(JSON.stringify($defs.Layer)).toMatch(/"const":"picture".*"const":"stage"/)
     const offered = JSON.stringify($defs.Action)
     for (const verb of ['run', 'annotate', 'attend', 'reveal']) expect(offered).toContain(`"const":"${verb}"`)
   })
@@ -208,10 +211,11 @@ describe('checking after an edit', () => {
 test('what is followed is measured, and then everything is worked out again with its place', async () => {
   const asked: (readonly string[])[] = []
   const tracking: Renderer = {
-    id: 'stand-in',
+    ...renderer(),
     start: (context) => ({
       ...renderer().start(context),
-      places: async ({ firstKey, durationInFrames }, _, targets) => {
+      places: async (drawing, _, targets) => {
+        const { firstKey, durationInFrames } = stagePlanOf(drawing)
         asked.push(targets)
         const track = Array.from({ length: durationInFrames + 10 }, () => [7, 0, 0] as const)
         return { firstKey, tracks: Object.fromEntries(targets.map((target) => [target, track])) }
@@ -222,17 +226,19 @@ test('what is followed is measured, and then everything is worked out again with
     data: z.strictObject({}),
     play(_, score) {
       const place = score.place('kettle.lid')
-      score.control('camera.turn').layer((frame) => place(frame)[0])
+      score.control('stage.orbit').layer((frame) => place(frame)[0])
     },
   }) as unknown as Verb
-  const project = await makeProject(scratch, { renderer: tracking })
-  const { actions } = project
-  const following: ActionLibrary = {
-    names: [...actions.names, 'follow'],
-    curveNames: actions.curveNames,
-    verb: async (name) => (name === 'follow' ? follow : actions.verb(name)),
-    phrase: (name) => actions.phrase(name),
-    curve: (name) => actions.curve(name),
+  const project = await makeProject(scratch, { renderers: chosen(tracking) })
+  const { library } = project
+  const following: Library = {
+    names: [...library.names, 'follow'],
+    curveNames: library.curveNames,
+    layerNames: library.layerNames,
+    verb: async (name) => (name === 'follow' ? follow : library.verb(name)),
+    phrase: (name) => library.phrase(name),
+    curve: (name) => library.curve(name),
+    layer: (name) => library.layer(name),
     afresh: () => following,
   }
   const file = join(scratch, 'tea/production.json')
@@ -240,11 +246,11 @@ test('what is followed is measured, and then everything is worked out again with
   production.shots[1].beats = [{ cue: 'start', actions: [{ verb: 'follow' }] }]
   await writeFile(file, JSON.stringify(production))
   const places = { root: scratch, cacheFolder: join(scratch, 'cache'), outputFolder: join(scratch, 'out') }
-  const studio = new Studio(new ProjectFolder('tea', scratch), { ...project, actions: following }, places)
+  const studio = new Studio(new ProjectFolder('tea', scratch), { ...project, library: following }, places)
   await studio.refreshCatalogue()
   const { shots } = await studio.compile()
   expect(asked).toEqual([['kettle.lid']])
-  expect(new Set(shots[1]?.scene.around.turn)).toEqual(new Set([7]))
+  expect(new Set(shots.flatMap(stagesIn)[1]?.around.orbit)).toEqual(new Set([7]))
 })
 
 test('a catalogue is refused once the sources it describes have changed', async () => {
@@ -331,7 +337,7 @@ test('jobs are timed in a cache of their own, and one changed word reaches the p
   const places = { root: scratch, cacheFolder, outputFolder: join(scratch, 'out') }
   const times = await timeJobs(new ProjectFolder('tea', scratch), project, places)
   expect(times.map(({ job }) => job)).toContain('storyboard, one more word')
-  expect(received.map(({ cut }) => cut.shots[0]?.speech?.text)).toContain('Lift the lid. Again.')
+  expect(received.map(({ shots }) => shots[0]?.speech?.text)).toContain('Lift the lid. Again.')
   expect(await readFile(join(scratch, 'tea/words/en.json'), 'utf8')).not.toContain('Again')
   // A second empty folder, or a "cold" storyboard would find its survey already made.
   expect(folders.size).toBe(2)

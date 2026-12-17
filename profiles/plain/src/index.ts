@@ -37,6 +37,7 @@ const plain: Profile = {
       shortestPhrase: 12,
     },
     labels: { px: 40, weight: 500, lineHeight: 1.2, letterWidth: 0.55, gapPx: 48, widthPx: 400 },
+    titles: { px: 88, weight: 600, lineHeight: 1.15, letterWidth: 0.55, widthPx: 860 },
   },
   colour: { ink: '#1b1b1b', paper: '#f7f7f5', stress: '#9fd0ff' },
   standards: {

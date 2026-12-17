@@ -1,12 +1,14 @@
 import { z } from 'zod'
-import type { Action, ActionLibrary, Curve, Phrase, Verb } from './action'
+import type { Action, Curve, Library, Phrase, Verb } from './action'
+import type { LayerKind } from './layer-kind'
 import { lookUp } from './names'
 
-/** Everything one film's actions need, loaded and ready. */
-export interface ActionSet {
+/** Everything one film uses of its library, loaded and ready. */
+export interface Loaded {
   readonly verbs: ReadonlyMap<string, Verb>
   readonly phrases: ReadonlyMap<string, Phrase>
   readonly curves: ReadonlyMap<string, Curve>
+  readonly layers: ReadonlyMap<string, LayerKind>
 }
 
 /** An action ready to play, once these have passed, one after another. */
@@ -15,24 +17,29 @@ export interface TimedAction {
   readonly action: Action
 }
 
-/** Loads what these actions use, and what their phrases use in turn. Names that nobody offers are left out. */
-export async function gatherActions(
-  actions: readonly Action[],
-  curveNames: readonly string[],
-  library: ActionLibrary,
-): Promise<ActionSet> {
+/** What to look for: a film's own actions and layers, and curves that its cast names. */
+export interface Used {
+  readonly actions: readonly Action[]
+  readonly layers: readonly string[]
+  readonly curves: readonly string[]
+}
+
+/** Loads what a film uses, and what its phrases use in turn. Names that nobody offers are left out. */
+export async function gather({ actions, layers, curves }: Used, library: Library): Promise<Loaded> {
   const gathering = new Gathering(library)
-  for (const name of curveNames) await gathering.addCurve(name)
+  for (const name of curves) await gathering.addCurve(name)
+  for (const name of layers) await gathering.addLayer(name)
   for (const action of actions) await gathering.add(action)
   return gathering
 }
 
-class Gathering implements ActionSet {
+class Gathering implements Loaded {
   readonly verbs = new Map<string, Verb>()
   readonly phrases = new Map<string, Phrase>()
   readonly curves = new Map<string, Curve>()
+  readonly layers = new Map<string, LayerKind>()
 
-  constructor(private readonly library: ActionLibrary) {}
+  constructor(private readonly library: Library) {}
 
   /** `within` names the phrases that led here, so that one that uses itself is noticed. */
   async add(action: Action, within: readonly string[] = []): Promise<void> {
@@ -46,6 +53,11 @@ class Gathering implements ActionSet {
     for (const { action: inner } of fillIn(phrase, action)) await this.add(inner, [...within, name])
   }
 
+  async addLayer(name: string): Promise<void> {
+    const kind = await this.library.layer(name)
+    if (kind) this.layers.set(name, kind)
+  }
+
   async addCurve(name: string): Promise<void> {
     const curve = this.curves.get(name) ?? (await this.library.curve(name))
     if (curve) this.curves.set(name, curve)
@@ -53,7 +65,7 @@ class Gathering implements ActionSet {
 }
 
 /** What an action must say besides its verb, if anyone offers that verb. */
-export function dataOf(name: string, { verbs, phrases }: ActionSet): z.ZodObject | undefined {
+export function dataOf(name: string, { verbs, phrases }: Pick<Loaded, 'verbs' | 'phrases'>): z.ZodObject | undefined {
   const phrase = phrases.get(name)
   // Strict, so that a misspelled field is never ignored.
   if (!phrase) return verbs.get(name)?.data.strict()

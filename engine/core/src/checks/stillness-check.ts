@@ -1,14 +1,14 @@
-import type { CutShot, Moment } from '../scene-plan'
+import type { CutShot, Moment } from '../cut'
 import type { Finding, ShotCheck } from './shot-check'
 
 /** Something must change often enough to hold the eye. */
 export class StillnessCheck implements ShotCheck {
   constructor(private readonly longestSeconds: number) {}
 
-  examine({ scene, activity }: CutShot): Finding[] {
-    const seconds = longestQuiet(activity, scene.durationInFrames) / scene.fps
+  examine({ id, fps, durationInFrames, activity }: CutShot): Finding[] {
+    const seconds = longestQuiet(activity, durationInFrames) / fps
     if (seconds <= this.longestSeconds) return []
-    const text = `${scene.id}: nothing happens for ${seconds.toFixed(1)} s; the limit is ${this.longestSeconds} s`
+    const text = `${id}: nothing happens for ${seconds.toFixed(1)} s; the limit is ${this.longestSeconds} s`
     return [{ check: 'stillness', text }]
   }
 }

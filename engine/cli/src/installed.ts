@@ -16,7 +16,7 @@ import {
 } from '@wonderframe/core'
 import { z } from 'zod'
 import { readData } from './data-file'
-import { InstalledActions, type Shelf } from './installed-actions'
+import { InstalledLibrary, type Shelf } from './installed-library'
 import type { ProjectFolder } from './project-folder'
 import type { Workspace } from './workspace'
 
@@ -41,22 +41,27 @@ export class Installed {
     const choices = await folder.choices()
     const { id, language, narrator, reviews, packs, adds = {} } = choices
     const profile = triedProfile ?? choices.profile
+    const shelves = [
+      await shelfIn(join(this.where.engine, 'standard'), null),
+      await shelfIn(await found(this.where.profiles, '', profile, 'profile'), profile),
+      ...(await Promise.all(packs.map((name) => this.pack(name)))),
+      { owner: id, folder: folder.path, adds },
+    ]
+    const library = await InstalledLibrary.open(shelves, choices.compositor)
     return {
       id,
       language,
       profile: await this.profile(profile),
       format: await this.format(choices.format),
-      renderer: await this.part<Renderer>('renderer', choices.renderer),
+      renderers: await Promise.all(
+        choices.renderers.map(async (name) => ({ name, part: await this.part<Renderer>('renderer', name) })),
+      ),
       compositor: await this.part<Compositor>('compositor', choices.compositor),
       narrator: narrator === null ? null : await this.part<Narrator>('narrator', narrator),
       assets: await ownAssets(folder),
       reviews: await Promise.all(reviews.map((name) => this.part<Review>('review', name))),
-      actions: await InstalledActions.open([
-        await shelfIn(join(this.where.engine, 'standard'), null),
-        await shelfIn(await found(this.where.profiles, '', profile, 'profile'), profile),
-        ...(await Promise.all(packs.map((name) => this.pack(name)))),
-        { owner: id, folder: folder.path, adds },
-      ]),
+      library,
+      players: library.players,
     }
   }
 

@@ -1,5 +1,5 @@
 import type { Curve } from './action'
-import type { Moment } from './scene-plan'
+import type { Moment } from './cut'
 
 export type Report = (problem: string) => void
 

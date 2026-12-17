@@ -38,10 +38,10 @@ export function escapingImports(files: readonly TextFile[]): string[] {
 }
 
 /** What may be called in the engine by what only plays its values. None of it decides a picture. */
-const HELPERS = ['plateName', 'SurveySchema', 'ResourceSchema']
-const CORE = /^.*@wonderframe\/core.*$/gm
+const HELPERS = ['plateName', 'SurveySchema', 'ResourceSchema', 'STAGE', 'stagePlanOf']
+const ENGINE = /^.*@wonderframe\/(core|standard).*$/gm
 const TYPES_ONLY = /^(import|export) type /
-const NAMED_IMPORT = /^import \{([^}]*)\} from '@wonderframe\/core'$/
+const NAMED_IMPORT = /^import \{([^}]*)\} from '@wonderframe\/(?:core|standard)'$/
 
 /**
  * Engine code called by what only draws. A change to it could alter a film that its lock says is the same.
@@ -50,7 +50,7 @@ const NAMED_IMPORT = /^import \{([^}]*)\} from '@wonderframe\/core'$/
 export function thinkingWhileDrawing(files: readonly TextFile[]): string[] {
   return files.flatMap(({ path, text }) => {
     const joined = text.replace(/\{[^{}]*\}/g, (names) => names.replace(/\s+/g, ' '))
-    const guilty = (joined.match(CORE) ?? [])
+    const guilty = (joined.match(ENGINE) ?? [])
       .filter((statement) => !TYPES_ONLY.test(statement))
       .filter((statement) => {
         const names = NAMED_IMPORT.exec(statement)?.[1]
@@ -113,19 +113,31 @@ export function codeInFilm(files: readonly TextFile[]): string[] {
   return files.map(({ path }) => path).filter((path) => !['assets', 'code'].includes(path.split('/')[2] ?? ''))
 }
 
-/** What a movement may be made of. */
-const FOR_MOVEMENT = ['@wonderframe/core', '@wonderframe/standard', 'zod']
+/** What a verb, a curve or a kind of layer may be made of. */
+const FOR_MOVEMENT = /^(@wonderframe\/(core|standard)|zod)$/
+/** And what may draw a frame. Remotion gives a component its frame, and nothing else that changes. */
+const FOR_DRAWING =
+  /^(@wonderframe\/(core|standard|compositor-remotion(\/kit)?)|react|remotion|@remotion\/media|@fontsource.*)$/
 const OUTSIDE_WORLD =
   /\b(Math\.random|random|Intl|Date|performance|process|globalThis|fetch|setTimeout|crypto|require|eval)\b|\bimport\(/
 
-/** Verbs and curves that look at more than their frame: a file, a clock, dice or the network. */
+/** Verbs, curves and kinds of layer that look at more than their frame: a file, a clock, dice or the network. */
 export function reachingMovements(files: readonly TextFile[]): string[] {
+  return reaching(files, FOR_MOVEMENT)
+}
+
+/** The same, for whatever draws a frame in a compositor. */
+export function reachingPictures(files: readonly TextFile[]): string[] {
+  return reaching(files, FOR_DRAWING)
+}
+
+function reaching(files: readonly TextFile[], allowed: RegExp): string[] {
   return files.flatMap(({ path, text }) => {
     const code = text.replace(/\/\*(.|\n)*?\*\/|\/\/.*/g, '')
     const imports = [...code.matchAll(/\bfrom ['"]([^'"]+)['"]|^import ['"]([^'"]+)['"]/gm)].map(
       ([, from, bare]) => from ?? bare ?? '',
     )
-    const foreign = imports.filter((name) => !(name.startsWith('.') || FOR_MOVEMENT.includes(name)))
+    const foreign = imports.filter((name) => !(name.startsWith('.') || allowed.test(name)))
     const reached = OUTSIDE_WORLD.exec(code)?.[0]
     return [...foreign, ...(reached ? [reached] : [])].map((name) => `${path} reaches for ${name}`)
   })

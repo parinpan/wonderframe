@@ -1,4 +1,5 @@
 import type { Action } from '@wonderframe/core'
+import { stagesIn } from '@wonderframe/standard'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { InventedWorkspace } from './support/invented-workspace'
 
@@ -49,11 +50,11 @@ const LATE = 5
 const stand = (target: string, by: number): Action => ({ verb: 'tricks/stand', target, by })
 const FILMS: Readonly<Record<string, readonly Action[]>> = {
   still: [stand('ball.spin', 0)],
-  far: [stand('camera.distance', 2)],
-  zoomed: [stand('camera.lens', 2)],
-  aside: [stand('camera.across', 0.25)],
-  raised: [stand('camera.up', 0.1)],
-  around: [stand('camera.turn', 40), stand('camera.rise', 30)],
+  far: [stand('stage.distance', 2)],
+  zoomed: [stand('stage.lens', 2)],
+  aside: [stand('stage.across', 0.25)],
+  raised: [stand('stage.up', 0.1)],
+  around: [stand('stage.orbit', 40), stand('stage.rise', 30)],
   alive: [
     { verb: 'tricks/bounce', what: 'other.hop', seconds: 0.4 },
     { verb: 'tricks/watch', target: 'ball.spin', on: 'other.whole', late: LATE },
@@ -105,9 +106,9 @@ test('the camera moves around its view by what its units say', async () => {
 test('a verb follows something where the renderer measured it, late', async () => {
   const studio = await workspace.studio('alive')
   await studio.refreshCatalogue()
-  const { scene } = (await studio.compile()).shots[0] ?? {}
-  const spin = scene?.controls.ball?.spin ?? []
-  const hop = scene?.controls.other?.hop ?? []
+  const [stage] = (await studio.compile()).shots.flatMap(stagesIn)
+  const spin = stage?.controls.ball?.spin ?? []
+  const hop = stage?.controls.other?.hop ?? []
   expect(Math.max(...hop)).toBe(1)
   const rests = spin[0] ?? 0
   // Where the other ball was a moment ago, by its own arithmetic: 0.4 higher when it has hopped.

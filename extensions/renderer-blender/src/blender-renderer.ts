@@ -6,6 +6,7 @@ import { InputSnapshot, RenderCache, type SnapshotFile } from '@wonderframe/cach
 import {
   type AssetPack,
   type Catalogue,
+  type Drawing,
   type Endurance,
   type FrameCost,
   type KeptMeasurements,
@@ -15,10 +16,11 @@ import {
   type RenderSession,
   type Resource,
   ResourceSchema,
-  type ScenePlan,
+  type Source,
   type Survey,
   SurveySchema,
 } from '@wonderframe/core'
+import { type StagePlan, stagePlanOf } from '@wonderframe/standard'
 import { z } from 'zod'
 import { BlenderProcess, type EngineCommand } from './blender-process'
 import { EnduranceSchema, PhaseTimesSchema } from './phase-times'
@@ -50,6 +52,8 @@ interface Workshop {
   readonly sources: SourceGraph
 }
 
+/** The player that every compositor brings for numbered pictures. */
+export const FRAMES = 'frames'
 const KEY_LENGTH = 16
 const SURVEY = 'survey.json'
 const PLACES = 'places.json'
@@ -71,24 +75,32 @@ export class BlenderRenderer implements RenderSession {
     return this.ask('catalogue', { pack: pack.id }, z.array(ResourceSchema))
   }
 
-  /** Renders the missing frames of a shot and returns a folder with every frame asked for. */
-  async plates(shot: ScenePlan, catalogue: Catalogue, quality: Quality, frames: readonly number[]): Promise<string> {
+  /** Renders the missing frames. The compositor is given every frame asked for, each under its usual name. */
+  async draw(drawing: Drawing, catalogue: Catalogue, quality: Quality, frames: readonly number[]): Promise<Source> {
+    const shot = stagePlanOf(drawing)
     const { cache } = await this.workshop()
     const { key, dependencies } = await this.identify('plates', shot, catalogue, quality)
     const frameOf = new Map(frames.map((frame) => [plateName(frame), frame]))
-    return cache.fill({ name: `${shot.id}-${quality}`, key }, [...frameOf.keys()], async (missing, folder) => {
-      const work = await cache.work.folder('plates')
-      const numbers = missing.map((name) => frameOf.get(name))
-      const details = { shot, quality: QUALITY[quality], folder, work, frames: numbers }
-      await this.runOnCopies('plates', dependencies, details)
-    })
+    const kept = await cache.fill(
+      { name: `${shot.id}-${quality}`, key },
+      [...frameOf.keys()],
+      async (missing, folder) => {
+        const work = await cache.work.folder('plates')
+        const numbers = missing.map((name) => frameOf.get(name))
+        const details = { shot, quality: QUALITY[quality], folder, work, frames: numbers }
+        await this.runOnCopies('plates', dependencies, details)
+      },
+    )
+    const files = Object.fromEntries([...frameOf.keys()].map((name) => [name, join(kept, name)]))
+    return { player: FRAMES, files, isKept: true, data: null }
   }
 
   async survey(
-    shot: ScenePlan,
+    drawing: Drawing,
     catalogue: Catalogue,
     { isCalibrated }: { readonly isCalibrated: boolean },
   ): Promise<Survey> {
+    const shot = stagePlanOf(drawing)
     const { cache } = await this.workshop()
     const variant = isCalibrated ? 'calibrated' : 'plain'
     const { key, dependencies } = await this.identify('survey', shot, catalogue, variant)
@@ -99,7 +111,8 @@ export class BlenderRenderer implements RenderSession {
     return readSurvey(found)
   }
 
-  async places(shot: ScenePlan, catalogue: Catalogue, targets: readonly string[]): Promise<MeasuredPlaces> {
+  async places(drawing: Drawing, catalogue: Catalogue, targets: readonly string[]): Promise<MeasuredPlaces> {
+    const shot = stagePlanOf(drawing)
     const { cache } = await this.workshop()
     const { key, dependencies } = await this.identify('places', shot, catalogue, targets.join(' '))
     const found = await cache.fill({ name: `${shot.id}-places`, key }, [PLACES], async (_, folder) => {
@@ -111,18 +124,21 @@ export class BlenderRenderer implements RenderSession {
 
   /** The same measurements, if they were made before. */
   readonly kept: KeptMeasurements = {
-    survey: async (shot, catalogue) => {
+    survey: async (drawing, catalogue) => {
+      const shot = stagePlanOf(drawing)
       const found = await this.keptFile('survey', shot, catalogue, 'plain', SURVEY)
       return found === undefined ? undefined : readSurvey(found)
     },
-    places: async (shot, catalogue, targets) => {
+    places: async (drawing, catalogue, targets) => {
+      const shot = stagePlanOf(drawing)
       const found = await this.keptFile('places', shot, catalogue, targets.join(' '), PLACES)
       return found === undefined ? undefined : readPlaces(found, shot)
     },
   }
 
   /** Saves the shot as a .blend, to open and look around in. */
-  async save(shot: ScenePlan, catalogue: Catalogue): Promise<string> {
+  async save(drawing: Drawing, catalogue: Catalogue): Promise<string> {
+    const shot = stagePlanOf(drawing)
     const folder = join(this.settings.cacheFolder, 'blend')
     const file = join(folder, `${shot.id}.blend`)
     const { dependencies } = await this.identify('plates', shot, catalogue, 'final')
@@ -131,18 +147,18 @@ export class BlenderRenderer implements RenderSession {
     return file
   }
 
-  async measure(shot: ScenePlan, quality: Quality, frames: readonly number[]): Promise<FrameCost> {
-    return this.ask('measure', { shot, quality: QUALITY[quality], frames }, PhaseTimesSchema)
+  async measure(drawing: Drawing, quality: Quality, frames: readonly number[]): Promise<FrameCost> {
+    return this.ask('measure', { shot: stagePlanOf(drawing), quality: QUALITY[quality], frames }, PhaseTimesSchema)
   }
 
-  async endure(shot: ScenePlan, quality: Quality, count: number): Promise<Endurance> {
-    return this.ask('endurance', { shot, quality: QUALITY[quality], count }, EnduranceSchema)
+  async endure(drawing: Drawing, quality: Quality, count: number): Promise<Endurance> {
+    return this.ask('endurance', { shot: stagePlanOf(drawing), quality: QUALITY[quality], count }, EnduranceSchema)
   }
 
   /** What a shot is made of. Change any of it and the key changes; change anything else and it does not. */
   async identify(
     command: EngineCommand,
-    shot: ScenePlan,
+    shot: StagePlan,
     catalogue: Catalogue,
     variant: string,
   ): Promise<ShotIdentity> {
@@ -155,7 +171,7 @@ export class BlenderRenderer implements RenderSession {
 
   private async keptFile(
     command: 'survey' | 'places',
-    shot: ScenePlan,
+    shot: StagePlan,
     catalogue: Catalogue,
     variant: string,
     file: string,
@@ -167,7 +183,7 @@ export class BlenderRenderer implements RenderSession {
 
   private async dependenciesOf(
     command: EngineCommand,
-    shot: ScenePlan,
+    shot: StagePlan,
     catalogue: Catalogue,
   ): Promise<readonly SnapshotFile[]> {
     const { sources, inputs } = await this.workshop()
@@ -235,7 +251,7 @@ async function readSurvey(folder: string): Promise<Survey> {
   return SurveySchema.parse(JSON.parse(await readFile(join(folder, SURVEY), 'utf8')))
 }
 
-async function readPlaces(folder: string, { firstKey }: ScenePlan): Promise<MeasuredPlaces> {
+async function readPlaces(folder: string, { firstKey }: StagePlan): Promise<MeasuredPlaces> {
   return { firstKey, tracks: PlacesSchema.parse(JSON.parse(await readFile(join(folder, PLACES), 'utf8'))) }
 }
 

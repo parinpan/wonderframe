@@ -1,7 +1,7 @@
-import { Catalogue, layOutLabels, ProductionCompiler, type Survey } from '@wonderframe/core'
+import { Catalogue, layOutLabels, ProductionCompiler, type Sight } from '@wonderframe/core'
 import { describe, expect, test } from 'vitest'
 import { cruise, settle, snap } from '../src'
-import { compile, gate, gateFilm, only, room, style, words } from './support/gate-film'
+import { compile, gate, gateFilm, only, room, stageOf, style, words } from './support/gate-film'
 import { standard } from './support/standard'
 import { at, moveCamera, run } from './support/verbs'
 
@@ -55,8 +55,8 @@ describe('movement is what it always was', () => {
         at({ cue: 'start', plusSeconds: 2.6 }, run('gate.slide', { to: 'shut' })),
       ],
     })
-    const { scene } = only(
-      new ProductionCompiler(new Catalogue([ajar, room]), style, standard).compile(film, words, { speech: {} }),
+    const scene = stageOf(
+      only(new ProductionCompiler(new Catalogue([ajar, room]), style, standard).compile(film, words, { speech: {} })),
     )
     const values = scene.controls.gate?.slide ?? []
     expectClose(
@@ -66,8 +66,8 @@ describe('movement is what it always was', () => {
   })
 
   test('for the camera and the eye, which open where they should be and settle into each move', () => {
-    const { scene } = only(
-      compile(gateFilm({ beats: [at({ cue: 'start', plusSeconds: 1 }, moveCamera('gate.bolt', 'near'))] })),
+    const scene = stageOf(
+      only(compile(gateFilm({ beats: [at({ cue: 'start', plusSeconds: 1 }, moveCamera('gate.bolt', 'near'))] }))),
     )
     for (const [opening, move] of [scene.camera, scene.attention]) {
       expect(new Set(opening?.progress)).toEqual(new Set([1]))
@@ -81,20 +81,20 @@ describe('movement is what it always was', () => {
   })
 
   test('for the shot itself, which passes evenly', () => {
-    const { elapsed, durationInFrames, firstKey } = only(compile(gateFilm())).scene
+    const { elapsed, durationInFrames, firstKey } = stageOf(only(compile(gateFilm())))
     expect(elapsed[9 - firstKey]).toBeCloseTo(10 / (durationInFrames + 2), 10)
   })
 })
 
 test('a label knows where its subject is on each of its own frames', () => {
   const shot = only(compile(gateFilm()))
-  const track = Array.from({ length: shot.scene.durationInFrames }, (_, frame): [number, number, number, number] => [
+  const track = Array.from({ length: shot.durationInFrames }, (_, frame): [number, number, number, number] => [
     frame,
     700,
     600,
     1000,
   ])
-  const survey: Survey = { shot: 'one', seconds: 1, anchors: { 'gate.bolt': track }, hidden: {} }
+  const survey: Sight = { anchors: { 'gate.bolt': track }, hidden: {} }
   const [box] = layOutLabels(shot, survey, style)
   const { startFrame = 0, endFrame = 0 } = box?.label ?? {}
   expect(box?.subject[0]?.[0]).toBe(startFrame)

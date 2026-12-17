@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import type { ActionLibrary } from './action'
-import { AdditionsSchema } from './additions'
+import type { Library } from './action'
+import { FilmAdditionsSchema } from './additions'
 import type { AssetPack, Compositor, Narrator, Renderer, Review } from './extensions'
 import type { Format } from './format'
 import { NameSchema } from './names'
@@ -23,7 +23,8 @@ export const ProjectSchema = z.strictObject({
   format: z.string(choiceOf('format')).regex(/^[a-z0-9-]+\/[a-z0-9-]+$/, 'use package/format'),
   /** Which file in `words/` to speak and write. */
   language: z.string(choiceOf('language')).regex(/^[a-z]{2,3}(-[A-Za-z0-9]+)*$/, 'use a language such as en or pt-BR'),
-  renderer: z.string(choiceOf('renderer')),
+  /** Whatever draws its layers. A film of words and pictures needs none, which is a choice too. */
+  renderers: z.array(z.string(), choiceOf('renderer')),
   compositor: z.string(choiceOf('compositor')),
   /** `null` for a project that has no voice, or none yet. */
   narrator: z.string(choiceOf('narrator')).nullable(),
@@ -32,12 +33,18 @@ export const ProjectSchema = z.strictObject({
   /** Packs it uses besides its profile, for what they add. */
   packs: z.array(z.string(), choiceOf('pack')),
   /** What only this film could want. */
-  adds: AdditionsSchema.optional(),
+  adds: FilmAdditionsSchema.optional(),
   note: z.string().optional(),
 })
 
 /** The choices in `project.json`, by name. */
 export type ProjectChoices = z.infer<typeof ProjectSchema>
+
+/** A renderer, by the name that the film and its layers give it. */
+export interface ChosenRenderer {
+  readonly name: string
+  readonly part: Renderer
+}
 
 /** The same project with every name looked up and loaded. Nothing is inherited, so everything is here. */
 export interface Project {
@@ -45,10 +52,12 @@ export interface Project {
   readonly profile: Profile
   readonly format: Format
   readonly language: string
-  readonly renderer: Renderer
+  readonly renderers: readonly ChosenRenderer[]
   readonly compositor: Compositor
   readonly narrator: Narrator | null
   readonly assets: readonly AssetPack[]
   readonly reviews: readonly Review[]
-  readonly actions: ActionLibrary
+  readonly library: Library
+  /** Files that play sources in the chosen compositor, by the name of the player. */
+  readonly players: Readonly<Record<string, string>>
 }
