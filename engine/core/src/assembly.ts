@@ -2,6 +2,7 @@ import { lookUp } from './names'
 import {
   type Catalogue,
   type ControlDefinition,
+  handedOn,
   isDressed,
   type OptionDefinition,
   type Resource,
@@ -25,7 +26,7 @@ export interface Piece {
   readonly resource: Resource<Shaped>
   /** What its surfaces are for, and what each is for in this look. */
   readonly surfaces: Readonly<Record<string, string>>
-  /** Settled by whoever dressed it or put it here. */
+  /** Settled by whoever dressed it or put it here. One such as `{finish}` is whatever its container's is. */
   readonly settled: Readonly<Record<string, string>>
   /** What is still to choose. Only the outermost piece has any; a film does not reach inside. */
   readonly open: Readonly<Record<string, OptionDefinition>>
@@ -102,16 +103,23 @@ interface Wanted {
   readonly path: string
   readonly options: Readonly<Record<string, string>>
   readonly stand: Stand | null
+  /** What it is inside, whose options it may be handed. */
+  readonly container?: Shaped
 }
 
 /** `within` names the resources that led here, so that one that contains itself is noticed. */
-function assemble({ id, path, options, stand }: Wanted, catalogue: Catalogue, within: readonly string[]): Piece[] {
+function assemble(
+  { id, path, options, stand, container }: Wanted,
+  catalogue: Catalogue,
+  within: readonly string[],
+): Piece[] {
   if (within.includes(id)) throw new Error(`"${id}" ends up containing itself`)
   const undressed = undress(id, catalogue)
   const { resource, worn } = undressed
   const { definition } = resource
   const all = { ...undressed.settled, ...options }
-  refuseUnknown(id, resource, all, worn)
+  refuseUnknown(id, resource, all, container)
+  refuseUnworn(id, resource, worn)
   const unsettled = Object.entries(definition.options ?? {}).filter(([name]) => !Object.hasOwn(all, name))
   const piece: Piece = {
     path,
@@ -124,7 +132,13 @@ function assemble({ id, path, options, stand }: Wanted, catalogue: Catalogue, wi
   const contained = Object.entries(definition.contains ?? {}).flatMap(
     ([name, { id: inner, options: told = {}, on, ...place }]) =>
       assemble(
-        { id: inner, path: `${path}.${name}`, options: told, stand: standOn(`${path}.${on}`, place) },
+        {
+          id: inner,
+          path: `${path}.${name}`,
+          options: told,
+          stand: standOn(`${path}.${on}`, place),
+          container: definition,
+        },
         catalogue,
         [...within, id],
       ),
@@ -134,11 +148,22 @@ function assemble({ id, path, options, stand }: Wanted, catalogue: Catalogue, wi
 
 type Choices = Readonly<Record<string, string>>
 
-function refuseUnknown(id: string, { id: shape, definition }: Resource<Shaped>, settled: Choices, worn: Choices): void {
+function refuseUnknown(
+  id: string,
+  { id: shape, definition }: Resource<Shaped>,
+  settled: Choices,
+  container: Shaped | undefined,
+): void {
   for (const [name, value] of Object.entries(settled)) {
     const { values = [] } = definition.options?.[name] ?? {}
-    if (!values.includes(value)) throw new Error(`"${id}" settles ${name}=${value}, which "${shape}" cannot be`)
+    const handed = handedOn(value)
+    const possible = handed === undefined ? [value] : (container?.options?.[handed]?.values ?? [value])
+    const wrong = possible.find((each) => !values.includes(each))
+    if (wrong !== undefined) throw new Error(`"${id}" settles ${name}=${wrong}, which "${shape}" cannot be`)
   }
+}
+
+function refuseUnworn(id: string, { id: shape, definition }: Resource<Shaped>, worn: Choices): void {
   const unknown = Object.keys(worn).find((role) => !Object.hasOwn(definition.surfaces, role))
   if (unknown) throw new Error(`"${id}" dresses "${unknown}", which "${shape}" does not have`)
 }

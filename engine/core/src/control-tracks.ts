@@ -9,8 +9,6 @@ import type { Assume } from './shared-default'
 /** A control, and what it is called in this shot: `gate.slide`. */
 export interface Control extends ControlDefinition {
   readonly target: string
-  /** The position that changes nothing, where it has one. It is nobody's taste, so it needs no reason. */
-  readonly rest?: string
 }
 
 interface Move extends Movement {

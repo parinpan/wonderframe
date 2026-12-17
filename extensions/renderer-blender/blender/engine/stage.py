@@ -9,7 +9,7 @@ from .camera import Camera
 from .cast import Cast
 from .look import Look
 from .resources import read
-from .shot import Glance, Shot
+from .shot import Glance, Shot, Track
 
 
 class Stage:
@@ -24,11 +24,16 @@ class Stage:
         self.camera.plan(self.cast)
         self._light()
         self._direct_the_eye()
+        self.camera.see_everything()
 
     def _light(self) -> None:
         self.scene.frame_set(0)
         subject = self.cast.bounds(self.shot.light_for)
-        self.look.light(subject.centre, subject.size)
+        lamps = self.look.light(subject.centre, subject.size)
+        for name, track in self.shot.lamps.items():
+            if name not in lamps:
+                raise KeyError(f"this light has no lamp {name}; it has {', '.join(lamps) or 'none'}")
+            _key_lamp(lamps[name].data, track, self.shot.keyed_frames)
 
     def _direct_the_eye(self) -> None:
         """Focus, whatever draws the eye and the slow creep all follow the same point."""
@@ -44,6 +49,14 @@ class Stage:
         """Find a subject where it will be once the eye arrives."""
         self.scene.frame_set(min(glance.frame + glance.length, self.shot.last_frame))
         return self.cast.bounds(glance.on).centre
+
+
+def _key_lamp(lamp: bpy.types.Light, track: Track, frames: range) -> None:
+    """Play its strength, as a share of what the look gave it."""
+    usual = lamp.energy
+    for frame in frames:
+        lamp.energy = usual * track.at(frame)
+        lamp.keyframe_insert("energy", frame=frame)
 
 
 def _gaze_at(points: list[tuple[Glance, Vector]], frame: int) -> Vector:

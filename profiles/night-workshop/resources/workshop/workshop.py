@@ -80,7 +80,7 @@ class Workshop:
             g.superellipsoid(
                 "ShelfLamp", (0.028, 0.028, 0.036), flame, location=(x, 2.75, z), power=2, columns=20, rows=10
             )
-            self.look.lamp((x, 2.65, z), power=4, radius=0.06)
+            self.look.lamp("shelf-lamps", (x, 2.65, z), power=4, radius=0.06)
 
 
 def build(look: Wardrobe, shelf: str) -> Workshop:

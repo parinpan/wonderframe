@@ -9,7 +9,9 @@ In `profile.json`, `extensions` has an entry for `renderer-blender`. `src/look.t
 - Each surface, light and guide names a **recipe** and gives its values. A recipe is one Python file in the profile, such as `look/surfaces/enamel.py` in the folder that `recipes` names. `blender/engine/look.py` says what each kind must have.
 - A `colour` is a name in the palette, or linear red, green and blue. `dim` beside it darkens it.
 - `surfaces` go by role: what an asset says the surface is for. `*` answers any other.
-- A guide or `lamps` may be `null`: this look answers with nothing, on purpose.
+- `lamps` are the lights that resources bring along, by what they are for, such as `candle`. The resource says how strong one is, and the look its colour.
+- A guide or a lamp may be `null`: this look answers with nothing, on purpose.
+- A light's recipe returns its lamps by name. `layers.stage.lights` says which of those a film may dim while it plays.
 - **A shot depends only on what it uses:** those recipes, and those values. A new colour or light redraws nothing that does not have it.
 
 ## For a resource
@@ -50,6 +52,10 @@ def build(look: Wardrobe, size: str) -> Kettle:
 - Geometry comes from `engine.geometry`, cuts and edges from `engine.cutting`, and surfaces from `look.surface(role)`. Never pick a colour.
 - Another file of its own is `from .spout import bend`. One of another resource is `from assets.<owner>.<name>.<file> import ...`, with `_` for `-`, if its owner declares that it depends on that pack.
 - Where it stands, how it is turned and how large it is are the film's to say. Build around the origin.
+- An empty in a part stands for everything that hangs on it, so `"whole": [root]` is enough, and includes what stands on its marks.
+- `engine.skeleton` has joints that carry rigid parts and bend soft ones. A puppet with many may list `controls`, and take them as `pose(**controls)`.
+- `engine.fibres` grows fur and grass, and `engine.globe` makes measured balls and maps of them. A light that the thing gives is `look.lamp(role, ...)`, or `look.sun(role, ..., only=mark)` for one that reaches nothing else.
+- **What a look cannot know, give it:** `look.surface("rind", gives={"ripeness": Kept("ripe")})`. `engine.fields` has three kinds: in a map of a globe, with each point of a mesh, or by nearness to some points. `resource.json` lists them under `gives`, the recipe reads `piece.gives["ripeness"].socket(shader)`, and a difference between the two is refused.
 - List every file it opens under `data`. A render stops if a part opens one that nobody declared, wherever it is, or calls one of Blender's importers, which cannot be watched.
 
 ### `model`: a glTF file, with no code

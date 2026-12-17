@@ -1,4 +1,13 @@
-import { defineLayer, FramingSchema, lookUp, NameSchema, PartSchema, splitTarget, type Track } from '@wonderframe/core'
+import {
+  defineLayer,
+  FramingSchema,
+  lookUp,
+  MovableSchema,
+  NameSchema,
+  PartSchema,
+  splitTarget,
+  type Track,
+} from '@wonderframe/core'
 import { z } from 'zod'
 import { cameraControls } from '../stage/camera'
 import { CastSchema, SetSchema, StageCast, usedBy } from '../stage/cast'
@@ -23,6 +32,11 @@ const StageLookSchema = z.strictObject({
     .default({}),
   /** How much closer the camera comes during a whole shot, as a share of the distance. */
   creeps: z.record(NameSchema, z.number()).default({}),
+  /**
+   * For each light that a film may work while it plays, its lamps that can be moved. They are shares of their usual
+   * strength, so that a film dims `stage.light.window` and never says how bright it is.
+   */
+  lights: z.record(NameSchema, z.record(NameSchema, MovableSchema)).default({}),
 })
 
 /** A set, a cast and a camera, for any renderer that can draw them in three dimensions. */
@@ -50,6 +64,10 @@ export default defineLayer({
     )
     const tracks = new StageTracks(opening, cast, look.framings, report)
     const around = cameraControls(name)
+    const lamps = Object.entries(lookUp(look.lights, light) ?? {}).map(([lamp, control]) => ({
+      ...control,
+      target: `${name}.light.${lamp}`,
+    }))
     const closer = creep === NONE ? 0 : lookUp(look.creeps, creep)
     if (closer === undefined) report(`the profile has no creep "${creep}"`)
     let settled: SettledTracks | undefined
@@ -60,7 +78,7 @@ export default defineLayer({
     return {
       members: cast.members,
       parts: cast.parts,
-      controls: [...cast.controls, ...around],
+      controls: [...cast.controls, ...around, ...lamps],
       names: { Mark: cast.marks, Framing: Object.keys(look.framings), Creep: [NONE, ...Object.keys(look.creeps)] },
       pen: () => tracks.pen(),
       happenings: () => settle().happenings,
@@ -79,6 +97,7 @@ export default defineLayer({
           pictureArea: clear(),
           cast: shapes,
           light: light === NONE ? null : light,
+          lamps: Object.fromEntries(lamps.map(({ target }) => [splitTarget(target)[1], track(target)])),
           lightFor,
           guide: guide === NONE ? null : guide,
           creep: closer ?? 0,

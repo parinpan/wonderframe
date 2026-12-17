@@ -43,6 +43,7 @@ export const FURRY_SHOT: StagePlan = {
   lightFor: 'ball.whole',
   guide: null,
   creep: daylight.layers.stage.creeps.slow,
+  lamps: {},
   firstKey: FIRST_KEY,
   controls: { ball: { spin: moving(2, 14), hop: moving(6, 9) } },
   around: {},

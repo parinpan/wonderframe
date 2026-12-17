@@ -41,7 +41,7 @@ const LOOK = {
   surfaces: {},
   lights: {},
   guides: {},
-  lamps: null,
+  lamps: {},
 }
 const plan = { id: 'one', name: 'stage', cast: {}, light: null, guide: null }
 

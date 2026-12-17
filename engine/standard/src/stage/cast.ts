@@ -3,6 +3,7 @@ import {
   type Assume,
   type Catalogue,
   type Control,
+  handedOn,
   lookUp,
   MarkSchema,
   MeaningIdSchema,
@@ -140,13 +141,16 @@ export class StageCast {
     return this.assemblies.flatMap(({ marks }) => marks)
   }
 
-  /** Every shape there is to build, the set first, each under its own path. */
+  /** Every shape there is to build, the set first, each under its own path and after whatever it is inside. */
   resolve(): Record<string, ResolvedPart> {
-    return Object.fromEntries(
-      [...this.present].flatMap(([alias, present]) =>
-        present.assembly.pieces.map((piece) => [piece.path, this.resolvePiece(alias, present, piece)] as const),
-      ),
-    )
+    const resolved = new Map<string, ResolvedPart>()
+    for (const [alias, present] of this.present) {
+      for (const piece of present.assembly.pieces) {
+        const { options: containers = {} } = resolved.get(piece.path.replace(/\.[^.]+$/, '')) ?? {}
+        resolved.set(piece.path, this.resolvePiece(alias, present, piece, containers))
+      }
+    }
+    return Object.fromEntries(resolved)
   }
 
   /** The same shapes, and what the film takes each to mean. */
@@ -198,9 +202,11 @@ export class StageCast {
     alias: string,
     { told, options }: Present,
     { path, resource, surfaces, settled, open, stand }: Piece,
+    containers: Readonly<Record<string, string>>,
   ): ResolvedPart {
     const isOutermost = path === alias
-    const chosen = { ...settled, ...this.settle(path, open, isOutermost ? options : {}) }
+    const handed = Object.entries(settled).map(([name, value]) => [name, containers[handedOn(value) ?? ''] ?? value])
+    const chosen = { ...Object.fromEntries(handed), ...this.settle(path, open, isOutermost ? options : {}) }
     const own = told.on === undefined && (told.at ?? told.turn ?? told.size) === undefined ? null : this.standOf(told)
     return {
       id: resource.id,

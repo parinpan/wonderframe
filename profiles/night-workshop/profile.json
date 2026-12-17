@@ -228,21 +228,24 @@
               "size": 1.1,
               "power": 260,
               "colour": [1.0, 0.8, 0.58],
-              "isSeen": true
+              "isSeen": true,
+              "isMirrored": true
             },
             "window": {
               "at": [3.2, 1.6, 2.4],
               "size": 1.6,
               "power": 420,
               "colour": [0.45, 0.6, 1.0],
-              "isSeen": true
+              "isSeen": true,
+              "isMirrored": true
             },
             "card": {
               "at": [1.0, -4.4, -0.4],
               "size": 6.5,
               "power": 55,
               "colour": [1.0, 0.8, 0.64],
-              "isSeen": false
+              "isSeen": false,
+              "isMirrored": true
             }
           }
         }
@@ -257,7 +260,7 @@
         }
       },
       "lamps": {
-        "colour": "lamp"
+        "shelf-lamps": { "colour": "lamp" }
       }
     },
     "compositor-remotion": {

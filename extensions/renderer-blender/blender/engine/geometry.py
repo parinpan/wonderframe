@@ -37,12 +37,14 @@ def mesh(
     faces: Sequence[Sequence[int]],
     material: Material = None,
     parent: Solid | None = None,
+    *,
+    is_smooth: bool = True,
 ) -> Solid:
-    """Make a smooth-shaded object from points and faces."""
+    """Make an object from points and faces, shaded as one smooth surface unless it is cut from flat ones."""
     data = bpy.data.meshes.new(name)
     data.from_pydata(np.asarray(vertices, float).tolist(), [], [tuple(int(index) for index in face) for face in faces])
     data.validate()
-    return _dress(name, data, material, parent)
+    return dress(name, data, material, parent, is_smooth=is_smooth)
 
 
 def rounded_box(
@@ -100,7 +102,7 @@ def lathe(
     bevel: float,
 ) -> Solid:
     """Spin an open (radius, height) profile about Z, with softened edges and closed ends."""
-    rings = _soften(profile, bevel)
+    rings = soften(profile, bevel)
     vertices = _spin(rings, sides)
     faces = bands(len(rings), sides)
     for level, is_bottom in ((0, True), (len(rings) - 1, False)):
@@ -122,9 +124,9 @@ def lathe_ring(
     bevel: float,
 ) -> Solid:
     """Spin a closed (radius, height) profile about Z, leaving the middle open."""
-    rings = _soften([*profile, profile[0], profile[1]], bevel)[1:-1]
+    rings = soften([*profile, profile[0], profile[1]], bevel)[1:-1]
     ring = mesh(name, _spin(rings, sides), bands(len(rings), sides, is_closed=True), material, parent)
-    _face_outwards(ring)
+    face_outwards(ring)
     return ring
 
 
@@ -156,16 +158,26 @@ def superellipsoid(
     return mesh(name, unit * np.array(radii) + np.array(location), faces, material, parent)
 
 
-def tube(name: str, path: Sequence[Point], radius: float, material: Material, parent: Solid | None = None) -> Solid:
-    """Sweep a round section smoothly along points."""
+def tube(
+    name: str,
+    path: Sequence[Point],
+    radius: float | Sequence[float],
+    material: Material,
+    parent: Solid | None = None,
+    *,
+    is_closed: bool = False,
+) -> Solid:
+    """Sweep a round section smoothly along points, as thick throughout or with a radius for each of them."""
+    radii = np.broadcast_to(radius, len(path)).tolist()
     curve = bpy.data.curves.new(name, "CURVE")
     curve.dimensions, curve.resolution_u = "3D", Tuning.TUBE_STEPS
     curve.bevel_depth, curve.bevel_resolution, curve.use_fill_caps = 1.0, Tuning.TUBE_SIDES, True
     spline = curve.splines.new("NURBS")
     spline.points.add(len(path) - 1)
-    for point, position in zip(spline.points, path, strict=True):
-        point.co, point.radius = (*position, 1.0), radius
-    spline.use_endpoint_u, spline.order_u = True, min(Technical.TUBE_ORDER, len(path))
+    for point, position, thickness in zip(spline.points, path, radii, strict=True):
+        point.co, point.radius = (*position, 1.0), thickness
+    spline.use_endpoint_u, spline.use_cyclic_u = not is_closed, is_closed
+    spline.order_u = min(Technical.TUBE_ORDER, len(path))
     curve.materials.append(material)
     return link(bpy.data.objects.new(name, curve), parent)
 
@@ -197,7 +209,7 @@ def coil(
 
     longest, shortest = lengths
     spring = mesh(name, wound(longest), bands(count, sides), material, parent)
-    _face_outwards(spring)
+    face_outwards(spring)
     spring.shape_key_add(name="Basis")
     squeezed = spring.shape_key_add(name="Squeezed")
     for point, position in zip(squeezed.data, wound(shortest), strict=True):
@@ -219,6 +231,40 @@ def bands(rings: int, sides: int, *, is_closed: bool = False) -> list[tuple[int,
     ]
 
 
+def subdivide(solid: Solid, levels: int) -> Solid:
+    """Round a coarse shape off by dividing its faces."""
+    modifier = solid.modifiers.new("Subdivide", "SUBSURF")
+    modifier.levels = modifier.render_levels = levels
+    return solid
+
+
+def thicken(solid: Solid, thickness: float, side: int) -> Solid:
+    """Give a sheet a body: on the side it faces (1), the other (-1) or both (0)."""
+    modifier = solid.modifiers.new("Thickness", "SOLIDIFY")
+    modifier.thickness, modifier.offset = thickness, side
+    return solid
+
+
+def face_outwards(solid: Solid) -> None:
+    """Turn every face of a closed shape the right way round, whatever order its points were listed in."""
+    work = bmesh.new()
+    work.from_mesh(solid.data)
+    bmesh.ops.recalc_face_normals(work, faces=work.faces)
+    work.to_mesh(solid.data)
+    work.free()
+
+
+def dress(
+    name: str, data: bpy.types.Mesh, material: Material, parent: Solid | None, *, is_smooth: bool = True
+) -> Solid:
+    """Make an object of a mesh, in one material."""
+    if is_smooth:
+        data.shade_smooth()
+    if material:
+        data.materials.append(material)
+    return link(bpy.data.objects.new(name, data), parent)
+
+
 def _angles(sides: int) -> np.ndarray:
     return np.arange(sides) * 2 * np.pi / sides
 
@@ -227,7 +273,7 @@ def _spin(rings: Sequence[Point], sides: int) -> list[Point]:
     return [(radius * np.cos(angle), radius * np.sin(angle), z) for radius, z in rings for angle in _angles(sides)]
 
 
-def _soften(points: Sequence[Point], radius: float) -> list[np.ndarray]:
+def soften(points: Sequence[Point], radius: float) -> list[np.ndarray]:
     """Round the corners of an open 2D profile."""
     points = [np.array(point, float) for point in points]
     softened = [points[0]]
@@ -241,23 +287,8 @@ def _soften(points: Sequence[Point], radius: float) -> list[np.ndarray]:
     return [*softened, points[-1]]
 
 
-def _face_outwards(solid: Solid) -> None:
-    work = bmesh.new()
-    work.from_mesh(solid.data)
-    bmesh.ops.recalc_face_normals(work, faces=work.faces)
-    work.to_mesh(solid.data)
-    work.free()
-
-
 def _from_bmesh(name: str, work: bmesh.types.BMesh, material: Material, parent: Solid | None) -> Solid:
     data = bpy.data.meshes.new(name)
     work.to_mesh(data)
     work.free()
-    return _dress(name, data, material, parent)
-
-
-def _dress(name: str, data: bpy.types.Mesh, material: Material, parent: Solid | None) -> Solid:
-    data.shade_smooth()
-    if material:
-        data.materials.append(material)
-    return link(bpy.data.objects.new(name, data), parent)
+    return dress(name, data, material, parent)

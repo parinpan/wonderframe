@@ -132,6 +132,61 @@ describe('what nobody states', () => {
   })
 })
 
+test('what a thing contains is told what was chosen for it, however deep', () => {
+  const size = { size: { values: ['small', 'large'] } }
+  const hands = (inner: string): ResourceDefinition => ({
+    ...bare,
+    summary: 'A shed',
+    parts: {},
+    marks: { floor: 'Its floor' },
+    options: size,
+    contains: { inner: { id: inner, on: 'floor', options: { size: '{size}' } } },
+  })
+  const sheds = new Catalogue([
+    ...catalogue.all,
+    resource('moor/shed', hands('moor/crate')),
+    resource('moor/crate', hands('library/gate')),
+  ])
+  const film = gateFilm({ set: { id: 'moor/shed', options: { size: 'large' } } })
+  const { cast } = stageOf(
+    only(new ProductionCompiler(sheds, style, standard).compile(film, words, { speech: speech() })),
+  )
+  expect(['stage', 'stage.inner', 'stage.inner.inner'].map((path) => cast[path]?.options)).toEqual([
+    { size: 'large' },
+    { size: 'large' },
+    { size: 'large' },
+  ])
+})
+
+describe('a light that a film works', () => {
+  const { stage: look } = style.layers as { stage: object }
+  const window = {
+    summary: 'What comes in from outside',
+    positions: { clouded: 0.1, full: 1 },
+    mix: 'multiply',
+    rest: 'full',
+  }
+  const dimmable = { ...style, layers: { stage: { ...look, lights: { evening: { window } } } } } as typeof style
+  const lit = (light: string, change: ShotChange = {}) => {
+    const compiler = new ProductionCompiler(catalogue, dimmable, standard)
+    return compiler.attempt(gateFilm({ light, ...change }), words, { speech: speech() })
+  }
+
+  test('has a control for each lamp that its look says may be moved, at its usual strength unless told', () => {
+    const { cut, problems } = lit('evening')
+    expect(problems).toEqual([])
+    expect(new Set(stageOf(only(cut)).lamps.window)).toEqual(new Set([1]))
+    const dark = lit('evening', { begin: { 'stage.light.window': 'clouded' } })
+    expect(stageOf(only(dark.cut)).lamps.window?.[0]).toBe(0.1)
+  })
+
+  test('has none in any other light', () => {
+    expect(stageOf(only(lit('midday').cut)).lamps).toEqual({})
+    const { problems } = lit('midday', { begin: { 'stage.light.window': 'clouded' } })
+    expect(problems.join()).toContain('"stage.light.window"')
+  })
+})
+
 describe('who stands where', () => {
   const small = { id: 'library/gate', options: { size: 'small' } }
 

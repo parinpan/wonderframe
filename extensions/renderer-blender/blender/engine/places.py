@@ -17,11 +17,11 @@ def main(job: dict[str, Any], _started: float) -> None:
     shot, publisher = Shot.from_plan(job["shot"]), Publisher(job["folder"], job["work"])
     stage = Stage(rendering.new_scene(shot), shot, job)
     ledger.check()
-    tracks: dict[str, list[list[float]]] = {target: [] for target in job["targets"]}
+    tracks: dict[str, list[list[float]]] = {name: [] for name in job["targets"]}
     for frame in shot.keyed_frames:
         stage.scene.frame_set(frame)
-        for target, track in tracks.items():
-            track.append([round(value, Tuning.PLACE_DECIMALS) for value in stage.cast.bounds(target).centre])
+        for target, track in zip(job["targets"].values(), tracks.values(), strict=True):
+            track.append([round(value, Tuning.PLACE_DECIMALS) for value in stage.cast.place(**target)])
     draft = publisher.draft(job["name"])
     write_json(draft, tracks)
     publisher.publish(draft, job["name"])

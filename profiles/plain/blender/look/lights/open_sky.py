@@ -7,8 +7,10 @@ from mathutils import Vector
 
 from engine import geometry as g
 
+type Told = dict[str, Any]
 
-def light(scene: bpy.types.Scene, _subject: Vector, _size: float, sky: dict[str, Any], sun: dict[str, Any]) -> None:
+
+def light(scene: bpy.types.Scene, _subject: Vector, _size: float, sky: Told, sun: Told) -> dict[str, g.Solid]:
     """Daylight is the same wherever the subject is, and however large."""
     world = bpy.data.worlds.new("Sky")
     scene.world = world
@@ -20,3 +22,4 @@ def light(scene: bpy.types.Scene, _subject: Vector, _size: float, sky: dict[str,
     data.energy, data.angle = sun["power"], sun["softness"]
     shining = g.link(bpy.data.objects.new("Sun", data))
     shining.rotation_euler = Vector(sun["towards"]).to_track_quat("-Z", "Y").to_euler()
+    return {"sun": shining}

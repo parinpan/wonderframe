@@ -88,6 +88,11 @@ export function within({ at, turn, size }: Frame, point: Vector): Vector {
   return plus(at, times(turned(turn, point), size))
 }
 
+/** Where a point is, seen from a frame. */
+export function seenIn({ at, turn, size }: Frame, point: Vector): Vector {
+  return times(turned(undone(turn), minus(point, at)), 1 / size)
+}
+
 export function nested(outer: Frame, inner: Frame): Frame {
   return { at: within(outer, inner.at), turn: after(outer.turn, inner.turn), size: outer.size * inner.size }
 }

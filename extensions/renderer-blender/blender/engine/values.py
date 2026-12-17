@@ -11,8 +11,16 @@ class Technical:
     FULL_PERCENT = 100
     # A camera's frame, as 35 mm film measures it. A focal length means nothing without it.
     SENSOR_HEIGHT = 36
-    # Blender ignores what is farther away than this.
+    # Blender ignores what is farther away than this. Where there is more to see, it is so many times as far as the
+    # farthest thing is from the middle, since the camera may be as far on the other side.
     FARTHEST = 500
+    ACROSS_EVERYTHING = 2
+    # Degrees on a globe.
+    AROUND = 360
+    HALF_AROUND = 180
+    QUARTER_AROUND = 90
+    # A joint that has less say than this over a point has none.
+    NO_SHARE = 1e-3
     # Where a camera starts backing off from, before it finds its place.
     FIRST_DISTANCE = 10
     # How near to a cut at y = 0 a face must be to lie on it, and how squarely it must face the viewer.
@@ -68,6 +76,7 @@ class Tuning:
     TUBE_SIDES = 6
     COIL_STEPS = 28
     COIL_SIDES = 10
+    FIBRE_STEPS = 3
     # How often a camera checks what its subject will do, and how long it looks for its place.
     FRAMES_BETWEEN_LOOKS = 5
     FITTING_STEPS = 24

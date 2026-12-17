@@ -1,5 +1,5 @@
 import type { StagePlan } from '@wonderframe/standard'
-import { type Frame, HERE, inDegrees, nested, type Vector, within } from './algebra'
+import { type Frame, HERE, inDegrees, nested, seenIn, type Vector, within } from './algebra'
 import { type Model, posed, type Triangle } from './model'
 
 /** Something to see: whose it is, what its surface is for in this look, and where its triangles are now. */
@@ -56,9 +56,17 @@ export class Scene {
     )
   }
 
+  /** Of a part, such as `gate.lamp`. Of `gate.lamp from owl`, it is seen from where `owl` was put. */
   middle(target: string, frame: number): Vector {
-    const [low, high] = ends(this.corners(target, frame))
-    return [(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, (low[2] + high[2]) / 2]
+    const [part = '', seenFrom] = target.split(' from ')
+    const [low, high] = ends(this.corners(part, frame))
+    const middle: Vector = [(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, (low[2] + high[2]) / 2]
+    if (seenFrom === undefined) return middle
+    const worlds = this.worlds(frame)
+    return seenIn(
+      this.holder(seenFrom, (path) => worlds.get(path) ?? []),
+      middle,
+    )
   }
 
   private worlds(frame: number): ReadonlyMap<string, readonly Frame[]> {

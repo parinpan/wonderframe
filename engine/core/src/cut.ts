@@ -115,6 +115,7 @@ export interface Speech {
 
 /** Parts a verb asked for the place of, from how early a frame. Until they are measured, the shot is a guess. */
 export interface WantedPlaces {
+  /** Parts, such as `gate.lamp`. `gate.lamp from owl` is the same place, as seen from where `owl` was put. */
   readonly targets: readonly string[]
   readonly firstKey: number
 }

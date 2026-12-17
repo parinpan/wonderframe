@@ -100,6 +100,10 @@ All but `attend` may say how many `seconds` they take, and `run` and `reveal` wh
 
 A stage's camera has controls too, such as `stage.orbit` and `stage.distance`. They move it around the view it has, and only a verb that layers movement can use them.
 
+So may a stage's light. A profile lists the lamps that can be moved under `layers.stage.lights`, as shares of their usual strength, and a film works them as any control: `stage.light.window`.
+
+A verb that follows something asks `score.place(part, { lateFrames, seenFrom })`. With `seenFrom`, it is told where the part is as seen by a member, from where the film put it, so nobody says twice where that one stands.
+
 `npm run wf check <project>` refuses a name that does not exist. It also writes a schema with every name that does. Put `"$schema": "../../.wonderframe/<project>/production.schema.json"` first in `production.json`, and an editor completes them as you type.
 
 ## Layers
@@ -279,18 +283,19 @@ extensions/pack-kitchenware/resources/kettle/
 }
 ```
 
-| Field      | Is                                                                                                                                                                                                |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `parts`    | What a film may point at, light or follow                                                                                                                                                         |
-| `marks`    | Where something else may stand, and move along                                                                                                                                                    |
-| `controls` | What a film may move, by named positions. `mix` says whether movements may share it: `exclusive`, `add` or `multiply`                                                                             |
-| `options`  | What a film must choose before it is built                                                                                                                                                        |
-| `surfaces` | What each surface is _for_. The profile decides how that looks, so a resource never picks a colour                                                                                                |
-| `reveals`  | How `reveal` opens a part: the control, and the position to run it to                                                                                                                             |
-| `fits`     | What it claims to mean, such as `staging/tabletop`. It is built by itself and measured, and a false claim stops the film. `wf check` builds nothing, so it says when a claim was not measured yet |
-| `contains` | Others it is built from, each on one of its marks. Their parts go by longer names: `trolley.kettle.lid`                                                                                           |
-| `data`     | Every other file it opens                                                                                                                                                                         |
-| `forms`    | Ways to draw it, and the file for each. A renderer takes the first it can read; its README says which, and what must be in the file                                                               |
+| Field      | Is                                                                                                                                                                                                           |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `parts`    | What a film may point at, light or follow                                                                                                                                                                    |
+| `marks`    | Where something else may stand, and move along                                                                                                                                                               |
+| `controls` | What a film may move, by named positions. `mix` says whether movements may share it: `exclusive`, `add` or `multiply`. `rest` names the position that changes nothing, where a film that says nothing begins |
+| `options`  | What a film must choose before it is built                                                                                                                                                                   |
+| `surfaces` | What each surface is _for_. The profile decides how that looks, so a resource never picks a colour. One may also say what it `gives` a look to paint with, such as how ripe each spot is                     |
+| `reveals`  | How `reveal` opens a part: the control, and the position to run it to                                                                                                                                        |
+| `fits`     | What it claims to mean, such as `staging/tabletop`. It is built by itself and measured, and a false claim stops the film. `wf check` builds nothing, so it says when a claim was not measured yet            |
+| `contains` | Others it is built from, each on one of its marks. Their parts go by longer names: `trolley.kettle.lid`. An option may be handed on: `"size": "{size}"`                                                      |
+| `lamps`    | What each light that it brings along is for. The profile decides its colour                                                                                                                                  |
+| `data`     | Every other file it opens                                                                                                                                                                                    |
+| `forms`    | Ways to draw it, and the file for each. A renderer takes the first it can read; its README says which, and what must be in the file                                                                          |
 
 `summary`, `licence`, `parts`, `surfaces` and `forms` must be there.
 

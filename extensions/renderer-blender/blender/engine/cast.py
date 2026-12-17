@@ -8,8 +8,10 @@ from mathutils import Vector
 
 from . import geometry as g
 from .look import Look
-from .resources import Built, Resource, as_arguments
+from .resources import Built, Moving, Resource, as_arguments
 from .shot import Shot, Stand
+
+SOLIDS = ("MESH", "CURVE")
 
 
 @dataclass(frozen=True)
@@ -26,6 +28,7 @@ class Cast:
     def __init__(self, shot: Shot, look: Look, resources: dict[str, Resource]) -> None:
         self.shot = shot
         self.members: dict[str, Built] = {}
+        self.holders: dict[str, bpy.types.Object] = {}
         loose: dict[str, list[bpy.types.Object]] = {}
         for path, piece in shot.cast.items():
             before = set(bpy.data.objects)
@@ -33,13 +36,16 @@ class Cast:
             loose[path] = [thing for thing in bpy.data.objects if thing not in before and thing.parent is None]
         for path, piece in shot.cast.items():
             if piece.stand:
-                self._stand(path, loose[path], piece.stand)
+                self.holders[path] = self._stand(path, loose[path], piece.stand)
+        for light, place in look.aimed:
+            _aim(light, place)
         bpy.context.view_layer.update()
 
     def parts(self, target: str) -> list[bpy.types.Object]:
-        """Return the objects that a part such as `lock.pins` stands for."""
+        """Return the objects that a part such as `lock.pins` stands for, with everything that hangs on its empties."""
         path, part = target.rsplit(".", 1)
-        return self.members[path].parts[part]
+        told = self.members[path].parts[part]
+        return list(dict.fromkeys(solid for thing in told for solid in _solids_of(thing)))
 
     def corners(self, target: str) -> list[Vector]:
         """World-space corners of everything a part consists of, on the current frame."""
@@ -54,6 +60,12 @@ class Cast:
         high = Vector(map(max, zip(*corners, strict=True)))
         return Bounds((low + high) / 2, (high - low).length / 2)
 
+    def place(self, target: str, seen_from: str | None) -> Vector:
+        """Find the middle of a part on the current frame: in the world, or from where a member was put."""
+        centre = self.bounds(target).centre
+        holder = self.holders.get(seen_from) if seen_from else None
+        return holder.matrix_world.inverted() @ centre if holder else centre
+
     def animate(self) -> None:
         """Key every moving part on every frame, so the film never depends on playback."""
         for frame in self.shot.keyed_frames:
@@ -63,7 +75,7 @@ class Cast:
                 for part in member.moving:
                     _key_part(part, frame)
 
-    def _stand(self, path: str, things: list[bpy.types.Object], stand: Stand) -> None:
+    def _stand(self, path: str, things: list[bpy.types.Object], stand: Stand) -> bpy.types.Object:
         """Put a whole shape on a holder of its own, so that it can keep moving its parts in its own way."""
         holder = g.empty(f"{path} stands here", stand.at)
         holder.rotation_euler = tuple(math.radians(angle) for angle in stand.turn)
@@ -73,13 +85,32 @@ class Cast:
             holder.parent = self.members[owner].marks[mark]
         for thing in things:
             thing.parent = holder
+        return holder
 
 
-def _key_part(part: bpy.types.Object, frame: int) -> None:
+def _solids_of(thing: bpy.types.Object) -> list[bpy.types.Object]:
+    if thing.type != "EMPTY":
+        return [thing]
+    return [each for each in thing.children_recursive if each.type in SOLIDS]
+
+
+def _aim(light: bpy.types.Object, place: bpy.types.Object) -> None:
+    """Let a light reach only what stands in a place, and only that cast shadows in it."""
+    reached = bpy.data.collections.new(f"{light.name} reaches")
+    for solid in _solids_of(place):
+        reached.objects.link(solid)
+    light.light_linking.receiver_collection = reached
+    light.light_linking.blocker_collection = reached
+
+
+def _key_part(part: Moving, frame: int) -> None:
     turn = "rotation_quaternion" if part.rotation_mode == "QUATERNION" else "rotation_euler"
     for channel in ("location", turn, "scale"):
         part.keyframe_insert(channel, frame=frame)
-    shapes = getattr(part.data, "shape_keys", None)
+    data = getattr(part, "data", None)  # a joint has none
+    if isinstance(data, bpy.types.Light):
+        data.keyframe_insert("energy", frame=frame)
+    shapes = getattr(data, "shape_keys", None)
     if shapes:
         _rest, *changes = shapes.key_blocks
         for change in changes:

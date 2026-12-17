@@ -140,18 +140,20 @@ export function speech(text = SPOKEN, secondsPerLetter = 0.1) {
 
 type Shot = Production['shots'][number]
 /** Changes to the shot, or to the stage that is its only layer. */
-export type ShotChange = Partial<Shot> & { readonly set?: object; readonly cast?: object; readonly camera?: object }
+export type ShotChange = Partial<Shot> & { readonly set?: object; readonly cast?: object; readonly camera?: object } & {
+  readonly light?: string
+}
 
 const GATE = { gate: { id: 'library/gate' } }
 
-export function gateFilm({ set, cast = GATE, camera, ...change }: ShotChange = {}): Production {
+export function gateFilm({ set, cast = GATE, camera, light = 'none', ...change }: ShotChange = {}): Production {
   const [lead] = Object.keys(cast)
   const stage = {
     kind: 'stage',
     set: set ?? { id: 'library/room' },
     cast,
     camera: camera ?? { on: 'gate.whole', framing: 'wide' },
-    light: 'none',
+    light,
     lightFor: `${lead}.whole`,
     guide: 'none',
     creep: 'none',

@@ -24,7 +24,7 @@ def main(job: dict[str, Any], _started: float) -> None:
     bpy.context.view_layer.update()
     draft = publisher.draft(job["name"])
     heights = _heights(scene, job["width"], job["depth"])
-    write_json(draft, {"heights": heights, "surfaces": sorted(product.surfaces)})
+    write_json(draft, {"heights": heights, "surfaces": sorted(product.surfaces), "lamps": sorted(product.lamps)})
     publisher.publish(draft, job["name"])
 
 

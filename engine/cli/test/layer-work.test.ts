@@ -151,6 +151,7 @@ describe('what a film asks for by what it means', () => {
   const inspect = async ({ resource }: { readonly resource: { readonly id: string } }) => ({
     heights: [resource.id === 'yard/bench' ? 0 : 3],
     surfaces: [],
+    lamps: [],
   })
   const measuring = (session: object = { inspect }) => {
     const ann = artist('ann')

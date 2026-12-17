@@ -133,6 +133,17 @@ describe.each(PLANNED)('%s', (renderer) => {
     expect(small.at(-1)?.[1]).toBeGreaterThan(0.3)
   })
 
+  test('sees one thing from another, turned and sized as that was put', async () => {
+    const { session, drawing } = await commissionIn(renderer)
+    const wanted = ['stall.chest.coin from stall', 'chest.coin from small']
+    const { tracks = {} } = (await session.places?.(drawing, wanted)) ?? {}
+    const [fromStall = [], fromSmall = []] = wanted.map((each) => tracks[each])
+    expect(apart(fromStall[0], [0, 0, 0.5 + 0.5 * 0.5])).toBeLessThan(1e-5)
+    // It is 0.1 right of the coin and 0.2 above, turned by 30 degrees, and 0.3 as large.
+    const [across, along] = [(-0.1 * Math.sqrt(3)) / 2, 0.1 / 2]
+    expect(apart(fromSmall[0], [across / 0.3, along / 0.3, -0.2 / 0.3])).toBeLessThan(1e-5)
+  })
+
   test('puts together what contains others, however it is dressed', async () => {
     const { session, drawing } = await commissionIn(renderer)
     const { cast } = stagePlanOf(drawing)

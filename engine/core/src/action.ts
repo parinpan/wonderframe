@@ -81,9 +81,11 @@ export interface Score {
   control(target: string): ControlPen
   /**
    * Where a part is on each frame, in the scene's own units. It is measured, so what it belongs to may not follow
-   * anything itself. `lateFrames` is how far behind the frame it will be asked for.
+   * anything itself. `lateFrames` is how far behind the frame it will be asked for. With `seenFrom`, a member on the
+   * same layer, the place is measured from where the film put that member, and turned and sized as that member is, so
+   * that nobody has to say twice where it stands.
    */
-  place(target: string, lateFrames?: number): (frame: number) => Place
+  place(target: string, how?: { readonly lateFrames?: number; readonly seenFrom?: string }): (frame: number) => Place
   /** Words tied to a part. */
   label(label: LabelRequest): void
   /** Words on their own. */

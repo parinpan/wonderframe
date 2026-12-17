@@ -33,8 +33,8 @@ export const BlenderLookSchema = z.strictObject({
   lights: z.record(NameSchema, RecipeSchema),
   /** `null` means that the look answers with nothing, on purpose. */
   guides: z.record(NameSchema, RecipeSchema.nullable()),
-  /** Small lamps that a set brings along. `null` leaves them out. */
-  lamps: z.strictObject({ colour: ColourSchema }).nullable(),
+  /** Lights that resources bring along, by what they are for. `*` is for any other. `null` leaves them out. */
+  lamps: z.record(z.union([NameSchema, z.literal(ANY)]), z.strictObject({ colour: ColourSchema }).nullable()),
 })
 type Told = z.infer<typeof BlenderLookSchema>
 
@@ -43,12 +43,14 @@ export interface StageLook extends Pick<Told, 'grade' | 'apertureBlades'> {
   readonly surfaces: Readonly<Record<string, Recipe>>
   readonly light: Recipe | null
   readonly guide: Recipe | null
-  readonly lamps: object | null
+  readonly lamps: Readonly<Record<string, object | null>>
 }
 
 /** What something to draw asks a look for. */
 export type Asked = Pick<StagePlan, 'light' | 'guide'> & {
   readonly cast: Readonly<Record<string, Pick<StagePlan['cast'][string], 'surfaces'>>>
+  /** What each lamp is for that its resources bring along. */
+  readonly carried: readonly string[]
 }
 
 const PACKAGE = 'look'
@@ -66,12 +68,13 @@ export class BlenderLook {
   }
 
   /** What a stage asks for and this look does not have, in plain words. */
-  lacks({ cast, light, guide }: Asked): string[] {
-    const { surfaces, lights, guides } = this.told
+  lacks({ cast, light, guide, carried }: Asked): string[] {
+    const { surfaces, lights, guides, lamps } = this.told
     const missing = [
       ...rolesIn(cast)
         .filter((role) => !this.surface(role))
         .map((role) => known('surface', role, surfaces)),
+      ...carried.filter((role) => this.lamp(role) === undefined).map((role) => known('lamp', role, lamps)),
       ...(light === null || lookUp(lights, light) ? [] : [known('light', light, lights)]),
       ...(guide === null || lookUp(guides, guide) !== undefined ? [] : [known('guide', guide, guides)]),
     ]
@@ -81,15 +84,20 @@ export class BlenderLook {
   for(stage: Asked): StageLook {
     const [lacking] = this.lacks(stage)
     if (lacking) throw new Error(lacking)
-    const { grade, apertureBlades, lights, guides, lamps, palette } = this.told
-    const { cast, light, guide } = stage
+    const { grade, apertureBlades, lights, guides, palette } = this.told
+    const { cast, light, guide, carried } = stage
     const used = {
       surfaces: Object.fromEntries(rolesIn(cast).map((role) => [role, this.surface(role)])),
       light: light === null ? null : lights[light],
       guide: guide === null ? null : guides[guide],
-      lamps,
+      lamps: Object.fromEntries(carried.map((role) => [role, this.lamp(role)])),
     }
     return { grade, apertureBlades, ...(painted(used, palette) as Pick<StageLook, keyof typeof used>) }
+  }
+
+  private lamp(role: string): object | null | undefined {
+    const its = lookUp(this.told.lamps, role)
+    return its === undefined ? lookUp(this.told.lamps, ANY) : its
   }
 
   private surface(role: string): Recipe | undefined {

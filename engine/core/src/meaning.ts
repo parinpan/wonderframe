@@ -30,6 +30,8 @@ export interface Inspection {
   readonly heights: readonly (number | null)[]
   /** What its surfaces are for, of those that it has with these options. */
   readonly surfaces: readonly string[]
+  /** The same for the lights that it brings along. */
+  readonly lamps: readonly string[]
 }
 
 /** What is wrong with something that claims to be a level place, in plain words. */

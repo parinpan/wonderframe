@@ -5,18 +5,26 @@ from typing import Any
 import bpy
 from mathutils import Vector
 
+from engine import geometry as g
+
 from ..area_light import area_light
 
+type Told = dict[str, Any]
 
-def light(scene: bpy.types.Scene, subject: Vector, size: float, air: dict[str, Any], lamps: dict[str, Any]) -> None:
+
+def light(scene: bpy.types.Scene, subject: Vector, size: float, air: Told, lamps: Told) -> dict[str, g.Solid]:
     """Hang every lamp. Where it is, how large and how strong all grow with the subject."""
     _fill_air(scene, **air)
+    hung = {}
     for name, lamp in lamps.items():
         location = subject + Vector(lamp["at"]) * size
-        hung = area_light(
-            name.capitalize(), location, subject, lamp["size"] * size, lamp["power"] * (size * size), lamp["colour"]
+        target = subject + Vector(lamp.get("aim", (0, 0, 0))) * size
+        light = area_light(
+            name.capitalize(), location, target, lamp["size"] * size, lamp["power"] * (size * size), lamp["colour"]
         )
-        hung.visible_camera = lamp["isSeen"]
+        light.visible_camera, light.visible_glossy = lamp["isSeen"], lamp["isMirrored"]
+        hung[name] = light
+    return hung
 
 
 def _fill_air(scene: bpy.types.Scene, colour: tuple[float, float, float], strength: float) -> None:

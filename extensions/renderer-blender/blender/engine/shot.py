@@ -116,6 +116,7 @@ class Shot:
     picture_area: Area
     cast: dict[str, Piece]  # by path, the set first
     light_for: str
+    lamps: dict[str, Track]  # how strong each is that the film can move, as a share of its usual strength
     creep: float  # how much closer the camera comes from start to end
     controls: dict[str, dict[str, Track]]
     around: dict[str, Track]
@@ -143,6 +144,7 @@ class Shot:
             picture_area=Area(**plan["pictureArea"]),
             cast={path: Piece.from_plan(piece) for path, piece in plan["cast"].items()},
             light_for=plan["lightFor"],
+            lamps={name: track(values) for name, values in plan["lamps"].items()},
             creep=plan["creep"],
             controls={
                 alias: {name: track(values) for name, values in controls.items()}

@@ -273,10 +273,11 @@ export class ShotCompiler {
         moved.add(target)
         return this.controls.pen(target)
       },
-      place: (target, lateFrames = 0) => {
+      place: (target, { lateFrames = 0, seenFrom } = {}) => {
         followed.add(target)
         this.layers.requirePart(target)
-        return this.places.of(target, lateFrames)
+        if (seenFrom !== undefined) this.layers.requireTogether(target, seenFrom)
+        return this.places.of(target, { lateFrames, seenFrom })
       },
       label: (label) => {
         this.layers.requirePart(label.target)

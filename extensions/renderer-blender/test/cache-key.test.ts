@@ -31,7 +31,7 @@ const LOOK = {
   surfaces: { coat: { recipe: 'clay', colour: 'rust' }, pane: { recipe: 'glass', colour: 'sky' } },
   lights: { evening: { recipe: 'candle', power: 4 }, midday: { recipe: 'noon', power: 900 } },
   guides: { lamp: null },
-  lamps: null,
+  lamps: { candle: { colour: 'sky' }, '*': null },
 }
 const BALL = 'shapes/ball'
 let copy = ''
@@ -131,7 +131,6 @@ test('of a look, only what a shot uses is in its key', async () => {
     { ...LOOK, surfaces: { ...surfaces, coat: { recipe: 'clay', colour: 'rust', scale: 2 } } },
     { ...LOOK, lights: { ...lights, evening: { recipe: 'candle', power: 5 } } },
     { ...LOOK, apertureBlades: 5 },
-    { ...LOOK, lamps: { colour: 'sky' } },
   ]
   for (const look of different) expect(await key(scene, 'final', look)).not.toBe(before)
 })
@@ -139,16 +138,18 @@ test('of a look, only what a shot uses is in its key', async () => {
 test('a look says which surfaces, lights and guides it lacks, all at once', () => {
   const { surfaces: _, ...rest } = LOOK
   const bare = new BlenderLook('bare', BlenderLookSchema.parse({ ...rest, surfaces: {} }), copy)
-  expect(bare.lacks({ ...scene, light: 'dawn', guide: 'arrow' })).toEqual([
+  expect(bare.lacks({ ...scene, light: 'dawn', guide: 'arrow', carried: [] })).toEqual([
     'the profile "bare" has no surface "coat"; it has none',
     'the profile "bare" has no light "dawn"; it has evening, midday',
     'the profile "bare" has no guide "arrow"; it has lamp',
   ])
-  expect(bare.lacks({ ...scene, cast: {}, light: null, guide: null })).toEqual([])
+  expect(bare.lacks({ cast: {}, light: null, guide: null, carried: [] })).toEqual([])
   const any = new BlenderLook('any', BlenderLookSchema.parse({ ...rest, surfaces: { '*': { recipe: 'clay' } } }), copy)
-  expect(any.lacks(scene)).toEqual([])
+  expect(any.lacks({ ...scene, carried: [] })).toEqual([])
   const misspelt = { ...LOOK, surfaces: { coat: { recipe: 'clay', colour: 'rusty' } } }
-  expect(() => new BlenderLook('odd', BlenderLookSchema.parse(misspelt), copy).for(scene)).toThrow(/no colour "rusty"/)
+  expect(() => new BlenderLook('odd', BlenderLookSchema.parse(misspelt), copy).for({ ...scene, carried: [] })).toThrow(
+    /no colour "rusty"/,
+  )
 })
 
 test('a definition that promises something else is compared again, and its pictures are not drawn again', async () => {

@@ -93,7 +93,8 @@ class FlatSession implements RenderSession {
         return Number.isFinite(far) ? ABOVE_EVERYTHING - far : null
       }),
     )
-    return { heights, surfaces: [...new Set(nodes.flatMap(({ solids }) => solids.map(({ role }) => role)))].sort() }
+    const surfaces = [...new Set(nodes.flatMap(({ solids }) => solids.map(({ role }) => role)))].sort()
+    return { heights, surfaces, lamps: [] }
   }
 
   async draw(drawing: Drawing, quality: Quality, frames: readonly number[], stop?: AbortSignal): Promise<Source> {

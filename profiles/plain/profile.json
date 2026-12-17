@@ -141,7 +141,7 @@
       "guides": {
         "lamp": null
       },
-      "lamps": null
+      "lamps": { "*": null }
     },
     "compositor-remotion": {
       "skin": "./remotion/skin.tsx"

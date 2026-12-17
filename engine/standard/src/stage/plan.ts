@@ -45,6 +45,8 @@ export interface StagePlan {
   readonly cast: Readonly<Record<string, ResolvedPart>>
   /** The name of the light, if there is any. */
   readonly light: string | null
+  /** How strong each of its lamps is that a film can move, as a share of its usual strength. */
+  readonly lamps: Readonly<Record<string, Track>>
   /** The part it is lit for, so light stays put when the camera moves in. */
   readonly lightFor: string
   /** The name of whatever draws the eye to what matters now, such as a lamp. */

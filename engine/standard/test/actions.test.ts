@@ -410,7 +410,7 @@ describe('following', () => {
   const watch = defineVerb({
     data: z.strictObject({ target: ControlSchema, on: z.string(), late: z.number().optional() }),
     play({ target, on, late = Late }, score) {
-      const place = score.place(on, late)
+      const place = score.place(on, { lateFrames: late })
       score.control(target).layer((frame) => place(frame - Late)[0])
     },
   }) as unknown as Verb
@@ -465,6 +465,24 @@ describe('following', () => {
     expect(() => two([{ ...other, late: 1 }], { ...otherMeasured, firstKey: -1 })).toThrow(
       'was not measured on frame -5',
     )
+  })
+
+  test('a place may be seen from a member, and is then another place to measure', () => {
+    const glance = defineVerb({
+      data: z.strictObject({ target: ControlSchema, seenFrom: z.string() }),
+      play({ target, seenFrom }, score) {
+        const place = score.place('other.bolt', { seenFrom })
+        score.control(target).layer((frame) => place(frame)[0])
+      },
+    }) as unknown as Verb
+    const from = (seenFrom: string) => [{ verb: 'glance', target: 'gate.sway', seenFrom }, other]
+    const targets = ['other.bolt', 'other.bolt from gate']
+    expect(two(from('gate'), undefined, { glance }).wanted.stage?.targets).toEqual(targets)
+    const seen = Array.from({ length: 100 }, () => [0.5, 0, 0] as const)
+    const places = { ...measured, tracks: { ...otherMeasured.tracks, 'other.bolt from gate': seen } }
+    // Half from where the gate is, on top of where the bolt is in the world, four frames late.
+    expect(sway(two(from('gate'), places, { glance })).slice(0, 2)).toEqual([-4.5, -3.5])
+    expect(() => two(from('nobody'), undefined, { glance })).toThrow('cannot be seen from "nobody"')
   })
 
   test('two things cannot follow each other, and nothing can follow itself', () => {

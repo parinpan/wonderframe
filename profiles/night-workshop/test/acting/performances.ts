@@ -139,7 +139,7 @@ export const watchWith = (noise: Noise) =>
       nod: z.number(),
     }),
     play({ who, on, stands: [x, y], facing, nod }, score) {
-      const place = score.place(on, BODY_LATE)
+      const place = score.place(on, { lateFrames: BODY_LATE })
       const look = (frame: number) => bearing(place(frame), x, y, facing)
       const late = (frame: number) => look(frame - HEAD_LATE)
       perform(score, who, [

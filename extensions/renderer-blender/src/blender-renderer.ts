@@ -18,6 +18,7 @@ import {
   type ResourceOwner,
   type ResourceUse,
   type Source,
+  type SurfaceDefinition,
   type Survey,
   type SurveyOptions,
   SurveySchema,
@@ -26,7 +27,7 @@ import { type StagePlan, stagePlanOf } from '@wonderframe/standard'
 import { z } from 'zod'
 import { BlenderProcess, type EngineCommand } from './blender-process'
 import { bestPictures, FRAMES, type Gathered } from './kept-pictures'
-import { type BlenderLook, modulesOf, type StageLook } from './look'
+import { type Asked, type BlenderLook, modulesOf, type StageLook } from './look'
 import { EnduranceSchema, PhaseTimesSchema } from './phase-times'
 import { QUALITY } from './quality'
 import { packageOf, SourceGraph } from './source-graph'
@@ -68,7 +69,11 @@ const INSPECTION = 'inspection.json'
 export const PYTHON = 'blender'
 /** And the one that is a glTF file. */
 export const MODEL = 'model'
-const InspectionSchema = z.strictObject({ heights: z.array(z.number().nullable()), surfaces: z.array(z.string()) })
+const InspectionSchema = z.strictObject({
+  heights: z.array(z.number().nullable()),
+  surfaces: z.array(z.string()),
+  lamps: z.array(z.string()),
+})
 const PlacesSchema = z.record(z.string(), z.array(z.tuple([z.number(), z.number(), z.number()])))
 
 /** Plays resolved shots in headless Blender. The only part of Wonderframe that knows Blender exists. */
@@ -122,7 +127,8 @@ export class BlenderRenderer implements RenderSession {
     const made = await this.identify('places', drawing, targets.join(' '))
     const found = await cache.fill({ name: `${shot.id}-places`, key: made.key }, [PLACES], async (_, folder) => {
       const work = await cache.work.folder('places')
-      await this.run('places', made, { shot, folder, work, name: PLACES, targets }, stop)
+      const told = Object.fromEntries(targets.map((target) => [target, toFind(target)]))
+      await this.run('places', made, { shot, folder, work, name: PLACES, targets: told }, stop)
     })
     return readPlaces(found, shot)
   }
@@ -191,7 +197,7 @@ export class BlenderRenderer implements RenderSession {
 
   /** What a stage asks of the look and does not get. */
   lacks(drawing: Drawing): string[] {
-    return this.settings.look.lacks(stagePlanOf(drawing))
+    return this.settings.look.lacks(askedBy(drawing))
   }
 
   /** `variant` is the quality, or whatever else tells two jobs on one shot apart. */
@@ -201,12 +207,13 @@ export class BlenderRenderer implements RenderSession {
     const settings = variant in QUALITY ? QUALITY[variant as Quality] : null
     // A survey comes before every picture, so it is what notices that a definition promises something else now.
     const told = assets.map((asset) => (command === 'survey' ? promisesOf(asset) : [asset.resource.id, asset.form]))
-    return this.identityOf(command, [variant, settings, shot, told], this.settings.look.for(shot), assets)
+    return this.identityOf(command, [variant, settings, shot, told], this.settings.look.for(askedBy(drawing)), assets)
   }
 
   /** The same, for one resource by itself. */
   identifyInspection(asset: Asset, use: ResourceUse, level: Level): Promise<Identity> {
-    const look = this.settings.look.for({ cast: { it: { surfaces: use.surfaces } }, light: null, guide: null })
+    const cast = { it: { surfaces: use.surfaces } }
+    const look = this.settings.look.for({ cast, light: null, guide: null, carried: lampsOf([asset]) })
     return this.identityOf('inspect', [toInspect(asset, use, level), promisesOf(asset)], look, [asset])
   }
 
@@ -326,17 +333,45 @@ export class BlenderRenderer implements RenderSession {
   }
 }
 
+/** What a stage asks of a look: its own light, and all that its resources wear and bring along. */
+function askedBy(drawing: Drawing): Asked {
+  const { cast, light, guide } = stagePlanOf(drawing)
+  return { cast, light, guide, carried: lampsOf(Object.values(drawing.assets)) }
+}
+
+function lampsOf(assets: readonly Asset[]): string[] {
+  return [...new Set(assets.flatMap(({ resource: { definition } }) => Object.keys(definition.lamps ?? {})))].sort()
+}
+
 /** What draws a resource, and every name that it must then have. */
 function promisesOf({ resource: { id, definition }, form }: Asset) {
-  const { parts, marks = {}, controls = {}, surfaces } = definition
-  const [named, moved, worn] = [Object.keys(marks), Object.keys(controls), Object.keys(surfaces)]
-  return { id, form, parts: Object.keys(parts), marks: named, controls: moved, surfaces: worn }
+  const { parts, marks = {}, controls = {}, surfaces, lamps = {} } = definition
+  return {
+    id,
+    form,
+    parts: Object.keys(parts),
+    marks: Object.keys(marks),
+    controls: Object.keys(controls),
+    surfaces: Object.fromEntries(Object.entries(surfaces).map(([role, surface]) => [role, giftsOf(surface)])),
+    lamps: Object.keys(lamps),
+  }
 }
 
 /** What Python needs to know of a resource. */
 function toldOf(asset: Asset, copied: (file: string) => string): object {
   const module = asset.form === PYTHON ? moduleOf(asset) : null
   return { ...promisesOf(asset), file: copied(fileOf(asset)), module }
+}
+
+/** What a surface gives a look to paint with. */
+function giftsOf(surface: SurfaceDefinition): string[] {
+  return typeof surface === 'string' ? [] : Object.keys(surface.gives)
+}
+
+/** `gate.lamp from owl` is a part, and who sees it. */
+function toFind(target: string): object {
+  const [part, seenFrom = null] = target.split(' from ')
+  return { target: part, seen_from: seenFrom }
 }
 
 function toInspect({ resource: { id } }: Asset, { options, surfaces }: ResourceUse, { width, depth }: Level): object {

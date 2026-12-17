@@ -66,7 +66,6 @@ class Camera:
         scene.camera = self.body
         self.body.rotation_mode = "QUATERNION"
         self.lens.sensor_fit, self.lens.sensor_height = "VERTICAL", Technical.SENSOR_HEIGHT
-        self.lens.clip_end = Technical.FARTHEST
         self.lens.dof.use_dof, self.lens.dof.aperture_blades = True, aperture_blades
         self.views: list[tuple[CameraMove, View]] = []
 
@@ -98,6 +97,12 @@ class Camera:
         lens.keyframe_insert("lens", frame=frame)
         lens.dof.keyframe_insert("focus_distance", frame=frame)
         lens.dof.keyframe_insert("aperture_fstop", frame=frame)
+
+    def see_everything(self) -> None:
+        """Let it see as far as there is anything. A sky may be thousands of units away."""
+        solids = [thing for thing in self.scene.objects if thing.type == "MESH"]
+        farthest = max((thing.matrix_world @ Vector(corner)).length for thing in solids for corner in thing.bound_box)
+        self.lens.clip_end = max(Technical.FARTHEST, Technical.ACROSS_EVERYTHING * farthest)
 
     def _view_at(self, frame: int) -> View:
         (_, view), *later = self.views

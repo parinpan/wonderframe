@@ -31,7 +31,7 @@ const FILES = {
     export default defineVerb({
       data: z.strictObject({ target: ControlSchema, on: PartSchema, late: z.number() }),
       play({ target, on, late }, score) {
-        const place = score.place(on, late)
+        const place = score.place(on, { lateFrames: late })
         score.control(target).layer((frame) => place(frame - late)[2])
       },
     })`,

@@ -21,26 +21,39 @@ export const StandShape = {
   size: z.number().positive().optional(),
 }
 
-const ControlSchema = z.strictObject({
-  summary: z.string().min(1),
-  positions: z
-    .record(NameSchema, z.number())
-    .refine((positions) => Object.keys(positions).length > 0, 'name at least one position'),
-  /** Whether it can be told one thing at a time, or layers `add` to it or `multiply` it. */
-  mix: z.enum(['exclusive', 'add', 'multiply']),
-  /** Set where moving it bends the facts, so that a film can own up to it. */
-  declare: z.string().min(1).optional(),
-  /** For films that say nothing. Without it, they must. */
-  default: z
-    .strictObject({
-      start: NameSchema.optional(),
-      seconds: z.number().positive().optional(),
-      curve: CurveNameSchema.optional(),
-      ...Approval,
-    })
-    .optional(),
-})
-export type ControlDefinition = z.infer<typeof ControlSchema>
+const NO_CHANGE: Readonly<Record<string, number>> = { add: 0, multiply: 1 }
+
+/** Something that can be moved, and what its named positions mean. */
+export const MovableSchema = z
+  .strictObject({
+    summary: z.string().min(1),
+    positions: z
+      .record(NameSchema, z.number())
+      .refine((positions) => Object.keys(positions).length > 0, 'name at least one position'),
+    /**
+     * The position that changes nothing: 0 where layers add, 1 where they multiply. It is nobody's taste, so a film that
+     * says nothing begins there, and nobody has to approve it.
+     */
+    rest: NameSchema.optional(),
+    /** Whether it can be told one thing at a time, or layers `add` to it or `multiply` it. */
+    mix: z.enum(['exclusive', 'add', 'multiply']),
+    /** Set where moving it bends the facts, so that a film can own up to it. */
+    declare: z.string().min(1).optional(),
+    /** For films that say nothing. Without it, they must. */
+    default: z
+      .strictObject({
+        start: NameSchema.optional(),
+        seconds: z.number().positive().optional(),
+        curve: CurveNameSchema.optional(),
+        ...Approval,
+      })
+      .optional(),
+  })
+  .refine(
+    ({ rest, positions, mix }) => rest === undefined || (has(positions, rest) && positions[rest] === NO_CHANGE[mix]),
+    'it can rest only where nothing changes: at a position of 0 where layers add, or of 1 where they multiply',
+  )
+export type ControlDefinition = z.infer<typeof MovableSchema>
 
 const OptionSchema = z.strictObject({
   values: z.array(z.string().min(1)).min(1),
@@ -50,6 +63,17 @@ export type OptionDefinition = z.infer<typeof OptionSchema>
 
 const described = z.record(NameSchema, z.string().min(1))
 const chosenOptions = z.record(NameSchema, z.string())
+
+/** What a surface is for and where it is. Some also give a look something to paint with, such as how wet each spot is. */
+const SurfaceSchema = z.union([
+  z.string().min(1),
+  z.strictObject({
+    summary: z.string().min(1),
+    /** Each is a number for every spot, from 0 to 1. */
+    gives: described.refine((given) => Object.keys(given).length > 0, 'leave "gives" out if it gives nothing'),
+  }),
+])
+export type SurfaceDefinition = z.infer<typeof SurfaceSchema>
 
 const common = {
   summary: z.string().min(1),
@@ -65,11 +89,13 @@ const ShapeFields = z.strictObject({
   ...common,
   /** What a film may point at, light or follow. */
   parts: described,
-  controls: z.record(NameSchema, ControlSchema).optional(),
+  controls: z.record(NameSchema, MovableSchema).optional(),
   /** Where something else may stand, and move along. */
   marks: described.optional(),
   /** What each surface is for, and where it is. */
-  surfaces: z.record(RoleSchema, z.string().min(1)),
+  surfaces: z.record(RoleSchema, SurfaceSchema),
+  /** What each light that it brings along is for. The look decides its colour, and may leave it out. */
+  lamps: z.record(RoleSchema, z.string().min(1)).optional(),
   options: z.record(NameSchema, OptionSchema).optional(),
   /** Ways to show what a part hides: the control, and the position to run it to. */
   reveals: z
@@ -77,7 +103,10 @@ const ShapeFields = z.strictObject({
     .optional(),
   /** What it claims to mean. That is measured, never believed. */
   fits: z.array(MeaningIdSchema).optional(),
-  /** Others it is built from, each on one of its own marks. */
+  /**
+   * Others it is built from, each on one of its own marks. `"{finish}"` hands on whatever is chosen for its own option
+   * `finish`.
+   */
   contains: z
     .record(
       NameSchema,
@@ -94,7 +123,9 @@ const ShapeFields = z.strictObject({
 
 type ShapeFields = z.infer<typeof ShapeFields>
 
-const has = (names: object | undefined, name: string) => Object.hasOwn(names ?? {}, name)
+function has(names: object | undefined, name: string): boolean {
+  return Object.hasOwn(names ?? {}, name)
+}
 
 function inReveals({ parts, controls, reveals = {} }: ShapeFields): string[] {
   return Object.entries(reveals).flatMap(([part, ways]) => [
@@ -113,10 +144,19 @@ function inControls({ controls = {} }: ShapeFields): string[] {
   )
 }
 
-function inContents({ contains = {}, marks }: ShapeFields): string[] {
-  return Object.entries(contains)
-    .filter(([, { on }]) => !has(marks, on))
-    .map(([name, { on }]) => `"${name}" stands on "${on}", which is not one of its marks`)
+function inContents({ contains = {}, marks, options }: ShapeFields): string[] {
+  return Object.entries(contains).flatMap(([name, { on, options: told = {} }]) => [
+    ...(has(marks, on) ? [] : [`"${name}" stands on "${on}", which is not one of its marks`]),
+    ...Object.values(told)
+      .map(handedOn)
+      .filter((option) => option !== undefined && !has(options, option))
+      .map((option) => `it hands "${option}" on to "${name}", which is not one of its options`),
+  ])
+}
+
+/** The option that a value such as `"{finish}"` stands for. */
+export function handedOn(value: string): string | undefined {
+  return /^\{(.+)\}$/.exec(value)?.[1]
 }
 
 function inOptions({ options = {} }: ShapeFields): string[] {

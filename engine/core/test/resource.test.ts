@@ -50,11 +50,36 @@ describe('a definition', () => {
       '"huge"',
     ],
     ['something stands on no mark', { contains: { spoon: { id: 'kiln/spoon', on: 'saucer' } } }, '"saucer"'],
+    [
+      'it hands on an option that it does not have',
+      { contains: { spoon: { id: 'kiln/spoon', on: 'inside', options: { size: '{width}' } } } },
+      '"width" on to "spoon"',
+    ],
+    ...(['add', 'multiply', 'exclusive'] as const).map((mix): [string, object, string] => [
+      `a control rests where ${mix} changes something`,
+      { controls: { tilt: { ...cup.controls.tilt, positions: { up: 0.5 }, rest: 'up', mix } } },
+      'rest only where nothing changes',
+    ]),
+    [
+      'a surface gives nothing, and says so as if it did',
+      { surfaces: { glaze: { summary: 'Outside', gives: {} } } },
+      'leave "gives" out',
+    ],
     ['nothing can draw it', { forms: {} }, 'nothing could draw it'],
     ['it opens a file that is not beside it', { data: ['./../secret.txt'] }, 'beside this one'],
     ['it is drawn by a file that is not beside it', { forms: { any: '/elsewhere.py' } }, 'beside this one'],
   ])('is refused when %s', (_, change, complaint) => {
     expect(complaintsOf({ ...cup, ...change }).join()).toContain(complaint)
+  })
+
+  test('may say where a control changes nothing, and what there is to paint a surface with', () => {
+    const controls = {
+      ...cup.controls,
+      lean: { summary: 'Leans', positions: { upright: 0, over: 9 }, rest: 'upright', mix: 'add' },
+      swell: { summary: 'Swells', positions: { usual: 1 }, rest: 'usual', mix: 'multiply' },
+    }
+    const surfaces = { ...cup.surfaces, glaze: { summary: 'Outside', gives: { chips: 'Where it is chipped' } } }
+    expect(complaintsOf({ ...cup, controls, surfaces, lamps: { candle: 'What is in it' } })).toEqual([])
   })
 
   test('is refused when a default has no reason, or never says whether the owner approved it', () => {
@@ -167,6 +192,17 @@ describe('putting a resource together', () => {
       'settles it in a way that is not offered',
       { 'kiln/trolley': { ...mossy, options: { size: 'huge' } } },
       'size=huge',
+    ],
+    [
+      'hands on a choice that what it contains does not have',
+      {
+        'kiln/trolley': {
+          ...tray,
+          options: { size: { values: ['small', 'vast'] } },
+          contains: { cup: { id: 'kiln/cup', on: 'middle', options: { size: '{size}' } } },
+        },
+      },
+      'size=vast',
     ],
     ['dresses a surface that is not there', { 'kiln/trolley': { ...mossy, surfaces: { lid: 'moss' } } }, '"lid"'],
   ])('one that %s is refused', (_, change, complaint) => {

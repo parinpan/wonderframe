@@ -73,6 +73,13 @@ export class ShotLayers {
     if (!this.having(target)?.open.parts.includes(target)) this.report(`"${target}" is not a part of anything here`)
   }
 
+  /** A place can be seen from a member only where one renderer knows both. */
+  requireTogether(target: string, member: string): void {
+    const owner = this.owners.get(member)
+    if (owner && owner === this.having(target)) return
+    this.report(`"${target}" cannot be seen from "${member}", which is not on the same layer`)
+  }
+
   private place(layer: Layer): PlacedLayer | undefined {
     const { kind: kindName, name = splitOwner(kindName), area: share } = layer
     const kind = this.context.loaded.layers.get(kindName)

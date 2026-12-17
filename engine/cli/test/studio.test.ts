@@ -363,7 +363,7 @@ describe('what a check and a draft say out loud', () => {
   })
 
   test('that nobody explains a meaning, and that nobody has measured a claim', async () => {
-    const tooHigh = vi.fn(async () => ({ heights: [4], surfaces: [] }))
+    const tooHigh = vi.fn(async () => ({ heights: [4], surfaces: [], lamps: [] }))
     const studioWith = async (meanings: Project['meanings'], more: object = {}) => {
       const studio = await studioFor({
         meanings,

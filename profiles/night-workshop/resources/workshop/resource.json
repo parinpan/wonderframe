@@ -15,5 +15,6 @@
     "mechanism": "Brass jars",
     "flame": "Small lamps on the shelf"
   },
+  "lamps": { "shelf-lamps": "The light that those give" },
   "forms": { "blender": "./workshop.py" }
 }

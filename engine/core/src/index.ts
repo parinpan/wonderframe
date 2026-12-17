@@ -116,9 +116,11 @@ export type { Edges, Rectangle } from './rectangle'
 export {
   Catalogue,
   type ControlDefinition,
+  handedOn,
   isAbout,
   isDressed,
   MeaningIdSchema,
+  MovableSchema,
   madeOf,
   type Resource,
   type ResourceDefinition,
@@ -126,6 +128,7 @@ export {
   ResourceSchema,
   type Shaped,
   StandShape,
+  type SurfaceDefinition,
 } from './resource'
 export type { Assume, Assumption } from './shared-default'
 export { askedTwice, filesNeeded, type LayerContext, resourcesNeeded, ShotLayers } from './shot-layers'
