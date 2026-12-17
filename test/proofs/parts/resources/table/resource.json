@@ -4,5 +4,6 @@
   "licence": "invented",
   "parts": { "top": "The slab" },
   "surfaces": { "timber": "The slab" },
-  "forms": { "blender": "./table.py" }
+  "note": "Its model is written by test/proofs/support/toys.ts.",
+  "forms": { "blender": "./table.py", "model": "./table.glb" }
 }

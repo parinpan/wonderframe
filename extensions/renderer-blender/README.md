@@ -14,7 +14,11 @@ In `profile.json`, `extensions` has an entry for `renderer-blender`. `src/look.t
 
 ## For a resource
 
-It reads the form `blender`: a Python file beside `resource.json`, with `build(look, **options)`. Options arrive as `resource.json` names them, with `_` for `-`.
+It reads two forms, and takes `blender` where a resource has both.
+
+### `blender`: code, for anything
+
+A Python file beside `resource.json`, with `build(look, **options)`. Options arrive as `resource.json` names them, with `_` for `-`.
 
 ```python
 """A kettle with a lid that lifts."""
@@ -43,6 +47,20 @@ def build(look: Wardrobe, size: str) -> Kettle:
 - Another file of its own is `from .spout import bend`. One of another resource is `from assets.<owner>.<name>.<file> import ...`, with `_` for `-`, if its owner declares that it depends on that pack.
 - Where it stands, how it is turned and how large it is are the film's to say. Build around the origin.
 - List every file it opens under `data`. A render stops if a part opens one that nobody declared, wherever it is, or calls one of Blender's importers, which cannot be watched.
+
+### `model`: a glTF file, with no code
+
+One binary `.glb`, made in any 3D program. Its names are the resource's:
+
+| In the file       | In `resource.json` | Rules                                                                                                              |
+| ----------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| A node            | A part, or a mark  | A part is everything solid in the node and below it. Nodes that the definition does not name are nobody's business |
+| A material's name | A surface role     | The look decides what it is made of. Whatever the file says of its colour is ignored                               |
+| An animation      | A control          | The control's number is the second of the clip. Past either end it goes on as it was going                         |
+
+- Two clips may not move the same thing, and everything must be in the one file. Both are refused.
+- It has no options: those need code. So do fur, wear, and controls that depend on each other.
+- Any other 3D renderer can read it too, and `test/proofs/03-another-renderer.slow.ts` holds two of them to the same promises.
 
 ## Inside
 

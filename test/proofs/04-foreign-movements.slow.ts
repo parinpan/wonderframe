@@ -1,11 +1,12 @@
 import type { Action } from '@wonderframe/core'
 import { stagesIn } from '@wonderframe/standard'
-import { afterAll, beforeAll, expect, test } from 'vitest'
-import { DAYLIGHT, InventedWorkspace } from './support/invented-workspace'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { DAYLIGHT, FLAT, InventedWorkspace } from './support/invented-workspace'
 
 /*
- * Proof 4, in the 3D renderer: a phrase, a verb, a curve and a camera move that nobody here has heard of work in
- * pictures. They come from a pack that exists only in this workspace. Everything else is a copy of the repository.
+ * Proof 4: a phrase, a verb, a curve and a camera move that nobody here has heard of work in pictures, whichever
+ * renderer draws them. They come from a pack that exists only in this workspace. Everything else is a copy of the
+ * repository, so no file of the engine or of a renderer has changed.
  */
 
 const ADDS = {
@@ -64,54 +65,58 @@ const FILMS: Readonly<Record<string, readonly Action[]>> = {
   ],
 }
 
-let workspace: InventedWorkspace
-beforeAll(async () => {
-  const chosen = {
-    profile: 'daylight',
-    framing: 'far',
-    format: 'social/vertical',
-    reviews: [],
-    packs: ['tricks'],
-    seconds: 2,
+describe.each(['blender', 'flat'])('in %s', (renderer) => {
+  let workspace: InventedWorkspace
+  beforeAll(async () => {
+    const chosen = {
+      profile: 'daylight',
+      framing: 'far',
+      format: 'social/vertical',
+      reviews: [],
+      packs: ['tricks'],
+      seconds: 2,
+      renderer,
+    }
+    workspace = await InventedWorkspace.of(Object.entries(FILMS).map(([id, actions]) => ({ id, actions, ...chosen })))
+    await workspace.plantProfile(DAYLIGHT)
+    await workspace.plantExtension(FLAT)
+    await workspace.plantPack('tricks', ADDS, FILES)
+  })
+  afterAll(() => workspace.remove())
+
+  /** Where the ball is in the picture when the film opens. */
+  async function ballIn(id: string) {
+    const studio = await workspace.studio(id)
+    const { surveys } = await studio.survey()
+    const [left, top, right, bottom] = surveys[0]?.parts['ball.whole']?.[0] ?? [0, 0, 0, 0]
+    return { x: (left + right) / 2, y: (top + bottom) / 2, width: right - left }
   }
-  workspace = await InventedWorkspace.of(Object.entries(FILMS).map(([id, actions]) => ({ id, actions, ...chosen })))
-  await workspace.plantProfile(DAYLIGHT)
-  await workspace.plantPack('tricks', ADDS, FILES)
-})
-afterAll(() => workspace.remove())
 
-/** Where the ball is in the picture when the film opens. */
-async function ballIn(id: string) {
-  const studio = await workspace.studio(id)
-  const { surveys } = await studio.survey()
-  const [left, top, right, bottom] = surveys[0]?.parts['ball.whole']?.[0] ?? [0, 0, 0, 0]
-  return { x: (left + right) / 2, y: (top + bottom) / 2, width: right - left }
-}
+  test('the camera moves around its view by what its units say', async () => {
+    const [still, far, zoomed, aside, raised, around] = [
+      await ballIn('still'),
+      await ballIn('far'),
+      await ballIn('zoomed'),
+      await ballIn('aside'),
+      await ballIn('raised'),
+      await ballIn('around'),
+    ]
+    expect(far.width / still.width).toBeCloseTo(0.5, 1)
+    expect(zoomed.width / still.width).toBeCloseTo(2, 1)
+    // The camera goes right by a quarter of the picture, so the ball goes left; it goes up, so the ball goes down.
+    expect(aside.x - still.x).toBeCloseTo(-0.25 * 1080, -1)
+    expect(raised.y - still.y).toBeCloseTo(0.1 * 1920, -1)
+    expect(Math.abs(around.width / still.width - 1)).toBeLessThan(0.1)
+  })
 
-test('the camera moves around its view by what its units say', async () => {
-  const [still, far, zoomed, aside, raised, around] = [
-    await ballIn('still'),
-    await ballIn('far'),
-    await ballIn('zoomed'),
-    await ballIn('aside'),
-    await ballIn('raised'),
-    await ballIn('around'),
-  ]
-  expect(far.width / still.width).toBeCloseTo(0.5, 1)
-  expect(zoomed.width / still.width).toBeCloseTo(2, 1)
-  // The camera goes right by a quarter of the picture, so the ball goes left; it goes up, so the ball goes down.
-  expect(aside.x - still.x).toBeCloseTo(-0.25 * 1080, -1)
-  expect(raised.y - still.y).toBeCloseTo(0.1 * 1920, -1)
-  expect(Math.abs(around.width / still.width - 1)).toBeLessThan(0.1)
-})
-
-test('a verb follows something where the renderer measured it, late', async () => {
-  const studio = await workspace.studio('alive')
-  const [stage] = (await studio.compile()).shots.flatMap(stagesIn)
-  const spin = stage?.controls.ball?.spin ?? []
-  const hop = stage?.controls.other?.hop ?? []
-  expect(Math.max(...hop)).toBe(1)
-  const rests = spin[0] ?? 0
-  // Where the other ball was a moment ago, by its own arithmetic: 0.4 higher when it has hopped.
-  for (const [index, turned] of spin.entries()) expect(turned).toBeCloseTo(rests + 0.4 * (hop[index - LATE] ?? 0), 5)
+  test('a verb follows something where the renderer measured it, late', async () => {
+    const studio = await workspace.studio('alive')
+    const [stage] = (await studio.compile()).shots.flatMap(stagesIn)
+    const spin = stage?.controls.ball?.spin ?? []
+    const hop = stage?.controls.other?.hop ?? []
+    expect(Math.max(...hop)).toBe(1)
+    const rests = spin[0] ?? 0
+    // Where the other ball was a moment ago, by its own arithmetic: 0.4 higher when it has hopped.
+    for (const [index, turned] of spin.entries()) expect(turned).toBeCloseTo(rests + 0.4 * (hop[index - LATE] ?? 0), 5)
+  })
 })

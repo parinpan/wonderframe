@@ -38,7 +38,7 @@ export class IsolatedCopy {
 
   /** Type-checks and tests it there. Returns what went wrong, or an empty string. */
   async check(): Promise<string> {
-    const said = await Promise.all([this.tool('tsc', ['--noEmit']), this.tool('vitest', ['run'])])
+    const said = await Promise.all([this.tool('tsc', ['--noEmit']), this.tool('vitest', ['run', '--passWithNoTests'])])
     return said.join('')
   }
 

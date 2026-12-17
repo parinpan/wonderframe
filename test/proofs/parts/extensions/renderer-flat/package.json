@@ -1,0 +1,6 @@
+{
+  "name": "renderer-flat",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts"
+}

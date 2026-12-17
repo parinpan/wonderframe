@@ -1,18 +1,27 @@
-import { cp, mkdir, writeFile } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
 import { Installed, ProjectFolder, Studio, Workspace } from '@wonderframe/cli'
 import type { Action, Additions, ProjectChoices } from '@wonderframe/core'
 import type { BlenderRenderer } from '@wonderframe/renderer-blender'
 import { packages, ROOT } from '../../repository'
 import { IsolatedCopy } from './isolated-copy'
+import { FUZZY_MODELS } from './toys'
 
 const FUZZY = join(ROOT, 'test/proofs/parts/resources')
 /** Soft light, grey things, nothing over the pictures, and standards that object to nothing. */
 export const DAYLIGHT = join(ROOT, 'test/proofs/parts/profiles/daylight')
+/** A second renderer, written for the proofs alone. */
+export const FLAT = join(ROOT, 'test/proofs/parts/extensions/renderer-flat')
+
+/** Text and bytes are written as they are, and anything else as JSON. */
+export type Files = Readonly<Record<string, string | Uint8Array | object>>
 
 export interface InventedFilm extends Pick<ProjectChoices, 'id' | 'profile' | 'format' | 'reviews'> {
   readonly seconds: number
   readonly packs?: string[]
+  readonly renderer?: string
+  /** Instead of a table with two balls, and how everything on it begins. */
+  readonly stage?: { readonly layer: object; readonly begin: Readonly<Record<string, string>> }
   readonly framing?: string
   /** What happens besides the ball's one hop, when the word "up" is said. */
   readonly actions?: readonly Action[]
@@ -23,16 +32,21 @@ export interface InventedFilm extends Pick<ProjectChoices, 'id' | 'profile' | 'f
 }
 
 function choicesOf(film: InventedFilm): ProjectChoices {
-  const { id, profile, format, reviews, packs = [] } = film
-  const tools = { renderers: ['blender'], compositor: 'remotion', narrator: null }
+  const { id, profile, format, reviews, packs = [], renderer = 'blender' } = film
+  const tools = { renderers: [renderer], compositor: 'remotion', narrator: null }
   return { summary: 'Invented', keywords: [], language: 'en', ...tools, id, profile, format, reviews, packs }
 }
 
 const HOP: Action = { verb: 'run', target: 'ball.hop', to: 'up', seconds: 0.3, curve: 'snap' }
 
 function productionOf(film: InventedFilm): object {
-  const { id, seconds, actions = [HOP], framing = 'wide', inFront = [], isFlat = false } = film
+  const { id, seconds, actions = [HOP], inFront = [], isFlat = false, stage = ballsOnTable(film) } = film
   const beats = [{ cue: 'up', actions }]
+  const staged = isFlat ? { layers: inFront } : { layers: [stage.layer, ...inFront], begin: stage.begin }
+  return { id, shots: [{ id: 'hop', ...staged, say: 'line', seconds, beats }] }
+}
+
+function ballsOnTable({ id, framing = 'wide' }: InventedFilm): NonNullable<InventedFilm['stage']> {
   const camera = { on: 'ball.whole', framing }
   const ball = { id: `${id}/ball` }
   const begin = Object.fromEntries(
@@ -42,9 +56,10 @@ function productionOf(film: InventedFilm): object {
     ]),
   )
   const shown = { light: 'interior', lightFor: 'ball.whole', guide: 'lamp', creep: 'slow' }
-  const stage = { kind: 'stage', set: { id: `${id}/table` }, cast: { ball, other: ball }, camera, ...shown }
-  const staged = isFlat ? { layers: inFront } : { layers: [stage, ...inFront], begin }
-  return { id, shots: [{ id: 'hop', ...staged, say: 'line', seconds, beats }] }
+  return {
+    begin,
+    layer: { kind: 'stage', set: { id: `${id}/table` }, cast: { ball, other: ball }, camera, ...shown },
+  }
 }
 
 /** Invented films in a workspace of their own, made with the repository's real extensions and profiles. */
@@ -76,11 +91,25 @@ export class InventedWorkspace {
   }
 
   /** Adds a pack that only this workspace has, from its whole files. */
-  async plantPack(name: string, adds: Additions, files: Readonly<Record<string, string>>): Promise<void> {
-    const path = join(this.where.extensions, `pack-${name}`)
-    await mkdir(path)
-    await writeFile(join(path, 'package.json'), JSON.stringify({ type: 'module', wonderframe: adds }))
-    for (const [file, text] of Object.entries(files)) await writeFile(join(path, file), text)
+  async plantPack(name: string, adds: Additions, files: Files): Promise<void> {
+    const manifest = { 'package.json': { type: 'module', wonderframe: adds } }
+    await write(join(this.where.extensions, `pack-${name}`), { ...manifest, ...files })
+  }
+
+  /** Adds a whole extension from a folder, as someone would put one in `extensions/`. */
+  async plantExtension(folder: string): Promise<void> {
+    await cp(folder, join(this.where.extensions, basename(folder)), { recursive: true })
+  }
+
+  /** Adds files to a folder, by its path from the root. */
+  plant(folder: string, files: Files): Promise<void> {
+    return write(join(this.where.root, folder), files)
+  }
+
+  /** Changes one JSON file, by its path from the root. */
+  async rewrite(file: string, change: (data: never) => object): Promise<void> {
+    const path = join(this.where.root, file)
+    await writeFile(path, JSON.stringify(change(JSON.parse(await readFile(path, 'utf8')) as never)))
   }
 
   /** Adds a whole profile from a folder, as someone would put one in `profiles/`. */
@@ -101,19 +130,37 @@ export class InventedWorkspace {
 
   private async add(film: InventedFilm): Promise<void> {
     const path = join(this.where.projects, film.id)
-    await mkdir(join(path, 'words'), { recursive: true })
     await cp(FUZZY, join(path, 'resources'), { recursive: true })
-    const files = {
+    await write(path, {
       'project.json': choicesOf(film),
       'production.json': productionOf(film),
       'words/en.json': { line: `The ${film.id} goes {up}up.` },
-    }
-    for (const [name, data] of Object.entries(files)) await writeFile(join(path, name), JSON.stringify(data))
+      ...FUZZY_MODELS,
+    })
+  }
+}
+
+async function write(folder: string, files: Files): Promise<void> {
+  for (const [name, content] of Object.entries(files)) {
+    const file = join(folder, name)
+    await mkdir(dirname(file), { recursive: true })
+    const isRaw = typeof content === 'string' || content instanceof Uint8Array
+    await writeFile(file, isRaw ? content : JSON.stringify(content))
   }
 }
 
 /** Everything that decides a film's pictures, as text: its settings, its plans, its keys and what its reviews say. */
 export async function openFilm(root: string, id: string): Promise<string> {
+  const { project, cut, keys, said } = await inspected(root, id)
+  return JSON.stringify({ project, cut, keys: Object.values(keys), said })
+}
+
+/** For each shot of a film, the key that its final pictures are kept by. Only what can change them changes it. */
+export async function keysOf(root: string, id: string): Promise<Readonly<Record<string, string>>> {
+  return (await inspected(root, id)).keys
+}
+
+async function inspected(root: string, id: string) {
   const where = new Workspace(root)
   const folder = new ProjectFolder(id, where.projects)
   const project = await new Installed(where).open(folder)
@@ -125,11 +172,12 @@ export async function openFilm(root: string, id: string): Promise<string> {
   const studio = new Studio(folder, project, places)
   const cut = await studio.compile()
   const catalogue = await studio.catalogueOf(cut)
-  const drawings = (await studio.everythingDrawn()).map(({ drawing }) => drawing)
   const keys = await Promise.all(
-    drawings.map(async (drawing) => (await renderer.identify('plates', drawing, 'final')).key),
+    (await studio.everythingDrawn()).map(async ({ shot, drawing }) => {
+      return [shot.id, (await renderer.identify('plates', drawing, 'final')).key] as const
+    }),
   )
   const subject = { cut, catalogue, projectPath: folder.path }
   const said = (await Promise.all(project.reviews.map((review) => review.examine(subject)))).flat()
-  return JSON.stringify({ project, cut, keys, said })
+  return { project, cut, keys: Object.fromEntries(keys), said }
 }

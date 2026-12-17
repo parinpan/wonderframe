@@ -9,5 +9,6 @@
     "hop": { "summary": "Off the table", "positions": { "down": 0, "up": 1 }, "mix": "exclusive" }
   },
   "surfaces": { "structure": "Its coat" },
-  "forms": { "blender": "./ball.py" }
+  "note": "Its model is written by test/proofs/support/toys.ts.",
+  "forms": { "blender": "./ball.py", "model": "./ball.glb" }
 }

@@ -76,7 +76,8 @@ class Cast:
 
 
 def _key_part(part: bpy.types.Object, frame: int) -> None:
-    for channel in ("location", "rotation_euler", "scale"):
+    turn = "rotation_quaternion" if part.rotation_mode == "QUATERNION" else "rotation_euler"
+    for channel in ("location", turn, "scale"):
         part.keyframe_insert(channel, frame=frame)
     shapes = getattr(part.data, "shape_keys", None)
     if shapes:

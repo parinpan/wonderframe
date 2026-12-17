@@ -66,6 +66,8 @@ const PLACES = 'places.json'
 const INSPECTION = 'inspection.json'
 /** The form that is a Python module with `build`. */
 export const PYTHON = 'blender'
+/** And the one that is a glTF file. */
+export const MODEL = 'model'
 const InspectionSchema = z.strictObject({ heights: z.array(z.number().nullable()) })
 const PlacesSchema = z.record(z.string(), z.array(z.tuple([z.number(), z.number(), z.number()])))
 
