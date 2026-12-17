@@ -93,11 +93,11 @@
       },
       "apertureBlades": 6,
       "surfaces": {
-        "table-top": {
+        "timber": {
           "recipe": "matt",
           "tone": 0.25
         },
-        "soft-coat": {
+        "structure": {
           "recipe": "matt",
           "tone": 0.6
         }

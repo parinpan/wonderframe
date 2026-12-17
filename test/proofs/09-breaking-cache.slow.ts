@@ -16,8 +16,8 @@ if (!(await exists(BLENDER))) throw new Error(`there is no Blender at ${BLENDER}
 
 const FRAMES = [0, 4, 9, 12]
 const LOOK = 'parts/profiles/daylight/blender/look/surfaces/matt.py'
-const PALE = '"soft-coat": 0.6'
-const DARK = '"soft-coat": 0.05'
+const PALE = 'Base_Color=(tone, tone, tone)'
+const DARK = 'Base_Color=(tone / 12, tone / 12, tone / 12)'
 /** From before Blender starts until it is drawing. */
 const EDIT_AFTER_MS = [0, 100, 400, 900, 1500, 2500, 4000]
 
@@ -102,7 +102,7 @@ test.runIf(process.platform === 'darwin')('a full disk is an error, and what was
   }
 })
 
-const BEGINNING = 'from engine.look import Framing, Grade'
+const BEGINNING = 'from engine.look import Piece'
 const TEXT = JSON.stringify(import.meta.filename)
 test.each([
   ['opens', `open(${TEXT}).close()`, 'files used but not declared'],

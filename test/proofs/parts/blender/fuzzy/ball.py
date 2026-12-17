@@ -26,7 +26,7 @@ HAIR_SEED = 7
             "spin": Driver("once around", {"home": 0, "around": 1}, "home", seconds=0.4, ease="cruise", mix="add"),
             "hop": Driver("off the table", {"down": 0, "up": 1}, "down", seconds=0.3, ease="snap"),
         },
-        slots={"coat": "soft-coat"},
+        slots={"coat": "structure"},
     )
 )
 class Ball:
@@ -39,7 +39,7 @@ class Ball:
         work.to_mesh(data)
         work.free()
         self.ball = g.link(bpy.data.objects.new("ball", data))
-        data.materials.append(look.surface("soft-coat"))
+        data.materials.append(look.surface("structure"))
         _grow_fur(self.ball)
         self.anchors = {"whole": [self.ball]}
         self.moving = [self.ball]
