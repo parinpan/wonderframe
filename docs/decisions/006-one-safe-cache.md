@@ -38,4 +38,6 @@ Every wanted file is hashed on every command: 2,000 files of 4 GB took 1.9 s.
 
 `engine/cache/test` breaks the cache in separate processes, with kills. `test/proofs/09-breaking-cache.slow.ts` does it with the real renderer: an edit at seven moments, with and without a kill, two commands at once, and a full disk. A fresh reviewer then found nine more ways to break it, such as a colour setting in the shell and a stray `.DS_Store`. Each is fixed and has a test.
 
-**Not tested:** a real network drive, Linux, Windows, and a loss of power. Nothing trims the cache by itself until `wf cache` exists. Checking the film's lock before publishing a final waits for locks to exist.
+**Not tested:** a real network drive, Linux, Windows, and a loss of power.
+
+**Since:** `wf cache --keep` trims every film's cache together (decision 16), and a final checks its lock before drawing and again before publishing (decision 14). Nothing trims the cache by itself.

@@ -28,20 +28,37 @@ export class ProtectedFiles {
 
   /** What no longer matches, in plain words. */
   async problems(): Promise<string[]> {
-    const { list, sha256 } = DeclarationSchema.parse(
-      JSON.parse(await readFile(join(this.projectPath, DECLARATION), 'utf8')),
-    )
-    const listFile = join(this.projectPath, list)
-    if ((await hashOf(listFile)) !== sha256) return [`${list} is missing or has been edited`]
-
-    const entries = (await readFile(listFile, 'utf8')).trimEnd().split('\n')
-    const found = await concurrently(entries, FILES_AT_ONCE, async (entry) => {
-      const [, expected, name = entry] = LISTED.exec(entry) ?? []
+    const listed = await this.read()
+    if (typeof listed === 'string') return [listed]
+    const found = await concurrently(listed, FILES_AT_ONCE, async ({ name, expected }) => {
       const actual = await hashOf(join(this.root, name))
       if (actual === undefined) return `${name} is missing`
       return actual === expected ? [] : `${name} has changed`
     })
     return found.flat()
+  }
+
+  /** Every file that may never change, from the repository's own folder. */
+  async names(): Promise<string[]> {
+    const listed = await this.read()
+    if (typeof listed === 'string') throw new Error(listed)
+    return listed.map(({ name }) => name)
+  }
+
+  /** The list, or why it cannot be trusted. */
+  private async read(): Promise<{ name: string; expected: string | undefined }[] | string> {
+    const { list, sha256 } = DeclarationSchema.parse(
+      JSON.parse(await readFile(join(this.projectPath, DECLARATION), 'utf8')),
+    )
+    const listFile = join(this.projectPath, list)
+    if ((await hashOf(listFile)) !== sha256) return `${list} is missing or has been edited`
+    return (await readFile(listFile, 'utf8'))
+      .trimEnd()
+      .split('\n')
+      .map((entry) => {
+        const [, expected, name = entry] = LISTED.exec(entry) ?? []
+        return { name, expected }
+      })
   }
 }
 
@@ -71,7 +88,7 @@ async function foldersIn(folder: string): Promise<string[]> {
   return entries.filter((entry) => entry.isDirectory()).map(({ name }) => name)
 }
 
-async function hashOf(file: string): Promise<string | undefined> {
+export async function hashOf(file: string): Promise<string | undefined> {
   if (!(await exists(file))) return undefined
   const hash = createHash('sha256')
   await pipeline(createReadStream(file), hash)

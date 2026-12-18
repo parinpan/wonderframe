@@ -3,13 +3,14 @@ import { WorkFolder } from '@wonderframe/cache'
 import type { Cut, Project } from '@wonderframe/core'
 import { Benchmark } from './benchmark'
 import { cacheCommand } from './cache-command'
+import { FinishedProject } from './finished-project'
 import { drawWith, Gallery, GalleryFolder, showingFor } from './gallery'
 import { Installed } from './installed'
 import { timeJobs } from './job-times'
 import { LivePreview } from './live-preview'
 import { codeFromElsewhere } from './own-code'
 import { ProjectFolder, spokenLines } from './project-folder'
-import { finishedProjects, isFinished, ProtectedFiles } from './protected-files'
+import { finishedProjects, isFinished } from './protected-files'
 import { RecordingSession } from './recording-session'
 import { ResourceLibrary } from './resource-library'
 import { Studio, type StudioPlaces } from './studio'
@@ -246,8 +247,7 @@ export async function runCommand(
   if (!id) throw new Error(`name a project: wf ${name} <project> ${command.usage}`)
   const { folder: shelf, name: film } = where.shelfOf(id)
   const folder = new ProjectFolder(film, shelf, id)
-  if (await isFinished(folder.path))
-    throw new Error(`${id} is finished, so nothing is made from it: try wf verify ${id}`)
+  if (await isFinished(folder.path)) return readFinished(name, folder, where)
   if (command.isExport) await mayExport(id, options, where)
   const project = await new Installed(where).open(folder, options.profile)
   for (const note of project.notes) console.log(`- ${note}`)
@@ -258,6 +258,16 @@ export async function runCommand(
   }
   const studio = new Studio(folder, project, places)
   return command.run({ folder, project, places, studio, details, options, where })
+}
+
+/** What a finished project was, and what made it, can still be read. Nothing else is done with it. */
+async function readFinished(name: string, folder: ProjectFolder, where: Workspace): Promise<void> {
+  const { called } = folder
+  if (name !== 'explain')
+    throw new Error(
+      `${called} is finished, so nothing is made from it: try wf verify ${called} or wf explain ${called}`,
+    )
+  console.log(await new FinishedProject(where.root, folder).explain())
 }
 
 /** Only the film's own look leaves the studio, and only made with this repository's code. */
@@ -273,7 +283,7 @@ async function verify(ids: readonly string[], where: Workspace): Promise<void> {
   if (ids.length === 0) throw new Error('no project here declares finished work')
   for (const id of ids) {
     const { folder, name } = where.shelfOf(id)
-    const problems = await new ProtectedFiles(where.root, new ProjectFolder(name, folder).path).problems()
+    const problems = await new FinishedProject(where.root, new ProjectFolder(name, folder, id)).problems()
     if (problems.length > 0) {
       const more = problems.length > PROBLEMS_SHOWN ? `\n  and ${problems.length - PROBLEMS_SHOWN} more` : ''
       throw new Error(`${id} is not as it was:\n  ${problems.slice(0, PROBLEMS_SHOWN).join('\n  ')}${more}`)

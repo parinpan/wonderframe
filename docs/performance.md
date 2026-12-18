@@ -36,6 +36,19 @@ Each of 100 shots costs 0.87 times what each of 10 does. A film is only ever loo
 
 The gallery reads every resource and the size and age of every file it is made from, and hashes only files that changed. One changed thing draws only its own previews and those of what is made from it (proof 14).
 
+## A film's gallery, and trimming
+
+Measured on one film of the real library, plugged in.
+
+| What                                                       | Seconds |
+| ---------------------------------------------------------- | ------- |
+| 78 previews, empty render cache                            | 492     |
+| The same, after an engine edit, every frame already cached | 133     |
+| Nothing changed, three runs                                | 0.44    |
+| `wf cache --keep=0GB` of that film: 509 entries, 154 MB    | 0.59    |
+
+Drawing every preview again after an engine edit is the price of keys that never call an old picture new. Each picture is kept at full size, about 2.8 MB.
+
 ## The preview
 
 Measured on a film of three shots, plugged in and charging, from saving a file to the window being told. The window looks for news four times a second.

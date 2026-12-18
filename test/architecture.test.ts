@@ -1,6 +1,13 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { finishedProjects, Installed, ProjectFolder, ResourceLibrary, workspace } from '@wonderframe/cli'
+import {
+  FinishedProject,
+  finishedProjects,
+  Installed,
+  ProjectFolder,
+  ResourceLibrary,
+  workspace,
+} from '@wonderframe/cli'
 import { ProfileSchema, type ResourceDefinition } from '@wonderframe/core'
 import { describe, expect, test } from 'vitest'
 import {
@@ -190,6 +197,11 @@ describe('shared code and documents belong to no film and no look', () => {
     const projects = all.filter(({ layer }) => layer === 'projects').map(({ folder }) => folder)
     const finished = await finishedProjects(workspace)
     expect(projects.filter((id) => living.includes(id) === finished.includes(id))).toEqual([])
+    // And a finished one says what it was and what made it, which outlives the engine that made it.
+    for (const id of finished) {
+      const { folder, name } = workspace.shelfOf(id)
+      expect(await new FinishedProject(ROOT, new ProjectFolder(name, folder, id)).recordProblems(), id).toEqual([])
+    }
   })
 
   test('nothing lives outside the four layers', async () => {
@@ -208,11 +220,14 @@ describe('every profile stands alone', () => {
     expect(profiles.length).toBeGreaterThan(1)
   })
 
-  test.each(profiles.map(({ folder }) => [folder]))('%s states everything itself', async (folder) => {
-    const file = join(ROOT, 'profiles', folder, 'profile.json')
-    expect(ProfileSchema.parse(JSON.parse(await readFile(file, 'utf8'))).id).toBe(folder)
-    expect(await exists(join(ROOT, 'profiles', folder, 'CLAUDE.md'))).toBe(true)
-  })
+  test.each(profiles.map(({ folder }) => [folder]))(
+    '%s is valid by itself, inheriting from no other',
+    async (folder) => {
+      const file = join(ROOT, 'profiles', folder, 'profile.json')
+      expect(ProfileSchema.parse(JSON.parse(await readFile(file, 'utf8'))).id).toBe(folder)
+      expect(await exists(join(ROOT, 'profiles', folder, 'CLAUDE.md'))).toBe(true)
+    },
+  )
 })
 
 test('nothing about one film or look is told to whoever only reads nearby', async () => {

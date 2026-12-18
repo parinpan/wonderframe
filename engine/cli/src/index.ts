@@ -1,3 +1,4 @@
+export { FinishedProject } from './finished-project'
 export {
   type DrawPreviews,
   drawWith,

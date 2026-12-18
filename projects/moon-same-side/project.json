@@ -1,0 +1,42 @@
+{
+  "id": "moon-same-side",
+  "summary": "Why we only see one side of the Moon.",
+  "keywords": [
+    "Moon",
+    "orrery",
+    "tidal"
+  ],
+  "status": "finished",
+  "madeWith": {
+    "engine": "the first engine, which is in this project's toolkit/ until it is removed",
+    "tag": "moon-references",
+    "archive": "../wonderframe-archive/moon-same-side"
+  },
+  "films": [
+    {
+      "id": "moon-same-side",
+      "title": "Why we only see one side of the Moon",
+      "file": "out/moon-same-side/moon-same-side.mp4",
+      "declared": "record/episode.json"
+    },
+    {
+      "id": "proof",
+      "title": "Look-development proof: the hook and the key explanation",
+      "file": "out/moon-same-side/moon-same-side-proof.mp4",
+      "declared": "record/proof.json"
+    }
+  ],
+  "kept": {
+    "narration": "narration.json",
+    "facts": "facts.json",
+    "direction": "docs/creative-direction.md"
+  },
+  "sha256": {
+    "record/episode.json": "71c82ae6a4ccc7dca6574e57aa5e268966a5c197aae95ee788246ec49d7fb3ee",
+    "record/proof.json": "e2cb6498779d6ccc68f57374594a07da870ba212abedc927d8e1ec24c6d734e6",
+    "narration.json": "d5bb3b64080f975ee34ce3cd21a177cead8b901e0d96e7335918f160ca875d28",
+    "facts.json": "70ed85f63c066f7c7c3e6b8e54fd63624462e56020b9c547e8af81d9b1bd8847",
+    "docs/creative-direction.md": "c578d34bc55b894ad6fa5fb2d75a5f12c50fabe66a67bd2e606875007087afb0"
+  },
+  "note": "Its style frames, its first take and a draft of the proof are protected too, in out/style-frames, out/take-1 and out/moon-same-side. Nothing is re-staged in the new engine, as that would describe a picture that never existed."
+}

@@ -29,3 +29,4 @@ Keys and machine settings go in `.env`; copy `.env.example`. It is only needed b
 - **"is still …; raise its version"**: a pack or profile changed something this film uses. Raise its version in `package.json`, and for a profile in `profile.json` too.
 - **"would lose its voice"**: words changed after they were recorded. `wf narrate <project>` lists them.
 - **"changed after they were timed"**: the saved narration belongs to other words.
+- **"is finished, so nothing is made from it"**: the project delivered its films, and they may never change. `wf explain <project>` says what it was and what made it, and `wf verify <project>` that it is as it was.

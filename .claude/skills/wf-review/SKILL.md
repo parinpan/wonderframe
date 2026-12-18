@@ -21,6 +21,6 @@ Judge it by its own standards. Read the project's `CLAUDE.md`, run `npm run wf e
 
 **Clean**
 - What did this production put into shared folders? Would a film about something else, in another style, still want it?
-- What will a second project need? Note it. Promote it when that project exists.
+- Did it keep something in the film that any film in this look, or any look, could use? Ask "Who owns what" in `docs/architecture.md` of each part, and move it with `wf-onboard`. Which film it was made for does not matter.
 
 Say what you checked, what you found and what you could not judge. You cannot hear sound: ask a person to listen.

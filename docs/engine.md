@@ -372,3 +372,20 @@ Rendered pictures live in `.wonderframe/<project>/`, named by a hash of everythi
 ### Make room
 
 `npm run wf cache` says how much each film keeps: what can be made again, and everything else it keeps: stills, saved shots, galleries and what commands work in. `npm run wf cache -- --keep=20GB` drops what was used longest ago, across every film, until that much is left. Add a project to trim only its own. Nothing being drawn is touched, and neither are stills or saved shots. Sizes are in powers of ten, as disks are sold.
+
+### When a film is finished
+
+A project whose delivered files may never change lists them, with their checksums, in a list that `protected.json` names. Its `project.json` is then a record, not a set of choices:
+
+| Field           | Says                                                                                                            |
+| --------------- | --------------------------------------------------------------------------------------------------------------- |
+| `id`, `summary` | What it is called, and what it was about                                                                        |
+| `status`        | `finished`                                                                                                      |
+| `madeWith`      | The engine that made it, the Git tag that holds that engine, and where its archive is                           |
+| `films`         | Each film: its title, its delivered file, which must be protected, and the file in the project that declared it |
+| `kept`          | Other files of the project worth reading, by what they are                                                      |
+| `sha256`        | The checksum of every file it declares or keeps, which are not among the protected files                        |
+| `note`          | Anything else a reader should know, if anything                                                                 |
+| `keywords`      | Its own names, kept out of shared code as any project's are                                                     |
+
+`npm run wf explain <project>` reads the record. `npm run wf verify <project>` checks it and every protected file, and `npm run wf verify` checks every finished film. Every other command refuses, because nothing is made from a finished film again. A film made by an older engine is never staged again in a newer one, which would describe a picture that never existed.

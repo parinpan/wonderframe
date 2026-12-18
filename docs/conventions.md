@@ -10,7 +10,7 @@
 - **Comments say why.** If a comment says what, rename something instead.
 - **Frames are whole numbers, and everything is a pure function of the frame.**
 - **Refuse early, in plain words.** An error names the shot, says what is wrong and, where possible, what to do.
-- **No option, layer or abstraction without a second user.**
+- **No option, layer or abstraction without a second user,** unless the owner asked for the proof.
 
 ## TypeScript
 

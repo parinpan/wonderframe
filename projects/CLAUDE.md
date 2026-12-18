@@ -3,6 +3,7 @@
 Each folder is one independent production. It may use anything shared, and nothing from another project.
 
 - `project.json` makes every choice, by name: profile, format, language, renderer, compositor, narrator, workflow and reviews. `keywords` lists the names that belong only to it. A test keeps them out of shared code and documents.
+- A finished project's `project.json` is a record instead: what it was and what made it. `wf explain` reads it, and nothing is made from it.
 - `production.json` declares shots. Words are in `words/<language>.json`. A film has no code, except in its own models.
 - Run `npm run wf check <project>` after every edit. It takes under a second.
 - Models and sets that only it could want live in its own `resources/`. Any other belongs to a profile or a pack: see "Who owns what" in `docs/architecture.md`.

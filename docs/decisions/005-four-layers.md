@@ -1,7 +1,5 @@
 # 5. Four layers, and every choice explicit
 
-_Decision 8 later replaced `project.ts` with names in `project.json`._
-
 **Before:** the first films had become the engine. The core validated one look's settings, the command line always loaded one profile, captions and clarity limits were constants, the fact check could not be turned off, the voice came from a style file, and the repository's rules described one puppet world. A second kind of film would have had to undo all of it.
 
 **Now:** `engine`, `extensions`, `profiles` and `projects`, with dependencies in one direction only. See `docs/architecture.md`.
@@ -31,5 +29,16 @@ _Decision 8 later replaced `project.ts` with names in `project.json`._
 | Final frames, 9 paired runs on battery                | 6.59 s on average, against 6.67 s before                                |
 
 **Cost:** a project needs a `project.ts` of about 25 lines, and a profile must state values it does not care about.
+
+## Reversed since
+
+The four layers stand. Four choices made here do not, and each was reversed on purpose:
+
+| Decided here                                                        | Now                                                                                                                                                                                               | Why                                                                                                                                             | By     |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| Names are checked by the compiler: `project.ts` imports each choice | A film is JSON, and names each choice. `wf check` finds a wrong name, and an editor completes names from a schema it writes                                                                       | A film should need no code, no package and no install. A misspelling is now found in under a second instead of as it is typed                   | 8      |
+| Parts are never chosen by name in data                              | A film names its profile, renderer, packs, verbs and curves. They are found by reading manifests, which runs no code                                                                              | Only names let one film be made in another look, and let a film use a movement nobody wrote for it. Mistakes are found before a renderer starts | 8, 9   |
+| No shared library of assets                                         | Packs of resources, which any film or look may use, and resources owned by a profile                                                                                                              | Ownership goes by who could use a thing, not by where it was made. A pack has no look of its own, which was the danger                          | 12, 13 |
+| Each profile states every value                                     | A profile must state only its name, version, status and pacing. A film needs only what its shots use. A shared default may exist, with a reason, and a final waits for the owner's approval of it | Stating every value made a profile describe things it never draws. Leaving one out is still an error wherever a film needs it                   | 12     |
 
 **Limits:** a shot still needs a set, and the survey measures three-dimensional scenes. A renderer for flat graphics can meet the contract but would have to answer those questions its own way.

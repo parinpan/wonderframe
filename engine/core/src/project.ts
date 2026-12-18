@@ -46,6 +46,47 @@ export const ProjectSchema = z.strictObject({
 /** The choices in `project.json`, by name. */
 export type ProjectChoices = z.infer<typeof ProjectSchema>
 
+/**
+ * What `project.json` says of a finished project: what it was and what made it, so that it is understood after the
+ * engine that made it is gone. Nothing is made from it again, so it chooses nothing.
+ */
+export const FinishedSchema = z.strictObject({
+  id: NameSchema,
+  summary: z.string().min(1),
+  /** Names that belong only to this film. Shared code may not use them. */
+  keywords: z.array(z.string()),
+  status: z.literal('finished'),
+  /** What made it, which may no longer be in the repository. */
+  madeWith: z.strictObject({
+    engine: z.string().min(1),
+    /** A Git tag that holds that engine as it was. */
+    tag: z.string().min(1),
+    /** Where a copy that runs by itself is kept, from the repository's own folder. */
+    archive: z.string().min(1),
+  }),
+  /** What it delivered: each file, from the repository's own folder, and how it was declared, in the project. */
+  films: z
+    .array(
+      z.strictObject({
+        id: NameSchema,
+        title: z.string().min(1),
+        file: z.string().min(1),
+        declared: z.string().min(1),
+      }),
+    )
+    .min(1),
+  /** What else it keeps, by what each is, such as its words. Files of the project. */
+  kept: z.record(NameSchema, z.string().min(1)),
+  /**
+   * The checksum of every file it declares or keeps. They are not among its protected files, which may never be
+   * edited, so this list guards them instead, as the protected list's own checksum guards it.
+   */
+  sha256: z.record(z.string().min(1), z.string().regex(/^[0-9a-f]{64}$/)),
+  note: z.string().optional(),
+})
+
+export type Finished = z.infer<typeof FinishedSchema>
+
 /** A renderer, by the name that the film and its layers give it. */
 export interface ChosenRenderer {
   readonly name: string

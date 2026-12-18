@@ -18,6 +18,8 @@ Arrows show what may depend on what. Nothing points at a project.
 5. The project's reviews examine the plan, and each layer's renderer surveys it: where is everything, how big, how hidden? The engine adds what layers hide from each other. The profile's `standards` decide what is good enough.
 6. The renderers draw what has to be drawn, and the compositor plays every layer and finishes the film through the profile's skin.
 
+A finished project's `project.json` is a record instead: what it was, what made it, and where each of its films was declared. `wf explain` reads it, `wf verify` checks it and every file it delivered, and every other command refuses it.
+
 ## The contracts
 
 They are in `engine/core/src/extensions.ts`, those for movement in `action.ts`, for layers in `layer-kind.ts`, and for resources in `resource.ts`.
@@ -67,9 +69,10 @@ So a planet may be three things: its measured shape in a pack, its enamel in a p
 | The engine and extensions hold no colour                                                                          | `test/architecture.test.ts`                                                                                                                 |
 | The engine works with parts it has never seen                                                                     | `engine/cli/test/studio.test.ts`, on invented stand-ins                                                                                     |
 | The engine computes; renderers, compositors and skins only play                                                   | `test/architecture.test.ts`, on what drawing code may call                                                                                  |
-| Every profile is complete and independent                                                                         | `test/architecture.test.ts`                                                                                                                 |
+| Every profile is valid by itself, and inherits from no other                                                      | `test/architecture.test.ts`                                                                                                                 |
 | Nothing new appears outside the four layers                                                                       | `test/architecture.test.ts`                                                                                                                 |
 | Finished films never change                                                                                       | `npm run check:productions`, `engine/cli/test/protected-files.test.ts`, read-only folders                                                   |
+| A finished film says what it was and what made it, after that engine is gone, and nothing is made from it         | `wf verify`, `test/architecture.test.ts` and `engine/cli/test/finished-project.test.ts`                                                     |
 | The core names no verb, curve or kind of layer, not even the engine's own                                         | `test/architecture.test.ts`                                                                                                                 |
 | The rest of the engine knows no kind of layer by name either                                                      | `test/architecture.test.ts`                                                                                                                 |
 | A resource names every other resource its drawing code imports, as it decides which previews an edit makes old    | `test/architecture.test.ts`                                                                                                                 |

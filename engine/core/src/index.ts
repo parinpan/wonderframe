@@ -116,7 +116,15 @@ export {
 } from './production'
 export { ProductionCompiler, ProductionProblems } from './production-compiler'
 export { type Profile, ProfileSchema, partOf } from './profile'
-export { type ChosenRenderer, type Project, type ProjectChoices, ProjectSchema, type UsedPackage } from './project'
+export {
+  type ChosenRenderer,
+  type Finished,
+  FinishedSchema,
+  type Project,
+  type ProjectChoices,
+  ProjectSchema,
+  type UsedPackage,
+} from './project'
 export type { Edges, Rectangle } from './rectangle'
 export {
   Catalogue,
