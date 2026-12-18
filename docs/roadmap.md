@@ -54,6 +54,5 @@ Nobody can judge sound from here. A person must listen to every draft.
 
 - **Name tags for real people** on screen: the owner asked for research into what reads best. Whatever is chosen is a profile's look, and the engine needs only a kind of layer for it.
 - **Length:** the owner asked for about 90 seconds unless a film says otherwise, and at most 120, which should be configurable. Today a profile states the most, in `pacing.maximumSeconds`, and a film may set its own. Nothing aims for a length, and nothing warns before recording that a script will run long.
-- **Archive on independent storage,** before the first engine's code can be removed.
 - **The stage's own camera controls share names with a resource's controls.** A resource with a control called like one of them cannot be the subject of a shot.
 - **A new version of Blender alone does not draw the gallery again,** as no file in the repository changes. A final notices it.

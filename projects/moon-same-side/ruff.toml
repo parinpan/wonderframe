@@ -1,5 +1,0 @@
-# Finished work, kept exactly as it was.
-[lint]
-exclude = ["*"]
-[format]
-exclude = ["*"]

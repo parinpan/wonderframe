@@ -40,7 +40,7 @@ export async function packages(): Promise<Package[]> {
   return (await Promise.all(found)).flat()
 }
 
-/** Projects still in production. A finished one may keep the tools that made it, and its `project.json` is a record. */
+/** Projects still in production. A finished one's `project.json` is a record of what it was. */
 export async function livingProjects(all: readonly Package[]): Promise<string[]> {
   const living: string[] = []
   for (const { layer, folder } of all) {
@@ -77,15 +77,14 @@ async function readPackage(layer: Layer, folder: string): Promise<Package> {
   const choices = join(ROOT, layer, folder, 'project.json')
   const data = layer === 'projects' && (await exists(choices)) ? await readJson(choices) : undefined
   if (data !== undefined && !isRecord(data)) return film(ProjectSchema.parse(data))
-  // A finished project's own names are in its record. It may still be a package, until its engine is removed.
-  const record = data === undefined ? undefined : FinishedSchema.parse(data)
-  const manifest = join(ROOT, layer, folder, 'package.json')
-  if (record && !(await exists(manifest)))
-    return { layer, folder, name: `@wonderframe/project-${folder}`, keywords: record.keywords, dependencies: [] }
-  const { name, keywords, dependencies, devDependencies } = PackageSchema.parse(await readJson(manifest))
-  // Both, while both exist, so that a name added to either is kept out of shared code.
-  const own = record ? [...new Set([...record.keywords, ...keywords])] : keywords
-  return { layer, folder, name, keywords: own, dependencies: Object.keys({ ...dependencies, ...devDependencies }) }
+  // A finished project depends on nothing, and its own names are in its record.
+  if (data !== undefined) {
+    const { keywords } = FinishedSchema.parse(data)
+    return { layer, folder, name: `@wonderframe/project-${folder}`, keywords, dependencies: [] }
+  }
+  const manifest = await readJson(join(ROOT, layer, folder, 'package.json'))
+  const { name, keywords, dependencies, devDependencies } = PackageSchema.parse(manifest)
+  return { layer, folder, name, keywords, dependencies: Object.keys({ ...dependencies, ...devDependencies }) }
 }
 
 /** A film is data, so what it depends on is what it chose. */

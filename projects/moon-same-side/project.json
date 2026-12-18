@@ -1,14 +1,10 @@
 {
   "id": "moon-same-side",
   "summary": "Why we only see one side of the Moon.",
-  "keywords": [
-    "Moon",
-    "orrery",
-    "tidal"
-  ],
+  "keywords": ["Moon", "orrery", "tidal"],
   "status": "finished",
   "madeWith": {
-    "engine": "the first engine, which is in this project's toolkit/ until it is removed",
+    "engine": "the first engine, removed from this repository on 18 December 2026. The Git tag and the archive hold it, and the archive runs it offline",
     "tag": "moon-references",
     "archive": "../wonderframe-archive/moon-same-side"
   },
@@ -38,5 +34,5 @@
     "facts.json": "70ed85f63c066f7c7c3e6b8e54fd63624462e56020b9c547e8af81d9b1bd8847",
     "docs/creative-direction.md": "c578d34bc55b894ad6fa5fb2d75a5f12c50fabe66a67bd2e606875007087afb0"
   },
-  "note": "Its style frames, its first take and a draft of the proof are protected too, in out/style-frames, out/take-1 and out/moon-same-side. Nothing is re-staged in the new engine, as that would describe a picture that never existed."
+  "note": "Its style frames, its first take and a draft of the proof are protected too, in out/style-frames, out/take-1 and out/moon-same-side. A second copy of the archive, checked against every checksum and restored from offline on 18 December 2026, is on the network share 192.168.178.32:/wonderframe. Nothing is re-staged in the new engine, as that would describe a picture that never existed."
 }

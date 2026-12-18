@@ -1,10 +1,13 @@
+import { execFile, spawn } from 'node:child_process'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { promisify } from 'node:util'
 import {
   FinishedProject,
   finishedProjects,
   Installed,
   ProjectFolder,
+  ProtectedFiles,
   ResourceLibrary,
   workspace,
 } from '@wonderframe/cli'
@@ -79,10 +82,22 @@ const SHARED_WORDS = [
 const WRITTEN_BY_OTHERS = /^extensions\/compositor-remotion\/\.claude\//
 const READABLE = /\.(ts|tsx|py|md|json|toml|example)$|pre-commit$/
 
-/** Made the first films, and waits to be removed. Nothing else may be excused, and this line goes with it. */
-const OLD_ENGINE = 'moon-same-side'
-
 const living = await livingProjects(all)
+const run = promisify(execFile)
+
+/** Which of these paths Git ignores, asked once for all of them. */
+function ignoredByGit(paths: readonly string[]): Promise<Set<string>> {
+  const git = spawn('git', ['check-ignore', '--stdin', '-z'], { cwd: ROOT })
+  let out = ''
+  git.stdout.on('data', (chunk: Buffer) => {
+    out += chunk.toString()
+  })
+  git.stdin.end(paths.map((path) => `${path}\0`).join(''))
+  return new Promise((done, failed) => {
+    git.on('error', failed)
+    git.on('close', () => done(new Set(out.split('\0').filter(Boolean))))
+  })
+}
 const open = (id: string) => new Installed(workspace).open(new ProjectFolder(id))
 
 /** `extensions/pack-tea/resources/cup`, for each there is. */
@@ -201,6 +216,21 @@ describe('shared code and documents belong to no film and no look', () => {
     for (const id of finished) {
       const { folder, name } = workspace.shelfOf(id)
       expect(await new FinishedProject(ROOT, new ProjectFolder(name, folder, id)).recordProblems(), id).toEqual([])
+      // `npm run format` rewrote what it kept once, so no tool may reach it, whatever any setting says.
+      const biome = await run(join(ROOT, 'node_modules/.bin/biome'), ['check', join(folder, name)], { cwd: ROOT }).then(
+        ({ stdout, stderr }) => stdout + stderr,
+        (error: { stdout?: string; stderr?: string }) => `${error.stdout ?? ''}${error.stderr ?? ''}`,
+      )
+      expect(biome, id).toContain('Checked 0 files')
+      // And what Git does not hold is kept out of it on purpose, as the plates are, so it cannot be added by accident.
+      const names = await new ProtectedFiles(ROOT, join(folder, name)).names()
+      const tracked = new Set((await run('git', ['ls-files', '-z'], { cwd: ROOT })).stdout.split('\0'))
+      const untracked = names.filter((file) => !tracked.has(file))
+      const ignored = await ignoredByGit(untracked)
+      expect(
+        untracked.filter((file) => !ignored.has(file)),
+        id,
+      ).toEqual([])
     }
   })
 
@@ -257,18 +287,16 @@ describe('every project', () => {
   })
 
   test('is data, finished or not, so there is one engine', async () => {
-    const inProjects = (files: readonly { path: string }[]) =>
-      files.filter(({ path }) => !path.startsWith(`projects/${OLD_ENGINE}/`)).map(({ path }) => path)
-    const code = await textFiles(['projects'], CODE, INSTALLED)
-    expect(inProjects(await textFiles(['projects'], /^projects\/[^/]+\/package\.json$/))).toEqual([])
-    expect(codeInFilm(code.filter(({ path }) => inProjects([{ path }]).length > 0))).toEqual([])
-    // The old engine is the mistake that this has to notice: copied under another name, it would be caught.
+    const packages = await textFiles(['projects'], /^projects\/.+\/package\.json$/, INSTALLED)
+    expect(packages.map(({ path }) => path)).toEqual([])
+    expect(codeInFilm(await textFiles(['projects'], CODE, INSTALLED))).toEqual([])
     // A profile's own films are films too.
     const shown = await textFiles(['profiles'], /^profiles\/[^/]+\/films\/.*\.([cm]?[jt]sx?|py|sh)$/, INSTALLED)
     expect(codeInFilm(shown.map((file) => ({ ...file, path: file.path.split('/').slice(2).join('/') })))).toEqual([])
 
-    const copied = code.filter(({ path }) => path.startsWith(`projects/${OLD_ENGINE}/`))
-    expect(codeInFilm(copied.map((file) => ({ ...file, path: file.path.replace(OLD_ENGINE, 'tea') })))).not.toEqual([])
+    // An engine of its own, the mistake this has to notice, is caught wherever in the film it is put.
+    const engine = ['toolkit/film/index.ts', 'studio/src/root.tsx', 'stage/episode.ts', 'index.ts']
+    expect(codeInFilm(engine.map((path) => ({ path: `projects/tea/${path}`, text: '' })))).toHaveLength(engine.length)
   })
 })
 

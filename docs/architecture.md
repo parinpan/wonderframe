@@ -73,6 +73,7 @@ So a planet may be three things: its measured shape in a pack, its enamel in a p
 | Nothing new appears outside the four layers                                                                       | `test/architecture.test.ts`                                                                                                                 |
 | Finished films never change                                                                                       | `npm run check:productions`, `engine/cli/test/protected-files.test.ts`, read-only folders                                                   |
 | A finished film says what it was and what made it, after that engine is gone, and nothing is made from it         | `wf verify`, `test/architecture.test.ts` and `engine/cli/test/finished-project.test.ts`                                                     |
+| No tool rewrites what a finished film keeps: its `biome.json` turns the formatter and linter off                  | `test/architecture.test.ts`, and the record's checksums                                                                                     |
 | The core names no verb, curve or kind of layer, not even the engine's own                                         | `test/architecture.test.ts`                                                                                                                 |
 | The rest of the engine knows no kind of layer by name either                                                      | `test/architecture.test.ts`                                                                                                                 |
 | A resource names every other resource its drawing code imports, as it decides which previews an edit makes old    | `test/architecture.test.ts`                                                                                                                 |
@@ -93,7 +94,7 @@ So a planet may be three things: its measured shape in a pack, its enamel in a p
 
 ## The proofs
 
-Permanent, in `test/proofs/`. Each also catches a mistake planted for it. Files ending in `.slow.ts` render, and run in `npm run check:full`.
+Permanent, in `test/proofs/`, except 13, which is `npm run check:productions` with the tests of finished films, and a restore from storage apart from this computer, done by hand and reported. Each also catches a mistake planted for it. Files ending in `.slow.ts` render, and run in `npm run check:full`.
 
 | #   | Proof                                 | Status                                                                                             |
 | --- | ------------------------------------- | -------------------------------------------------------------------------------------------------- |
@@ -109,7 +110,7 @@ Permanent, in `test/proofs/`. Each also catches a mistake planted for it. Files 
 | 10  | Only what changed                     | passed, for locks too                                                                              |
 | 11  | Films with no code                    | passed: words and a drawing, on finished frames; and each film a profile keeps, with its character |
 | 12  | Change a shared default               | passed                                                                                             |
-| 13  | Finished films are safe               | partly verified: restored from this computer. From independent storage: step 10                    |
+| 13  | Finished films are safe               | passed: restored offline from storage apart from this computer, and from this computer             |
 | 14  | Budgets                               | partly verified: measured with fur and large maps too. The owner has not confirmed the objectives  |
 | 15  | Films that share a profile            | passed                                                                                             |
 | 16  | A final is only what is locked        | passed, with real commands in a repository of its own                                              |

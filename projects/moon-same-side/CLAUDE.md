@@ -3,17 +3,15 @@
 **Finished. Never regenerate, re-render or edit these videos, their plates or their narration.** They are the owner's references. This must pass:
 
 ```bash
-npm run verify -w @wonderframe/project-moon-same-side
+npm run wf verify moon-same-side
 ```
 
 `npm run wf explain moon-same-side` reads its record in `project.json`: what it was, what made it, and where each film was declared, in `record/`. Every other `wf` command refuses it.
 
 Two films: a 30-second landscape episode and a 13-second vertical proof, both in `out/moon-same-side/`. Their style frames and first take are still in `out/style-frames/` and `out/take-1/`, because those folders are locked.
 
-- `toolkit/` is the first engine, kept as it was. It belongs to this project alone. Do not extend it, import it elsewhere or copy its habits into shared code. Its build and render commands are in the git tag `moon-references`.
-- Its models of Earth, the Moon and Pip, its materials and the rest of its library have moved to the `night-workshop` profile and the `solar-system` pack. `profiles/night-workshop/docs/where-it-came-from.md` says where each part went. Take them from there, never from `toolkit/`.
-- The linters skip this folder. Its tests still run.
-- To look at the films in Remotion Studio: `npm run studio -w @wonderframe/project-moon-same-side`.
+- The first engine that made it was removed on 18 December 2026. The git tag `moon-references` holds it, and the archive the record names runs it offline. Never bring it back here or copy its habits into shared code. `docs/what-was-removed.md` lists what went. Paths in `docs/creative-direction.md`, such as `toolkit/style`, are in that tag. Keep `biome.json`: it keeps the formatter away from these files.
+- Its models of Earth, the Moon and Pip, its materials and the rest of its library have moved to the `night-workshop` profile and the `solar-system` pack. `profiles/night-workshop/docs/where-it-came-from.md` says where each part went.
 
 ## What we would do differently
 
