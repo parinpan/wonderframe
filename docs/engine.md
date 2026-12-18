@@ -262,6 +262,8 @@ export default function BarPlayer({ data, frame, size }: PlayerProps) {
 
 `test/proofs/support/gauges.ts` has the layer that goes with it.
 
+A kind that can show one resource by itself may also offer `alone`, for `wf gallery`: the kinds of name it must be told, such as `Framing`, and the layer that shows one resource, option and part. It gets the same kind of layer from the film's own shots, so that it can start a thing as the film starts it. The stage's is in `engine/standard/src/layers/stage.ts`.
+
 ## Add a resource
 
 A model, a set or a prop is a folder `resources/<name>/`, in whatever owns it. For one film, that is the film. For one look, the profile. For any look, a pack. Its name is then `<owner>/<name>`. Moving one later means moving its folder.
@@ -297,6 +299,7 @@ extensions/pack-kitchenware/resources/kettle/
 | `surfaces` | What each surface is _for_. The profile decides how that looks, so a resource never picks a colour. One may also say what it `gives` a look to paint with, such as how ripe each spot is                     |
 | `reveals`  | How `reveal` opens a part: the control, and the position to run it to                                                                                                                                        |
 | `fits`     | What it claims to mean, such as `staging/tabletop`. It is built by itself and measured, and a false claim stops the film. `wf check` builds nothing, so it says when a claim was not measured yet            |
+| `uses`     | Others whose drawing code its own draws with, without containing them. A preview is drawn again when one changes                                                                                             |
 | `contains` | Others it is built from, each on one of its marks. Their parts go by longer names: `trolley.kettle.lid`. An option may be handed on: `"size": "{size}"`                                                      |
 | `lamps`    | What each light that it brings along is for. The profile decides its colour                                                                                                                                  |
 | `data`     | Every other file it opens                                                                                                                                                                                    |
@@ -357,3 +360,15 @@ Problems appear at the bottom too. After an edit that cannot be compiled, the fi
 A change to code, to a resource or to `project.json` needs the preview opened again. Render only with `wf`: the button in the window would save the marks too.
 
 Rendered pictures live in `.wonderframe/<project>/`, named by a hash of everything that can change them. A render never deletes one.
+
+### See every resource
+
+`npm run wf gallery <project> framing=<name> light=<name>` draws every resource that the film may use, alone, in its look: each combination of the options that are still open, and its whole, or each part where it has no whole. It writes one page, `.wonderframe/<project>/gallery/<look>/index.html`, whose pictures load as you scroll. Name owners after the film to draw only theirs: `-- framing=wide light=interior kitchenware`. Without names, it says which ones the look has.
+
+- **Only what changed is drawn.** A preview is drawn again when a file of its resource, or of what it is made of, changes, or the engine, an extension, the profile, the lockfile, the film's choices or how it is shown. Nothing changed takes about a second, even with 5,000 resources. A new Blender alone is not noticed: delete the gallery's folder to draw all again.
+- **A thing starts as the film first shows it.** A control that the film never starts, and whose resource says nothing either, keeps its preview from being drawn, and the page says which.
+- **What the checks find is under each picture.** A preview is drawn even so, as a storyboard is. One that cannot be drawn says why, and is tried again next time.
+
+### Make room
+
+`npm run wf cache` says how much each film keeps: what can be made again, and everything else it keeps: stills, saved shots, galleries and what commands work in. `npm run wf cache -- --keep=20GB` drops what was used longest ago, across every film, until that much is left. Add a project to trim only its own. Nothing being drawn is touched, and neither are stills or saved shots. Sizes are in powers of ten, as disks are sold.

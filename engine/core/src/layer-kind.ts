@@ -73,6 +73,36 @@ export interface OpenLayer {
   finish(ending: LayerEnding): LayerContent
 }
 
+/** One resource that a gallery shows alone. */
+export interface Alone {
+  readonly resource: string
+  readonly options: Readonly<Record<string, string>>
+  /** What to point at. */
+  readonly part: string
+  /** What the layer is called, which its parts and controls go by. */
+  readonly name: string
+  /** What the person asked for, by the kind of name, such as `{ Framing: 'wide' }`. */
+  readonly names: Readonly<Record<string, string>>
+}
+
+/** Where controls stand before the first beat, by control. */
+export type Begin = Readonly<Record<string, string>>
+
+/** A layer of this kind in one of the film's own shots. */
+export interface Used<Data> {
+  readonly name: string
+  readonly data: Data
+  readonly begin: Begin
+}
+
+/** How a kind of layer shows one resource alone, for a gallery. */
+export interface ShowsAlone<Data> {
+  /** The kinds of name it must be told, as `vocabulary` calls them. */
+  readonly needs: readonly string[]
+  /** `film` is every such layer in the film's own shots, for whatever the film says of the same resource. */
+  show(alone: Alone, film: readonly Used<Data>[]): { readonly data: Data; readonly begin: Begin }
+}
+
 export interface LayerKind<Shape extends z.ZodRawShape = z.ZodRawShape, Look = unknown> {
   /** What a shot says of such a layer, besides its kind, name, area, mask and renderer. */
   readonly data: z.ZodObject<Shape>
@@ -83,6 +113,8 @@ export interface LayerKind<Shape extends z.ZodRawShape = z.ZodRawShape, Look = u
   /** The resources it names. `bound` finds what the film's profile answers a meaning with. Only these are read. */
   uses?(data: z.infer<z.ZodObject<Shape>>, bound: (meaning: string) => string | undefined): readonly string[]
   open(data: z.infer<z.ZodObject<Shape>>, setting: LayerSettingWith<Look>): OpenLayer
+  /** Only for a kind that can show a resource by itself. */
+  readonly alone?: ShowsAlone<z.infer<z.ZodObject<Shape>>>
 }
 
 /** Only gives a kind of layer its types. */

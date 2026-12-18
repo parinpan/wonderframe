@@ -30,8 +30,11 @@ Measured by proof 14 on a library that it makes: 5,000 things in 50 packs, 300 p
 | `wf check`, whole command, for a film of 3 shots | 1.00 times     | 0.59 s               |
 | `wf resources`, whole command                    | 1.02 times     | 0.17 s               |
 | `wf check` on a film of 100 shots, in the small  |                | 0.75 s               |
+| `wf gallery` of all 5,002 things, none changed   |                | 1.02 s               |
 
-Each of 100 shots costs 0.87 times what each of 10 does. A film is only ever looked up by name, so nothing lists the library.
+Each of 100 shots costs 0.87 times what each of 10 does. A film is only ever looked up by name, so nothing lists the library, except `wf gallery`, which is asked to.
+
+The gallery reads every resource and the size and age of every file it is made from, and hashes only files that changed. One changed thing draws only its own previews and those of what is made from it (proof 14).
 
 ## The preview
 

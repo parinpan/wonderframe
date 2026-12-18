@@ -48,9 +48,7 @@ export class RenderCache {
 
   static async open(path: string): Promise<RenderCache> {
     await mkdir(join(path, 'entries'), { recursive: true })
-    const locks = join(tmpdir(), 'wonderframe-locks', hashOfText(await realpath(path)))
-    await mkdir(locks, { recursive: true })
-    return new RenderCache(path, locks, await WorkFolder.create(join(path, 'work')))
+    return new RenderCache(path, await locksOf(path), await WorkFolder.create(join(path, 'work')))
   }
 
   /**
@@ -112,10 +110,20 @@ export class RenderCache {
       .filter((entry) => entry.startsWith(`${name}-`))
       .map((entry) => entry.slice(name.length + 1))
       .filter((key) => !key.includes('-'))
+    // One may be trimmed between the listing and the look, by another command: then it is not there.
     const used = await Promise.all(
-      keys.map(async (key) => ({ key, ms: (await stat(join(entries, `${name}-${key}`))).mtimeMs })),
+      keys.map(async (key) => {
+        const found = await stat(join(entries, `${name}-${key}`)).catch((error: unknown) => {
+          if (isMissing(error)) return undefined
+          throw error
+        })
+        return found ? [{ key, ms: found.mtimeMs }] : []
+      }),
     )
-    return used.sort((one, other) => other.ms - one.ms).map(({ key }) => key)
+    return used
+      .flat()
+      .sort((one, other) => other.ms - one.ms)
+      .map(({ key }) => key)
   }
 
   /** Publishes one file in an entry's folder, all at once. For makers written in TypeScript. */
@@ -126,18 +134,8 @@ export class RenderCache {
   }
 
   /** Drops what was used longest ago until this many bytes are left. Never what is being made. */
-  async trim(keepBytes: number): Promise<void> {
-    const found = await readdir(join(this.path, 'entries'), { withFileTypes: true })
-    const entries = await Promise.all(found.filter((entry) => entry.isDirectory()).map(({ name }) => this.weigh(name)))
-    let total = entries.reduce((sum, { bytes }) => sum + bytes, 0)
-    for (const { name, bytes } of entries.sort((one, other) => one.usedMs - other.usedMs)) {
-      if (total <= keepBytes) return
-      const lock = ProcessLock.try(join(this.locks, `${name}.lock`))
-      if (!lock) continue
-      await rm(join(this.path, 'entries', name), { recursive: true })
-      lock.release()
-      total -= bytes
-    }
+  async trim(keepBytes: number): Promise<Trimmed> {
+    return trimTogether([this.path], keepBytes)
   }
 
   /** Links every wanted file that is here and intact into the view. Returns the rest. */
@@ -198,16 +196,82 @@ export class RenderCache {
     return false
   }
 
-  private async weigh(name: string): Promise<{ name: string; bytes: number; usedMs: number }> {
-    const folder = join(this.path, 'entries', name)
-    const files = await readdir(folder)
-    const sizes = await Promise.all(files.map(async (file) => (await stat(join(folder, file))).size))
-    return { name, bytes: sizes.reduce((sum, size) => sum + size, 0), usedMs: (await stat(folder)).mtimeMs }
-  }
-
   private folderOf(id: EntryId): string {
     return join(this.path, 'entries', fileName(id))
   }
+}
+
+/** One thing kept in a cache: its folder, its size, and when it was last used. */
+export interface Weighed {
+  readonly cache: string
+  readonly name: string
+  readonly bytes: number
+  readonly usedMs: number
+}
+
+/** What a trim did. Entries being made were left, whatever their age. */
+export interface Trimmed {
+  readonly freedBytes: number
+  readonly keptBytes: number
+  readonly removed: number
+  readonly busy: number
+}
+
+/** Everything a cache keeps that can be made again. Nothing, where there is no cache. */
+export async function entriesOf(cache: string): Promise<Weighed[]> {
+  const found = await readdir(join(cache, 'entries'), { withFileTypes: true }).catch(() => [])
+  const weighed = await Promise.all(found.filter((entry) => entry.isDirectory()).map(({ name }) => weigh(cache, name)))
+  return weighed.filter((entry) => entry !== undefined)
+}
+
+/**
+ * Drops what was used longest ago, in all of these caches together, until this many bytes are left. Never what is being
+ * made: another command could be writing it.
+ */
+export async function trimTogether(caches: readonly string[], keepBytes: number): Promise<Trimmed> {
+  const entries = (await Promise.all(caches.map(entriesOf))).flat().sort((one, other) => one.usedMs - other.usedMs)
+  const holding = [...new Set(entries.map(({ cache }) => cache))]
+  const locks = new Map(await Promise.all(holding.map(async (cache) => [cache, await locksOf(cache)] as const)))
+  let total = entries.reduce((sum, { bytes }) => sum + bytes, 0)
+  let [freedBytes, removed, busy] = [0, 0, 0]
+  for (const { cache, name, bytes } of entries) {
+    if (total <= keepBytes) break
+    const lock = ProcessLock.try(join(locks.get(cache) ?? '', `${name}.lock`))
+    if (!lock) {
+      busy += 1
+      continue
+    }
+    try {
+      await rm(join(cache, 'entries', name), { recursive: true, force: true })
+    } finally {
+      lock.release()
+    }
+    total -= bytes
+    freedBytes += bytes
+    removed += 1
+  }
+  return { freedBytes, keptBytes: total, removed, busy }
+}
+
+/** Gone already, if another command trimmed it meanwhile. */
+async function weigh(cache: string, name: string): Promise<Weighed | undefined> {
+  const folder = join(cache, 'entries', name)
+  try {
+    const files = await readdir(folder)
+    const sizes = await Promise.all(files.map(async (file) => (await stat(join(folder, file))).size))
+    return { cache, name, bytes: sizes.reduce((sum, size) => sum + size, 0), usedMs: (await stat(folder)).mtimeMs }
+  } catch (error) {
+    if (isMissing(error)) return undefined
+    throw error
+  }
+}
+
+/** Kept on this computer, by where the cache really is, so that every command that uses it finds the same locks. */
+/** Where the locks of this folder are kept, whoever asks: found by its real path. */
+export async function locksOf(cache: string): Promise<string> {
+  const locks = join(tmpdir(), 'wonderframe-locks', hashOfText(await realpath(cache)))
+  await mkdir(locks, { recursive: true })
+  return locks
 }
 
 function storedName(name: string, sha256: string): string {

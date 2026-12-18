@@ -78,6 +78,8 @@ export { type Format, FormatSchema } from './format'
 export type { KeyedFrames } from './keyed-frames'
 export { type LabelBox, layOutLabels, layOutTitles, type TitleBox } from './labels'
 export {
+  type Alone,
+  type Begin,
   defineLayer,
   type GivenFile,
   type LayerEnding,
@@ -85,6 +87,8 @@ export {
   type LayerSetting,
   type LayerSettingWith,
   type OpenLayer,
+  type ShowsAlone,
+  type Used,
 } from './layer-kind'
 export { dataOf, gather, type Loaded } from './loaded'
 export { type Inspection, type Level, type Meaning, type Meanings, MeaningsSchema, unlevel } from './meaning'
@@ -132,7 +136,7 @@ export {
   type SurfaceDefinition,
 } from './resource'
 export type { Assume, Assumption } from './shared-default'
-export { askedTwice, filesNeeded, type LayerContext, resourcesNeeded, ShotLayers } from './shot-layers'
+export { askedTwice, filesNeeded, type LayerContext, resourcesNeeded, ShotLayers, toldTo } from './shot-layers'
 export { type Sight, shareSeen, shareShown, sightOf } from './sight'
 export { estimateSpeech } from './speech-estimate'
 export { captionArea, type FilmStyle, filmStyleOf, fitProfile, pictureArea, type Style, type StylePart } from './style'

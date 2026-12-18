@@ -1,11 +1,11 @@
 import { type ChildProcess, spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtemp, readdir, readFile, rm, truncate, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, symlink, truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { InputSnapshot, RenderCache } from '../src'
+import { entriesOf, InputSnapshot, RenderCache, trimTogether } from '../src'
 
 const MAKER = join(import.meta.dirname, 'support/make-numbers.ts')
 const ID = { name: 'numbers', key: 'one' }
@@ -95,6 +95,9 @@ test('every version of a thing can be found again, the last used first', async (
   await ask(NAMES, { name: 'numbers', key: 'a' })
   await ask(NAMES, { name: 'numbers-odd', key: 'z' })
   expect(await (await RenderCache.open(path)).keysOf('numbers')).toEqual(['a', 'c', 'b'])
+  // Trimmed by another command between the listing and the look: not there, and no error.
+  await symlink(join(path, 'gone'), join(path, 'entries', 'numbers-d'))
+  expect(await (await RenderCache.open(path)).keysOf('numbers')).toEqual(['a', 'c', 'b'])
 })
 
 test('a maker that leaves something out is an error, not a gap', async () => {
@@ -124,9 +127,32 @@ test('trimming drops what was used longest ago, and never what is being made', a
 
   await cache.fill(ID, ['0.txt'], async (_, into) => {
     await cache.publish(into, '0.txt', 'kept')
-    await cache.trim(0)
+    expect(await cache.trim(0)).toMatchObject({ removed: 2, busy: 1 })
     expect(await readdir(join(path, 'entries'))).toEqual(['numbers-one'])
   })
+})
+
+test('caches are trimmed together, by when each thing was used and not by which cache it is in', async () => {
+  const other = join(folder, 'other')
+  const askIn = async (cache: string, key: string) => {
+    const opened = await RenderCache.open(cache)
+    await opened.fill({ name: 'numbers', key }, NAMES, async (missing, into) => {
+      for (const name of missing) await opened.publish(into, name, `this is ${name}`)
+    })
+    await pause(20)
+  }
+  await askIn(path, 'oldest')
+  await askIn(other, 'old')
+  await askIn(path, 'new')
+  await askIn(other, 'newest')
+  const bytes = right(NAMES).join('').length
+  const nowhere = join(folder, 'never-made')
+  expect(await entriesOf(nowhere)).toEqual([])
+
+  const trimmed = await trimTogether([path, other, nowhere], 2 * bytes)
+  expect(trimmed).toEqual({ freedBytes: 2 * bytes, keptBytes: 2 * bytes, removed: 2, busy: 0 })
+  expect(await readdir(join(path, 'entries'))).toEqual(['numbers-new'])
+  expect(await readdir(join(other, 'entries'))).toEqual(['numbers-newest'])
 })
 
 test(

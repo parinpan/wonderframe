@@ -1,6 +1,9 @@
 import { join } from 'node:path'
+import { WorkFolder } from '@wonderframe/cache'
 import type { Cut, Project } from '@wonderframe/core'
 import { Benchmark } from './benchmark'
+import { cacheCommand } from './cache-command'
+import { drawWith, Gallery, GalleryFolder, showingFor } from './gallery'
 import { Installed } from './installed'
 import { timeJobs } from './job-times'
 import { LivePreview } from './live-preview'
@@ -17,6 +20,7 @@ export interface CommandOptions {
   readonly frames?: string | undefined
   readonly accept?: string | undefined
   readonly long?: string | undefined
+  readonly keep?: string | undefined
   readonly jobs: boolean
   readonly calibrate: boolean
   readonly record: boolean
@@ -30,6 +34,7 @@ interface CommandRequest {
   /** Everything typed after the project's name. */
   readonly details: readonly string[]
   readonly options: CommandOptions
+  readonly where: Workspace
 }
 
 interface Command {
@@ -162,6 +167,26 @@ const COMMANDS: Readonly<Record<string, Command>> = {
       console.log((await studio.open(shot)).join('\n'))
     },
   },
+  gallery: {
+    usage: 'framing=<name> light=<name> [owners]',
+    summary: 'draw every resource it may use alone, and write a page of them',
+    async run({ folder, project, places, details, options, where }) {
+      const asked = Object.fromEntries(
+        details.flatMap((detail) => (detail.includes('=') ? [detail.split('=', 2)] : [])),
+      )
+      const owners = details.filter((detail) => !detail.includes('='))
+      const gallery = Gallery.at(places, project, folder, await showingFor(project, asked))
+      const work = await WorkFolder.create(join(places.cacheFolder, 'gallery-work'))
+      const draw = drawWith(async (shots) => {
+        const film = new GalleryFolder(folder, shots)
+        const studio = new Studio(film, await new Installed(where).open(film, options.profile), places)
+        return studio.pictures('draft', await work.folder('pictures'))
+      })
+      const { page, drawn, unchanged, failed } = await gallery.update(owners, draw)
+      console.log(`${drawn} drawn, ${unchanged} unchanged, ${failed} could not be drawn`)
+      console.log(page)
+    },
+  },
   bench: {
     usage: '[--accept="why"] [--long=300] [--jobs]',
     summary:
@@ -189,6 +214,11 @@ const COMMANDS: Readonly<Record<string, Command>> = {
 }
 
 const VERIFY = { name: 'verify', usage: '[project]', summary: 'check that finished films are exactly as they were' }
+const CACHE = {
+  name: 'cache',
+  usage: '[project] [--keep=20GB]',
+  summary: 'how much each cache holds; --keep drops what was used longest ago',
+}
 const USAGE_COLUMN = 42
 
 export function usage(): string {
@@ -196,6 +226,7 @@ export function usage(): string {
   return [
     ...Object.entries(COMMANDS).map(([name, { usage, summary }]) => line(`wf ${name} <project> ${usage}`, summary)),
     line(`wf ${VERIFY.name} ${VERIFY.usage}`, VERIFY.summary),
+    line(`wf ${CACHE.name} ${CACHE.usage}`, CACHE.summary),
     '',
     'Add --profile=<name> to see a project in another look. It never replaces its own films.',
   ].join('\n')
@@ -208,6 +239,8 @@ export async function runCommand(
 ): Promise<void> {
   // Finished films have no choices left to load, so this is the one command that opens no studio.
   if (name === VERIFY.name) return verify(id ? [id] : await finishedProjects(where), where)
+  // Caches belong to every film, and to films that are gone, so this one needs none named.
+  if (name === CACHE.name) return cacheCommand(id, options.keep, where)
   const command = COMMANDS[name]
   if (!command) throw new Error(name ? `there is no command "${name}"\n${usage()}` : usage())
   if (!id) throw new Error(`name a project: wf ${name} <project> ${command.usage}`)
@@ -223,7 +256,8 @@ export async function runCommand(
     cacheFolder: where.cacheOf(id),
     outputFolder: options.profile ? join(where.outputOf(id), `as-${project.profile.id}`) : where.outputOf(id),
   }
-  return command.run({ folder, project, places, studio: new Studio(folder, project, places), details, options })
+  const studio = new Studio(folder, project, places)
+  return command.run({ folder, project, places, studio, details, options, where })
 }
 
 /** Only the film's own look leaves the studio, and only made with this repository's code. */

@@ -184,7 +184,7 @@ export function filesNeeded(shots: readonly Shot[], { layers }: Pick<Loaded, 'la
 }
 
 /** What a layer says to its kind: all that the engine does not read itself. */
-function toldTo({
+export function toldTo({
   kind: _kind,
   name: _name,
   area: _area,

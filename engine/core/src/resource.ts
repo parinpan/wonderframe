@@ -117,6 +117,8 @@ const ShapeFields = z.strictObject({
       z.strictObject({ id: ResourceIdSchema, options: chosenOptions.optional(), on: NameSchema, ...StandShape }),
     )
     .optional(),
+  /** Others whose forms its own forms build on, without containing them: houses drawn with another's code. */
+  uses: z.array(ResourceIdSchema).optional(),
   /** Files that its forms open, beside this one. */
   data: z.array(z.string().regex(/^\.\/(?!.*\.\.)/, 'use a file beside this one')).optional(),
   /** Ways to draw it, and the file for each. Renderers say which they can read. */
@@ -214,8 +216,10 @@ export function isDressed(resource: Resource): resource is Resource<Dressed> {
 }
 
 /** The resources that one is made of directly. */
+/** Every resource whose files this one's drawing may read: what it dresses, contains or uses. */
 export function madeOf({ definition }: Resource): string[] {
-  return 'from' in definition ? [definition.from] : Object.values(definition.contains ?? {}).map(({ id }) => id)
+  if ('from' in definition) return [definition.from]
+  return [...Object.values(definition.contains ?? {}).map(({ id }) => id), ...(definition.uses ?? [])]
 }
 
 /** Every resource a film uses, by id. */

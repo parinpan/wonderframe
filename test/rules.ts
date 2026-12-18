@@ -1,4 +1,5 @@
 import { dirname, join } from 'node:path'
+import { madeOf, type ResourceDefinition } from '@wonderframe/core'
 import type { Layer, Package, TextFile } from './repository'
 
 /*
@@ -118,6 +119,36 @@ export function foreignPython(files: readonly TextFile[], packages: readonly Pac
       .filter((module) => /^(engine|look|assets)\b/.test(module))
       .filter((module) => !mayUse.some((name) => module === name || module.startsWith(`${name}.`)))
       .map((module) => `${path} imports ${module}`)
+  })
+}
+
+/**
+ * A resource's Python that imports another resource that its `resource.json` does not name. What a resource is made
+ * from is what decides which pictures an edit makes old, so it must be said.
+ * `definitions` holds each resource's definition by its folder, such as `extensions/pack-tea/resources/pot`.
+ */
+export function undeclaredResources(
+  files: readonly TextFile[],
+  definitions: ReadonlyMap<string, ResourceDefinition>,
+): string[] {
+  const idOf = (folder: string) => {
+    const [, owner = '', , name = ''] = folder.split('/')
+    return `${owner.replace(/^(pack|profile)-/, '')}/${name}`
+  }
+  const modules = [...definitions.keys()].map((folder) => {
+    const id = idOf(folder)
+    return { id, module: `assets.${id.replace('/', '.').replaceAll('-', '_')}` }
+  })
+  return files.flatMap(({ path, text }) => {
+    const folder = path.split('/').slice(0, 4).join('/')
+    const definition = definitions.get(folder)
+    if (!definition) return []
+    const own = idOf(folder)
+    const declared = new Set([own, ...madeOf({ id: own, folder, definition })])
+    return [...text.matchAll(/^[ \t]*(?:from|import)[ \t]+([\w.]+)/gm)].flatMap(([, imported = '']) => {
+      const found = modules.find(({ module }) => imported === module || imported.startsWith(`${module}.`))
+      return found && !declared.has(found.id) ? [`${path} imports ${found.id}, which ${own} does not name`] : []
+    })
   })
 }
 

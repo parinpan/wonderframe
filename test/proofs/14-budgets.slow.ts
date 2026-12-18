@@ -1,8 +1,16 @@
 import { execFile } from 'node:child_process'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import { workspace } from '@wonderframe/cli'
+import {
+  type DrawPreviews,
+  Gallery,
+  Installed,
+  type Preview,
+  ProjectFolder,
+  showingFor,
+  workspace,
+} from '@wonderframe/cli'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { z } from 'zod'
 import { exists, livingProjects, packages, profileFilms } from '../repository'
@@ -61,6 +69,11 @@ const NOSY = `
     },
   }`
 
+/** Below this, a gallery with nothing to draw keeps one's train of thought. */
+const GALLERY_SECONDS = 2
+const GALLERY = 'gallery'
+const STAGING = ['framing=near', 'light=interior']
+
 const median = (values: readonly number[]) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0
 
 /** Seconds that a whole command takes, as a person would run it. */
@@ -117,6 +130,67 @@ describe('a library that grew', () => {
       await workspace.rewrite(`projects/${MEASURED}/project.json`, (it: object) => ({ ...it, reviews: [] }))
     }
     expect(large / small).toBeGreaterThan(GROWS_WITH_THE_LIBRARY)
+  })
+
+  test('a gallery of every thing draws nothing when nothing changed, and only what changed when one did', async () => {
+    if (!many) throw new Error('nothing was generated')
+    const { where } = many
+    const packs = Array.from({ length: MANY.otherPacks + 1 }, (_, pack) => `lot-${pack}`)
+    await many.plant(`projects/${GALLERY}`, {
+      'production.json': productionOf(GALLERY, 1),
+      'words/en.json': { line: 'Here it {now}is.' },
+      // Two that are made from a thing in a pack, so that changing it must draw them too.
+      'resources/shelf/resource.json': {
+        summary: 'A shelf with a thing on it',
+        licence: 'invented',
+        parts: { whole: 'All of it' },
+        marks: { top: 'Where things stand' },
+        surfaces: { structure: 'All of it' },
+        contains: { held: { id: 'lot-0/thing-0', on: 'top' } },
+        forms: { blender: './shelf.py' },
+      },
+      'resources/shelf/shelf.py': '"""Declared and never built."""\n',
+      'resources/painted/resource.json': { summary: 'A thing, painted', licence: 'invented', from: 'lot-0/thing-0' },
+    })
+    const choices = JSON.parse(await readFile(join(where.projects, MEASURED, 'project.json'), 'utf8'))
+    await writeFile(join(where.projects, GALLERY, 'project.json'), JSON.stringify({ ...choices, id: GALLERY, packs }))
+
+    const folder = new ProjectFolder(GALLERY, where.projects)
+    const project = await new Installed(where).open(folder)
+    const places = { root: where.root, cacheFolder: where.cacheOf(GALLERY) }
+    const showing = await showingFor(project, { framing: 'near', light: 'interior' })
+    const gallery = () => Gallery.at(places, project, folder, showing)
+    const pictures = join(where.root, 'drawn')
+    await mkdir(pictures)
+    const asked: Preview[][] = []
+    // Nothing here can be drawn in Blender, and what is measured is everything but the drawing.
+    const draw: DrawPreviews = async (previews) => {
+      asked.push([...previews])
+      const made = previews.map(async ({ id }) => {
+        await writeFile(join(pictures, `${id}.png`), id)
+        return [id, { file: join(pictures, `${id}.png`), problems: [] }] as const
+      })
+      return new Map(await Promise.all(made))
+    }
+    const every = MANY.inItsPack + MANY.otherPacks * MANY.inEachOther + 2
+    expect(every).toBe(5002)
+    expect(await gallery().update([], draw)).toMatchObject({ drawn: every, failed: 0 })
+
+    const command = [join(where.engine, 'cli/src/cli.ts'), 'gallery', GALLERY, ...STAGING]
+    const times: number[] = []
+    for (let time = 0; time <= TIMES; time += 1) {
+      const began = performance.now()
+      const { stdout } = await run(process.execPath, ['--import', 'tsx', ...command], { cwd: where.root })
+      if (time > 0) times.push((performance.now() - began) / 1000)
+      expect(stdout).toContain(`0 drawn, ${every} unchanged, 0 could not be drawn`)
+    }
+    note('wf gallery of 5,000 things, nothing changed', median(times), GALLERY_SECONDS, 's')
+    expect(median(times)).toBeLessThan(GALLERY_SECONDS)
+
+    await writeFile(join(where.extensions, 'pack-lot-0/resources/thing-0/thing.py'), '"""Changed."""\n')
+    expect(await gallery().update([], draw)).toMatchObject({ drawn: 3, unchanged: every - 3 })
+    const redrawn = asked.at(-1)?.map(({ resource }) => resource)
+    expect(redrawn?.toSorted()).toEqual([`${GALLERY}/painted`, `${GALLERY}/shelf`, 'lot-0/thing-0'])
   })
 
   test('checking grows no faster than the film', async () => {

@@ -1,4 +1,5 @@
 import {
+  type Begin,
   defineLayer,
   FramingSchema,
   lookUp,
@@ -7,6 +8,7 @@ import {
   PartSchema,
   splitTarget,
   type Track,
+  type Used,
 } from '@wonderframe/core'
 import { z } from 'zod'
 import { cameraControls } from '../stage/camera'
@@ -40,19 +42,38 @@ const StageLookSchema = z.strictObject({
 })
 
 /** A set, a cast and a camera, for any renderer that can draw them in three dimensions. */
+const StageDataSchema = z.strictObject({
+  set: SetSchema,
+  cast: CastSchema,
+  camera: z.strictObject({ on: PartSchema, framing: FramingSchema }),
+  /** Whatever the profile calls it. `none` is a choice too, here and below. */
+  light: NameSchema.meta({ id: 'Light' }),
+  lightFor: PartSchema,
+  guide: NameSchema.meta({ id: 'Guide' }),
+  creep: NameSchema.meta({ id: 'Creep' }),
+})
+type StageData = z.infer<typeof StageDataSchema>
+
 export default defineLayer({
-  data: z.strictObject({
-    set: SetSchema,
-    cast: CastSchema,
-    camera: z.strictObject({ on: PartSchema, framing: FramingSchema }),
-    /** Whatever the profile calls it. `none` is a choice too, here and below. */
-    light: NameSchema.meta({ id: 'Light' }),
-    lightFor: PartSchema,
-    guide: NameSchema.meta({ id: 'Guide' }),
-    creep: NameSchema.meta({ id: 'Creep' }),
-  }),
+  data: StageDataSchema,
   look: StageLookSchema,
   uses: usedBy,
+  alone: {
+    needs: ['Framing', 'Light'],
+    show({ resource, options, part, name, names }, film) {
+      const on = `${name}.${part}`
+      const data = {
+        set: { id: resource, options },
+        cast: {},
+        camera: { on, framing: names.Framing ?? '' },
+        light: names.Light ?? '',
+        lightFor: on,
+        guide: NONE,
+        creep: NONE,
+      }
+      return { data, begin: firstBegin(resource, name, film) }
+    },
+  },
   open(
     { set, cast: members, camera: opening, light, lightFor, guide, creep },
     { name, id, size, style, look, catalogue, report, assume },
@@ -118,6 +139,21 @@ export default defineLayer({
     }
   },
 })
+
+/**
+ * Where the film first shows this resource, its controls begin as they did there. A resource that the film never shows
+ * begins where its own definition says.
+ */
+function firstBegin(resource: string, name: string, film: readonly Used<StageData>[]): Begin {
+  for (const { name: stage, data, begin } of film) {
+    const members = Object.entries<{ readonly id?: string | undefined }>({ [stage]: data.set, ...data.cast })
+    const alias = members.find(([, member]) => member.id === resource)?.[0]
+    if (alias === undefined) continue
+    const own = Object.entries(begin).filter(([control]) => control.startsWith(`${alias}.`))
+    return Object.fromEntries(own.map(([control, position]) => [`${name}${control.slice(alias.length)}`, position]))
+  }
+  return {}
+}
 
 function byMember(
   tracks: readonly (readonly [target: string, values: Track])[],

@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { finishedProjects, Installed, ProjectFolder, ResourceLibrary, workspace } from '@wonderframe/cli'
-import { ProfileSchema } from '@wonderframe/core'
+import { ProfileSchema, type ResourceDefinition } from '@wonderframe/core'
 import { describe, expect, test } from 'vitest'
 import {
   exists,
@@ -33,6 +33,7 @@ import {
   rememberingPictures,
   styledResources,
   thinkingWhileDrawing,
+  undeclaredResources,
 } from './rules'
 
 const all = await packages()
@@ -152,6 +153,15 @@ test('the core knows no verb, curve, renderer or kind of layer by name', async (
   ).toEqual([])
 })
 
+/** Everything a stage, a picture or their players are called, as code would name them. */
+const LAYER_NAMES = /(['"`])(stage|picture|frames|still)\1(?! in )/
+
+test('nor does the rest of the engine know a kind of layer by name', async () => {
+  const source = await textFiles(['engine/cli/src', 'engine/cache/src'], /\.ts$/)
+  expect(source.length).toBeGreaterThan(10)
+  expect(source.filter(({ text }) => LAYER_NAMES.test(text)).map(({ path }) => path)).toEqual([])
+})
+
 describe('shared code and documents belong to no film and no look', () => {
   test('they name no project and no profile', async () => {
     const files = (await textFiles(SHARED_WORDS, READABLE)).filter(({ path }) => !WRITTEN_BY_OTHERS.test(path))
@@ -256,6 +266,21 @@ describe('every resource, whoever owns it', () => {
     expect((await library.load(await library.ids())).missing).toEqual([])
   })
 
+  test('says which other resources its drawing reads', async () => {
+    const folders = await resourceFolders()
+    const definitions = new Map(
+      await Promise.all(
+        folders.map(async (folder) => {
+          const text = await readFile(join(ROOT, folder, 'resource.json'), 'utf8')
+          return [folder, JSON.parse(text) as ResourceDefinition] as const
+        }),
+      ),
+    )
+    const files = (await textFiles(LAYERS, /\.py$/)).filter(({ path }) => /^[^/]+\/[^/]+\/resources\//.test(path))
+    expect(files.length).toBeGreaterThan(2)
+    expect(undeclaredResources(files, definitions)).toEqual([])
+  })
+
   test('lets a profile choose how it looks', async () => {
     const files = (await textFiles(LAYERS, CODE)).filter(({ path }) => /^[^/]+\/[^/]+\/resources\//.test(path))
     expect(files.length).toBeGreaterThan(2)
@@ -317,6 +342,13 @@ describe('these rules notice what they are for', () => {
     ['Earl waves'],
   ])('shared text that says "%s"', (text) => {
     expect(mentions([{ path: 'docs/x.md', text }], ownedNames([look, film]))).not.toEqual([])
+  })
+
+  test('a command that builds a layer of a kind it knows by name', () => {
+    expect(LAYER_NAMES.test("const layers = [{ kind: 'stage', set }]")).toBe(true)
+    expect(LAYER_NAMES.test('const layers = [{ kind: "picture", file }]')).toBe(true)
+    expect(LAYER_NAMES.test('const layers = [{ kind: `frames`, folder }]')).toBe(true)
+    expect(LAYER_NAMES.test("console.log('the stage is set')")).toBe(false)
   })
 
   test('but not words that only look similar', () => {
@@ -413,6 +445,31 @@ describe('these rules notice what they are for', () => {
     }
     expect(importing('profiles/night-shift/blender/look/paint.py', 'assets.tea.pot')).toHaveLength(1)
     expect(styledResources([{ path: pot, text: 'palette.sky' }])).toHaveLength(1)
+  })
+
+  test('a resource that draws with another one it does not name', () => {
+    const cup = { summary: 's', licence: 'original', parts: {}, surfaces: {}, forms: { blender: './cup.py' } }
+    const definitions = new Map<string, ResourceDefinition>([
+      ['extensions/pack-tea/resources/cup', cup],
+      ['extensions/pack-tea/resources/pot', { ...cup, uses: ['tea/cup'] }],
+      ['extensions/pack-tea/resources/tray', { ...cup, contains: { cup: { id: 'tea/cup', on: 'top' } } }],
+      ['extensions/pack-tea/resources/saucer', cup],
+      ['extensions/pack-tea/resources/blue-cup', { from: 'tea/cup', summary: 's', options: {} } as never],
+    ])
+    const importing = (folder: string, line: string) =>
+      undeclaredResources([{ path: `extensions/pack-tea/resources/${folder}/x.py`, text: `${line}\n` }], definitions)
+    expect(importing('saucer', 'from assets.tea.cup.cup import Cup')).toHaveLength(1)
+    expect(importing('saucer', 'import assets.tea.cup')).toHaveLength(1)
+    for (const [folder, line] of [
+      ['pot', 'from assets.tea.cup.cup import Cup'],
+      ['tray', 'from assets.tea.cup import cup'],
+      ['blue-cup', 'from assets.tea.cup.cup import Cup'],
+      ['saucer', 'from assets.tea.saucer.rim import rim'],
+      ['saucer', 'from .rim import rim'],
+      ['saucer', 'from engine import geometry'],
+    ]) {
+      expect(importing(folder ?? '', line ?? ''), line).toEqual([])
+    }
   })
 
   test('but a pack may say what its own resources and their parts are called, and nobody else may', () => {

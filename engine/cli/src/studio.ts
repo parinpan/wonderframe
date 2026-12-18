@@ -62,6 +62,12 @@ interface Readiness {
   readonly occasion: Occasion | null
 }
 
+/** One still, and what the checks found in its shot. */
+export interface Picture {
+  readonly file: string
+  readonly problems: readonly string[]
+}
+
 export interface StudioPlaces {
   readonly root: string
   readonly cacheFolder: string
@@ -412,6 +418,24 @@ export class Studio {
       files.push(await deliver(`${quality}-${plateName(frame)}`, (file) => film.still(file, frame)))
     }
     return files
+  }
+
+  /**
+   * One still from the middle of each shot, into this folder, by shot. For looking only, like a storyboard: what the
+   * checks find is said, and nothing is refused.
+   */
+  async pictures(quality: FilmQuality, folder: string): Promise<Map<string, Picture>> {
+    const surveyed = await this.examine()
+    for (const problem of surveyed.problems) console.log(`- ${problem}`)
+    const { shots } = surveyed.cut
+    const middles = shots.map(({ startFrame, durationInFrames }) => startFrame + Math.floor(durationInFrames / 2))
+    const files = await this.single(surveyed, quality, middles, (name, write) => this.deliver(name, write, { folder }))
+    return new Map(
+      shots.map(({ id }, index) => {
+        const problems = surveyed.problems.filter((problem) => problem.startsWith(`${id}: `))
+        return [id, { file: files[index] ?? '', problems: problems.map((problem) => problem.slice(id.length + 2)) }]
+      }),
+    )
   }
 
   /** Saves a shot in its renderer's own format, to look around in. One file for each layer that is drawn. */

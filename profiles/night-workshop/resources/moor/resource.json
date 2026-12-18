@@ -22,5 +22,6 @@
     "lit-window": "Its windows"
   },
   "contains": { "sky": { "id": "night-workshop/sky", "on": "crest", "options": { "over": "land" } } },
+  "uses": ["night-workshop/cottage", "night-workshop/stone"],
   "forms": { "blender": "./moor.py" }
 }

@@ -1,3 +1,13 @@
+export {
+  type DrawPreviews,
+  drawWith,
+  Gallery,
+  GalleryFolder,
+  type Preview,
+  type Showing,
+  showingFor,
+  subjectsOf,
+} from './gallery'
 export { Installed } from './installed'
 export { InstalledLibrary, type Shelf } from './installed-library'
 export { ProjectFolder } from './project-folder'

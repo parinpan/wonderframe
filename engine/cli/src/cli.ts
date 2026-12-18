@@ -24,6 +24,7 @@ async function main(): Promise<void> {
       frames: { type: 'string' },
       accept: { type: 'string' },
       long: { type: 'string' },
+      keep: { type: 'string' },
       jobs: { type: 'boolean', default: false },
       calibrate: { type: 'boolean', default: false },
       record: { type: 'boolean', default: false },

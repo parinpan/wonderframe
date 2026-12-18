@@ -33,7 +33,7 @@ They are in `engine/core/src/extensions.ts`, those for movement in `action.ts`, 
 | `Profile`    | `profile.json`: values, and recipes      | All but its name, version, status and pacing      |
 | `Format`     | Picture size, frame rate and safe area   |                                                   |
 | `Verb`       | What an action writes to the score       |                                                   |
-| `LayerKind`  | One kind of picture, from data to source | A pen for its own verbs, files of the film's own  |
+| `LayerKind`  | One kind of picture, from data to source | A pen for its verbs, film files, a thing alone    |
 
 A workflow is an extension made of skills. A project names it with `"workflow"`.
 
@@ -71,6 +71,8 @@ So a planet may be three things: its measured shape in a pack, its enamel in a p
 | Nothing new appears outside the four layers                                                                       | `test/architecture.test.ts`                                                                                                                 |
 | Finished films never change                                                                                       | `npm run check:productions`, `engine/cli/test/protected-files.test.ts`, read-only folders                                                   |
 | The core names no verb, curve or kind of layer, not even the engine's own                                         | `test/architecture.test.ts`                                                                                                                 |
+| The rest of the engine knows no kind of layer by name either                                                      | `test/architecture.test.ts`                                                                                                                 |
+| A resource names every other resource its drawing code imports, as it decides which previews an edit makes old    | `test/architecture.test.ts`                                                                                                                 |
 | A movement or a player depends only on its frame                                                                  | Every shot is worked out twice, in opposite orders; a test reads the source for clocks, files, dice and memory; proof 8, on finished frames |
 | A film is data, also one that a profile keeps to show itself                                                      | `test/architecture.test.ts`, for finished ones too. It finds code anywhere but in its own resources, verbs and curves                       |
 | A film is exported only in its own look                                                                           | `engine/cli/test/commands.test.ts`                                                                                                          |
