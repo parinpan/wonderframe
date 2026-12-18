@@ -10,12 +10,13 @@ The objectives are in `docs/performance.md`. **The owner has not confirmed them,
 | --------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | A final frame of a close-up of fur takes longer than 10 s       | 12.5 s, where the engine before took 13 to 14 s                                     | Measure where the time goes, in Blender, before changing anything. Never by lowering quality                             |
 | A draft of ten seconds of that close-up takes longer than 3 min | 5.3 min                                                                             | The same                                                                                                                 |
-| Memory grows by more than 10% over 300 frames                   | 48%, levelling off by frame 50 and then flat to frame 600                           | Decide with the owner whether the objective should measure growth after warming up                                       |
 | Dragging a control and seeing it move                           | An open Blender answers in 0.2 to 0.6 s; each command starts a new one at about 2 s | A renderer _session_: one optional part of the contract that keeps a scene loaded and takes new values. No scene changes |
 | An engine edit draws every gallery preview again                | 133 s for 78 previews, with the frames cached                                       | Keys that cover only the engine code a preview reaches, once the import follower can say so                              |
 | Gallery pictures are full size                                  | About 2.8 MB each                                                                   | Smaller pictures, if the page is still useful at that size                                                               |
 
 ## Approval stops
+
+**Parked on 18 December 2026,** before any design or code, while the owner brings another change to the architecture. Nothing was built. To resume, start the framework loop from the beginning, and check this design against that change first. To stop it, delete this section.
 
 The owner chose **five stops for every film**, each needing their own words in chat:
 

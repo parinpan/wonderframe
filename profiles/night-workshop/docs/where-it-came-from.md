@@ -1,6 +1,6 @@
 # Where each old piece went
 
-The first film kept a library of 35 pieces. This says who owns each part of them now, and why. The originals are untouched, inside that film. "Pack" means `solar-system`, unless another is named.
+The first film kept a library of 35 pieces. This says who owns each part of them now, and why. The originals are untouched, in the archive and Git history. "Pack" means `solar-system`, unless another is named. On 18 December 2026 the owner confirmed that the measured globes and the orrery's machinery belong in that pack, apart from this world, which dresses them.
 
 ## Things, and what they are made of
 

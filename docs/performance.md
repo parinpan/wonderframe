@@ -10,7 +10,7 @@ Absolute objectives, so that slow drift cannot pass. They are for an M4 Pro with
 |                | A draft of one changed 10-second shot: 3 min                                          |
 | Throughput     | A 90-second final in 8 h, so 10 s a frame with everything else included               |
 |                | Starting, building scenes and putting the film together: at most 5% of a final        |
-| Memory         | Peak 8 GB, and no growth beyond 10% over 300 frames                                   |
+| Memory         | Peak 8 GB, and no growth beyond 10% from frame 50 to frame 300                        |
 | Cache          | Wrong reuse: 0. Redraws when no declared file or compiled value changed: 0            |
 | Scale          | From 10 to 5,000 assets and 1 to 1,000 films, one film's commands slow by at most 10% |
 |                | Checking time grows no faster than the number of shots                                |

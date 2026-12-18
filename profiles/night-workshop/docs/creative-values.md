@@ -1,6 +1,18 @@
 # Every creative value, and who uses it
 
-Generated from the files on 18 December 2026, for the owner to decide: **which of these are Night Workshop's, and which belong only to the padlock film?** From step 6, `wf explain` will print this live. Until then this page can fall behind.
+Generated from the files on 18 December 2026, for the owner to decide: **which of these are Night Workshop's, and which belong only to the padlock film?** `wf explain` prints them live, so this page can fall behind.
+
+## What the owner decided, on 18 December 2026
+
+None of them belongs only to the padlock film. Of the values in section 1, which reach every film:
+
+| Values                                                                                                                                                                          | Decided                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Those the first film had, marked "The same": its type, captions, colours, grade, glow, grain, vignette and the voice's volume, and `pacing/maximumSeconds`, which the owner set | **Night Workshop's, approved**                                                                             |
+| Those set while the padlock was the only film: pacing, labels, the clarity standards, how far captions keep clear, the soft edge behind them, and the lines of labels           | **Night Workshop's, provisional.** The owner confirms them after watching a draft of the showcase          |
+| `speech/secondsPerCharacter` and `speech/pauseSeconds`                                                                                                                          | **Not approved.** They were measured on one voice, and are measured again with the voice the owner chooses |
+
+Sections 2 to 6 needed no decision: a film uses a named value only by asking for it, and Pip's acting is the original's.
 
 "Pip's scenes" are the showcase, `orrery`, `moonrise`, `behind` and `vista`, and his character sheet, `turnaround`. "First film" is the one that Pip came from.
 

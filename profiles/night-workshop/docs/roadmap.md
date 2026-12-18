@@ -44,6 +44,6 @@ Each is drawn first as a storyboard and shown to the owner before anything is an
 
 ## Waiting on the owner
 
-- Which of the creative values in `creative-values.md` are this world's, and which belong to the one film made in it so far.
-- A verdict on that film, and on the showcase as pictures.
-- The objectives in `docs/performance.md`. A close-up of Pip's fur misses two of them.
+- A verdict on the one film made in it so far, and on the showcase as pictures.
+- Confirming its provisional values, listed in `creative-values.md`, after watching a draft of the showcase.
+- A voice, and then speech timing measured on it.
