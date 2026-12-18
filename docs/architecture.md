@@ -90,23 +90,23 @@ So a planet may be three things: its measured shape in a pack, its enamel in a p
 
 Permanent, in `test/proofs/`. Each also catches a mistake planted for it. Files ending in `.slow.ts` render, and run in `npm run check:full`.
 
-| #   | Proof                                 | Status                                                                                            |
-| --- | ------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| 1   | The engine alone                      | passed                                                                                            |
-| 2   | Remove any profile, pack or extension | passed                                                                                            |
-| 3   | Replace the renderer                  | passed                                                                                            |
-| 4   | Add behaviours from outside           | passed, in both renderers                                                                         |
-| 5   | Add a medium from outside             | passed                                                                                            |
-| 6   | Profiles side by side                 | passed                                                                                            |
-| 7   | Switch between projects               | passed, for locks too                                                                             |
-| 8   | Any order of drawing                  | passed, for Blender and for finished frames with a layer drawn live                               |
-| 9   | A cache that breaks                   | passed. Finals that change while they are drawn: proof 16                                         |
-| 10  | Only what changed                     | passed, for locks too                                                                             |
-| 11  | Films with no code                    | partly verified: words and a drawing, on finished frames. With a profile's character: step 7      |
-| 12  | Change a shared default               | passed                                                                                            |
-| 13  | Finished films are safe               | partly verified: restored from this computer. From independent storage: step 10                   |
-| 14  | Budgets                               | partly verified: measured with fur and large maps too. The owner has not confirmed the objectives |
-| 15  | Films that share a profile            | passed                                                                                            |
-| 16  | A final is only what is locked        | passed, with real commands in a repository of its own                                             |
+| #   | Proof                                 | Status                                                                                             |
+| --- | ------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 1   | The engine alone                      | passed                                                                                             |
+| 2   | Remove any profile, pack or extension | passed                                                                                             |
+| 3   | Replace the renderer                  | passed                                                                                             |
+| 4   | Add behaviours from outside           | passed, in both renderers                                                                          |
+| 5   | Add a medium from outside             | passed                                                                                             |
+| 6   | Profiles side by side                 | passed                                                                                             |
+| 7   | Switch between projects               | passed, for locks too                                                                              |
+| 8   | Any order of drawing                  | passed, for Blender and for finished frames with a layer drawn live                                |
+| 9   | A cache that breaks                   | passed. Finals that change while they are drawn: proof 16                                          |
+| 10  | Only what changed                     | passed, for locks too                                                                              |
+| 11  | Films with no code                    | passed: words and a drawing, on finished frames; and each film a profile keeps, with its character |
+| 12  | Change a shared default               | passed                                                                                             |
+| 13  | Finished films are safe               | partly verified: restored from this computer. From independent storage: step 10                    |
+| 14  | Budgets                               | partly verified: measured with fur and large maps too. The owner has not confirmed the objectives  |
+| 15  | Films that share a profile            | passed                                                                                             |
+| 16  | A final is only what is locked        | passed, with real commands in a repository of its own                                              |
 
 A test cannot recognise every stylistic habit. The question in `CLAUDE.md`, "Where does this belong?", covers the rest.

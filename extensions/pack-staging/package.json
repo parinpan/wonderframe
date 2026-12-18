@@ -10,6 +10,7 @@
       "arc": "./verbs/arc.ts",
       "aside": "./verbs/aside.ts",
       "flicker": "./verbs/flicker.ts",
+      "slide": "./verbs/slide.ts",
       "spin": "./verbs/spin.ts"
     }
   },

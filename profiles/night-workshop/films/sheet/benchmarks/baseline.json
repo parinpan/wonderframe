@@ -1,0 +1,14 @@
+{
+  "night-workshop/turnaround/draft": {
+    "seconds": 0.623,
+    "peakMemoryGb": 1.56,
+    "because": "First measurement. Under the original's cameras it renders as fast as the old engine did, and uses less memory.",
+    "accepted": "2026-12-18"
+  },
+  "night-workshop/turnaround/final": {
+    "seconds": 3.96,
+    "peakMemoryGb": 2.22,
+    "because": "First measurement. Under the original's cameras it renders as fast as the old engine did, and uses less memory.",
+    "accepted": "2026-12-18"
+  }
+}

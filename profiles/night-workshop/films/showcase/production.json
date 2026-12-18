@@ -329,6 +329,143 @@
           ]
         }
       ]
+    },
+    {
+      "id": "vista",
+      "say": "vista",
+      "layers": [
+        {
+          "kind": "stage",
+          "set": {
+            "id": "night-workshop/moor",
+            "options": {
+              "grass": "full",
+              "village": "yes"
+            }
+          },
+          "cast": {
+            "pip": {
+              "id": "night-workshop/pip",
+              "options": {
+                "coat": "light"
+              },
+              "on": "stage.crest",
+              "at": [-0.14, 0, 0],
+              "turn": [0, 0, 158]
+            },
+            "lantern": {
+              "id": "night-workshop/lantern",
+              "options": {
+                "flame": "low"
+              },
+              "on": "stage.crest",
+              "at": [0.3, -0.22, 0.015],
+              "size": 1.15
+            },
+            "moon": {
+              "id": "night-workshop/moon-in-sky",
+              "options": {
+                "lit": "raking",
+                "detail": "whole"
+              },
+              "at": [13.9, 88.347, 11.3],
+              "turn": [0, 10.864, -91.718],
+              "size": 6
+            },
+            "cloud": {
+              "id": "night-workshop/night-cloud",
+              "options": {
+                "kind": "bank"
+              },
+              "at": [0, 72, 13.2],
+              "size": 62
+            },
+            "high-cloud": {
+              "id": "night-workshop/night-cloud",
+              "options": {
+                "kind": "streak"
+              },
+              "at": [0, 76, 19.5],
+              "size": 80
+            }
+          },
+          "camera": {
+            "on": "pip.head",
+            "framing": "vista"
+          },
+          "light": "moon-and-lamp",
+          "lightFor": "pip.head",
+          "guide": "none",
+          "creep": "none",
+          "note": "Over his shoulder, as he looks at the Moon above the valley. The Moon is drawn 11.4 degrees wide."
+        }
+      ],
+      "beats": [
+        {
+          "cue": "start",
+          "actions": [
+            {
+              "verb": "staging/arc",
+              "stage": "stage",
+              "degrees": -1.6,
+              "rise": 0.8,
+              "closer": -0.095,
+              "beyondSeconds": 0.8
+            },
+            {
+              "verb": "staging/slide",
+              "target": "cloud.drift",
+              "from": 0.145161,
+              "perSecond": 0.0895161
+            },
+            {
+              "verb": "staging/slide",
+              "target": "high-cloud.drift",
+              "from": -0.1,
+              "perSecond": 0.01875
+            },
+            {
+              "verb": "staging/flicker",
+              "target": "lantern.glow",
+              "by": 0.1,
+              "seconds": 0.2333,
+              "seed": 2
+            },
+            {
+              "verb": "staging/flicker",
+              "target": "lantern.glow",
+              "by": 0.05,
+              "seconds": 0.1,
+              "seed": 6
+            },
+            {
+              "verb": "night-workshop/alive",
+              "who": "pip",
+              "wind": 0.8,
+              "seed": 4
+            }
+          ]
+        },
+        {
+          "cue": "here",
+          "actions": [
+            {
+              "verb": "night-workshop/notice",
+              "who": "pip",
+              "struckOn": "same"
+            }
+          ]
+        },
+        {
+          "cue": "moon",
+          "actions": [
+            {
+              "verb": "night-workshop/delight",
+              "who": "pip"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

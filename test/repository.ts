@@ -112,9 +112,15 @@ async function readJson(file: string): Promise<unknown> {
 }
 
 const NOT_OURS = /(^|\/)(node_modules|__pycache__|plates|\.git|\.ruff_cache)(\/|$)/
+/** Only what was installed. Code that a film hides in its plates or caches is still its code. */
+export const INSTALLED = /(^|\/)(node_modules|\.git)(\/|$)/
 
-/** Every file under these places whose path matches. A place may be a single file. */
-export async function textFiles(places: readonly string[], matching: RegExp): Promise<TextFile[]> {
+/** Every file under these places whose path matches, apart from what is not ours. A place may be a single file. */
+export async function textFiles(
+  places: readonly string[],
+  matching: RegExp,
+  skipping: RegExp = NOT_OURS,
+): Promise<TextFile[]> {
   const found = places.map(async (place) => {
     const path = join(ROOT, place)
     const names = await readdir(path, { recursive: true, withFileTypes: true }).catch(() => undefined)
@@ -124,7 +130,7 @@ export async function textFiles(places: readonly string[], matching: RegExp): Pr
   const paths = (await Promise.all(found))
     .flat()
     .map((path) => relative(ROOT, path))
-    .filter((path) => matching.test(path) && !NOT_OURS.test(path))
+    .filter((path) => matching.test(path) && !skipping.test(path))
   return Promise.all(paths.map(async (path) => ({ path, text: await readFile(join(ROOT, path), 'utf8') })))
 }
 

@@ -1,0 +1,11 @@
+{
+  "summary": "A wide round of felt and nothing else, to stand somebody on and look at them from every side.",
+  "tags": ["studio", "plain", "turnaround", "character sheet"],
+  "licence": "original",
+  "fits": ["staging/tabletop"],
+  "note": "Six units across from its middle, with its top at z = 0.",
+  "parts": { "top": "The felt" },
+  "marks": { "middle": "The middle of the top" },
+  "surfaces": { "floor": "The felt" },
+  "forms": { "blender": "./floor.py" }
+}

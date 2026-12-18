@@ -1,0 +1,14 @@
+{
+  "id": "sheet",
+  "summary": "Pip's character sheet: the camera goes around him under a plain light, with a small drawing of where it goes. It also proves that a film with a character needs nothing but data and one picture.",
+  "keywords": ["Pip", "character sheet", "turnaround"],
+  "profile": "night-workshop",
+  "format": "social/vertical",
+  "language": "en",
+  "renderers": ["blender"],
+  "compositor": "remotion",
+  "narrator": null,
+  "reviews": [],
+  "packs": [],
+  "note": "This shows Pip, and is not for publishing."
+}

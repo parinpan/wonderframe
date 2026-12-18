@@ -1,5 +1,6 @@
 {
   "orrery": "The Moon {turns}turns once on its axis for every trip it {about}makes around Earth. That takes {days}twenty-seven days.",
   "moonrise": "Look {up}up. Tonight the {moon}Moon is bright.",
-  "behind": "From {behind}behind the Moon, Earth is small and far away."
+  "behind": "From {behind}behind the Moon, Earth is small and far away.",
+  "vista": "From {here}here, we always see the {same}same side of the {moon}Moon."
 }

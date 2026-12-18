@@ -113,6 +113,20 @@
           "focal": 70,
           "fstop": 22,
           "fill": 0.9
+        },
+        "vista": {
+          "around": -1.4,
+          "above": 0,
+          "focal": 50,
+          "fstop": 4,
+          "fill": 0.5
+        },
+        "sheet": {
+          "around": 0,
+          "above": 4.2,
+          "focal": 70,
+          "fstop": 11,
+          "fill": 1.1
         }
       },
       "creeps": {
@@ -395,6 +409,27 @@
           "colour": [1.0, 0.56, 0.2],
           "strength": 9
         },
+        "cloud-bank": {
+          "recipe": "night-cloud",
+          "dark": [0.1, 0.12, 0.26],
+          "lit": [0.42, 0.44, 0.66],
+          "strength": 0.8,
+          "density": 0.75,
+          "pattern": 2
+        },
+        "cloud-streak": {
+          "recipe": "night-cloud",
+          "dark": [0.1, 0.12, 0.26],
+          "lit": [0.42, 0.44, 0.66],
+          "strength": 0.8,
+          "density": 0.4,
+          "pattern": 9
+        },
+        "floor": {
+          "recipe": "felt",
+          "colour": "indigo",
+          "scale": 30
+        },
         "lantern-metal": {
           "recipe": "metal",
           "colour": "brass",
@@ -674,6 +709,42 @@
               "size": 5.5,
               "power": 3200,
               "colour": [0.52, 0.62, 1.0],
+              "isSeen": false,
+              "isMirrored": true
+            }
+          }
+        },
+        "workbench": {
+          "recipe": "lamps-in-air",
+          "air": {
+            "colour": "indigo",
+            "strength": 0.05
+          },
+          "lamps": {
+            "key": {
+              "at": [-3.87, -3.58, 4.35],
+              "aim": [-0.04, 0.01, 0.04],
+              "size": 1.68,
+              "power": 372.6,
+              "colour": [1.0, 0.82, 0.62],
+              "isSeen": false,
+              "isMirrored": true
+            },
+            "rim": {
+              "at": [4.03, 4.32, 2.67],
+              "aim": [-0.04, 0.01, 0.04],
+              "size": 2.63,
+              "power": 343.9,
+              "colour": [0.42, 0.58, 1.0],
+              "isSeen": false,
+              "isMirrored": true
+            },
+            "bounce": {
+              "at": [2.36, -4.78, -0.68],
+              "aim": [-0.04, 0.01, 0.04],
+              "size": 4.79,
+              "power": 57.3,
+              "colour": [0.9, 0.55, 0.45],
               "isSeen": false,
               "isMirrored": true
             }

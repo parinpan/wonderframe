@@ -3,7 +3,17 @@ import { join } from 'node:path'
 import { finishedProjects, Installed, ProjectFolder, ResourceLibrary, workspace } from '@wonderframe/cli'
 import { ProfileSchema } from '@wonderframe/core'
 import { describe, expect, test } from 'vitest'
-import { exists, LAYERS, livingProjects, movementFiles, packages, playerFiles, ROOT, textFiles } from './repository'
+import {
+  exists,
+  INSTALLED,
+  LAYERS,
+  livingProjects,
+  movementFiles,
+  packages,
+  playerFiles,
+  ROOT,
+  textFiles,
+} from './repository'
 import {
   bareNumbers,
   borrowedMovements,
@@ -224,12 +234,12 @@ describe('every project', () => {
   test('is data, finished or not, so there is one engine', async () => {
     const inProjects = (files: readonly { path: string }[]) =>
       files.filter(({ path }) => !path.startsWith(`projects/${OLD_ENGINE}/`)).map(({ path }) => path)
-    const code = await textFiles(['projects'], CODE)
+    const code = await textFiles(['projects'], CODE, INSTALLED)
     expect(inProjects(await textFiles(['projects'], /^projects\/[^/]+\/package\.json$/))).toEqual([])
     expect(codeInFilm(code.filter(({ path }) => inProjects([{ path }]).length > 0))).toEqual([])
     // The old engine is the mistake that this has to notice: copied under another name, it would be caught.
     // A profile's own films are films too.
-    const shown = await textFiles(['profiles'], /^profiles\/[^/]+\/films\/.*\.([cm]?[jt]sx?|py|sh)$/)
+    const shown = await textFiles(['profiles'], /^profiles\/[^/]+\/films\/.*\.([cm]?[jt]sx?|py|sh)$/, INSTALLED)
     expect(codeInFilm(shown.map((file) => ({ ...file, path: file.path.split('/').slice(2).join('/') })))).toEqual([])
 
     const copied = code.filter(({ path }) => path.startsWith(`projects/${OLD_ENGINE}/`))

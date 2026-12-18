@@ -4,6 +4,7 @@ import { expect, test } from 'vitest'
 import arc from '../verbs/arc'
 import aside from '../verbs/aside'
 import flicker from '../verbs/flicker'
+import slide from '../verbs/slide'
 import spin from '../verbs/spin'
 
 const FPS = 30
@@ -54,6 +55,11 @@ test('a light that flickers stays around its usual strength, as far as it was to
   expect(Math.abs(frames.reduce((sum, each) => sum + each, 0) / frames.length - 1)).toBeLessThan(0.02)
   expect(Math.max(...frames)).toBeGreaterThan(1.08)
   expect(Math.min(...frames)).toBeLessThan(0.92)
+})
+
+test('something slides along steadily, in its own units, and is where it was told on the beat', () => {
+  const { 'cloud.drift': drift } = layersOf(slide, { target: 'cloud.drift', from: 0.5, perSecond: -0.25 })
+  expect([HEARD - FPS, HEARD, HEARD + 2 * FPS].map((frame) => drift?.(frame))).toEqual([0.75, 0.5, 0])
 })
 
 test('a wheel spins steadily, and is where it was told on the beat', () => {

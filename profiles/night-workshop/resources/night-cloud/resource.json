@@ -1,0 +1,18 @@
+{
+  "summary": "A thin bank of cloud, lit from behind by the Moon, that drifts across a night sky.",
+  "tags": ["sky", "weather", "night", "cloud"],
+  "licence": "original",
+  "note": "A flat sheet one unit wide, standing upright and facing -Y, with its middle at the origin. Size it to its width. It lights nothing and casts no shadow. Its outline is its surface's: the cloud surfaces fade out before the sheet's edges, and any other surface would show a hard rectangle.",
+  "parts": { "whole": "All of it" },
+  "controls": {
+    "drift": {
+      "summary": "How far it has moved along, in its own widths",
+      "positions": { "rest": 0 },
+      "rest": "rest",
+      "mix": "add"
+    }
+  },
+  "options": { "kind": { "values": ["bank", "streak"] } },
+  "surfaces": { "cloud-bank": "A bank, thick in its middle", "cloud-streak": "A long thin streak" },
+  "forms": { "blender": "./night_cloud.py" }
+}

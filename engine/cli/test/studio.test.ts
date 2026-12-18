@@ -510,4 +510,26 @@ describe('a benchmark', () => {
     expect(await new Benchmark(scratch, 'other').compare(measured(6))).toEqual([expect.stringContaining('no baseline')])
     expect(await readFile(join(scratch, 'baseline.json'), 'utf8')).toContain('the first one')
   })
+
+  test('accepts a new baseline only for what was worse or had none, and leaves the rest as they were', async () => {
+    const benchmark = new Benchmark(scratch, 'test')
+    await benchmark.accept(measured(6), 'the first one')
+    const two = (frame: number): Measurement[] => [
+      ...measured(frame),
+      { shot: 'two', quality: 'final', cost: { frame: 3, peakMemoryGb: 1 } },
+    ]
+    expect(await benchmark.accept(two(6.5), 'the second shot is new')).toEqual(['test/two/final'])
+    const kept = JSON.parse(await readFile(join(scratch, 'baseline.json'), 'utf8'))
+    expect([kept['test/one/final'].because, kept['test/one/final'].seconds]).toEqual(['the first one', 6])
+    expect(kept['test/two/final'].because).toBe('the second shot is new')
+  })
+
+  test('tightens the baseline of a shot that became clearly faster, and says why', async () => {
+    const benchmark = new Benchmark(scratch, 'test')
+    await benchmark.accept(measured(6), 'the first one')
+    expect(await benchmark.accept(measured(4), 'something else got slower')).toEqual(['test/one/final'])
+    const { seconds, because } = JSON.parse(await readFile(join(scratch, 'baseline.json'), 'utf8'))['test/one/final']
+    expect([seconds, because]).toEqual([4, expect.stringContaining('tighter')])
+    expect(await benchmark.compare(measured(6))).toEqual([expect.stringContaining('6 s a frame, was 4 s')])
+  })
 })

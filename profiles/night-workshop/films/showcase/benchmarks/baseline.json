@@ -34,5 +34,17 @@
     "peakMemoryGb": 4.54,
     "because": "First measurement, within the safeguards against the scenes these came from.",
     "accepted": "2026-12-17"
+  },
+  "night-workshop/vista/draft": {
+    "seconds": 0.809,
+    "peakMemoryGb": 3.58,
+    "because": "First measurement of the view over the valley. Under the original's camera it renders as fast as the old engine did.",
+    "accepted": "2026-12-18"
+  },
+  "night-workshop/vista/final": {
+    "seconds": 8.699,
+    "peakMemoryGb": 3.59,
+    "because": "First measurement of the view over the valley. Under the original's camera it renders as fast as the old engine did.",
+    "accepted": "2026-12-18"
   }
 }

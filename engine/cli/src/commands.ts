@@ -177,7 +177,10 @@ const COMMANDS: Readonly<Record<string, Command>> = {
       const measured = [...(await studio.measure('draft')), ...(await studio.measure('final'))]
       console.table(measured.map(({ shot, quality, cost }) => ({ shot, quality, ...cost })))
       await benchmark.record(measured)
-      if (options.accept) return benchmark.accept(measured, options.accept)
+      if (options.accept) {
+        const changed = await benchmark.accept(measured, options.accept)
+        return console.log(changed.length > 0 ? `new baselines: ${changed.join(', ')}` : 'no baseline changed')
+      }
       const problems = await benchmark.compare(measured)
       if (problems.length === 0) return
       throw new Error(`worse than the baseline:\n  ${problems.join('\n  ')}\nif that is right, --accept="why"`)

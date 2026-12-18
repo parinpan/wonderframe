@@ -3,7 +3,7 @@
     {
       "id": "one-turn-per-orbit",
       "claim": "The Moon turns once per orbit, and both take 27.3217 days.",
-      "scenes": ["orrery"],
+      "scenes": ["orrery", "vista"],
       "sources": [
         {
           "title": "NASA NSSDC Moon Fact Sheet",
@@ -11,7 +11,7 @@
           "accessed": "2026-12-16"
         }
       ],
-      "note": "The words say twenty-seven, which leaves out a third of a day. The distance between the globes is shortened, and the dial has a tick for each day."
+      "note": "The words say twenty-seven, which leaves out a third of a day. The distance between the globes is shortened, and the dial has a tick for each day. Because the two take the same time, the same side always faces Earth, which is all the view over the valley says."
     },
     {
       "id": "brightness",

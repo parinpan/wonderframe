@@ -117,9 +117,10 @@ export class InventedWorkspace {
     await cp(folder, join(this.where.profiles, basename(folder)), { recursive: true })
   }
 
-  /** Opens a film as `wf` would. */
+  /** Opens a film as `wf` would, whether a project or one that a profile keeps, called `<profile>/<film>`. */
   async studio(id: string): Promise<Studio> {
-    const folder = new ProjectFolder(id, this.where.projects)
+    const { folder: shelf, name } = this.where.shelfOf(id)
+    const folder = new ProjectFolder(name, shelf, id)
     const places = { root: this.where.root, cacheFolder: this.where.cacheOf(id), outputFolder: this.where.outputOf(id) }
     return new Studio(folder, await new Installed(this.where).open(folder), places)
   }

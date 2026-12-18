@@ -1,0 +1,78 @@
+{
+  "id": "sheet",
+  "shots": [
+    {
+      "id": "turnaround",
+      "say": "turnaround",
+      "layers": [
+        {
+          "kind": "stage",
+          "set": {
+            "id": "night-workshop/floor"
+          },
+          "cast": {
+            "pip": {
+              "id": "night-workshop/pip",
+              "options": {
+                "coat": "full"
+              },
+              "on": "stage.middle"
+            }
+          },
+          "camera": {
+            "on": "pip.whole",
+            "framing": "sheet"
+          },
+          "light": "workbench",
+          "lightFor": "pip.whole",
+          "guide": "none",
+          "creep": "none",
+          "note": "His character sheet: the camera goes around him, from his front to his back."
+        },
+        {
+          "kind": "picture",
+          "file": "pictures/around.svg",
+          "fit": "whole",
+          "area": {
+            "left": 0.06,
+            "top": 0.74,
+            "width": 0.26,
+            "height": 0.146
+          },
+          "note": "Where the camera goes: from his front, around his left, to his back."
+        }
+      ],
+      "beats": [
+        {
+          "cue": "start",
+          "actions": [
+            {
+              "verb": "staging/arc",
+              "stage": "stage",
+              "degrees": 150,
+              "rise": 0,
+              "closer": 0,
+              "beyondSeconds": 0.3
+            },
+            {
+              "verb": "night-workshop/alive",
+              "who": "pip",
+              "wind": 0.2,
+              "seed": 3
+            },
+            {
+              "verb": "night-workshop/blink",
+              "who": "pip"
+            }
+          ]
+        }
+      ],
+      "allow": [
+        {
+          "check": "stillness",
+          "because": "The camera goes around him for the whole shot, and that is all a character sheet has to show."
+        }
+      ]
+    }
+  ]
+}

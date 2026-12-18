@@ -1,12 +1,14 @@
 import { access, readdir, rm } from 'node:fs/promises'
-import { extname, join } from 'node:path'
+import { extname, join, relative } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
+import { packages, profileFilms, ROOT } from '../repository'
 import { InventedWorkspace } from './support/invented-workspace'
-import { cutOut, meanColour, readPicture } from './support/picture'
+import { cutOut, meanColour, type Picture, readPicture } from './support/picture'
 
 /*
- * Proof 11, its first half: a film of words and one drawing is made from JSON and that drawing alone, with no code and
- * no renderer. The other half needs a profile's own character, and waits for the profile to have one.
+ * Proof 11: films are data. A film of words and one drawing is made from JSON and that drawing alone, with no code and
+ * no renderer. And every film that a profile keeps, with its own characters on a stage, is data and pictures too, and
+ * is drawn from them.
  */
 
 const FILM = 'siphon'
@@ -77,4 +79,86 @@ test('what it draws is what it says: the title in its place, and the drawing in 
 test('a film whose drawing is gone says so before anything is drawn', async () => {
   await rm(join(workspace.where.projects, FILM, 'pictures/siphon.svg'))
   await expect((await open()).check()).rejects.toThrow(`projects/${FILM} has no file "pictures/siphon.svg"`)
+})
+
+/** What a film may hold, by the ends of its files' names. Anything else would be code, or something no film needs. */
+const DATA_AND_PICTURES = new Set(['.json', '.jsonl', '.svg', '.png', '.jpg', '.webp'])
+/**
+ * A film is drawn from its layers when this share of its picture changes once they are taken away. Its words stay, and
+ * change nothing. The films kept so far drew a third of a picture at the least, and none at all with the compositor
+ * broken.
+ */
+const DRAWN = 0.1
+/** A pixel has changed when one of its channels moved this far, out of 255: more than noise and compression. */
+const CHANGED = 24
+
+/** The share of pixels that differ between two pictures of one size. */
+function changedShare(one: Picture, other: Picture): number {
+  const { channels, pixels } = one
+  let changed = 0
+  for (let at = 0; at < pixels.length; at += channels) {
+    for (let channel = 0; channel < channels; channel += 1) {
+      if (Math.abs((pixels[at + channel] ?? 0) - (other.pixels[at + channel] ?? 0)) > CHANGED) {
+        changed += 1
+        break
+      }
+    }
+  }
+  return changed / (pixels.length / channels)
+}
+
+/** A draft still from the middle of each shot. */
+async function middleStills(kept: InventedWorkspace, id: string): Promise<Picture[]> {
+  const studio = await kept.studio(id)
+  const { shots } = await studio.compile()
+  const middles = shots.map(({ startFrame, durationInFrames }) => startFrame + Math.floor(durationInFrames / 2))
+  return Promise.all((await studio.stills(middles, 'draft')).map(readPicture))
+}
+
+interface Shots {
+  readonly shots: readonly { readonly layers: unknown; readonly beats: unknown; readonly begin?: unknown }[]
+}
+
+/** A title card has nothing to move, and here that is the point. */
+const BARE = { check: 'stillness', because: 'These are its words alone, to compare with the film.' }
+const KEPT = await profileFilms(await packages())
+
+test('a profile keeps films, so the test below has something to check', () => {
+  expect(KEPT.length).toBeGreaterThan(0)
+})
+
+/** What a computer leaves in a folder by itself, by name. Any other file without an ending could be a script. */
+const LEFT_BY_THE_SYSTEM = new Set(['.DS_Store'])
+
+test.each(KEPT)('%s, a film that a profile keeps, holds only data and pictures, and is drawn from them', async (id) => {
+  const kept = await InventedWorkspace.of([])
+  try {
+    // The film as it is here, every folder of it: the copy leaves out plates and caches, and code could hide there.
+    const { folder, name } = kept.where.shelfOf(id)
+    const here = join(ROOT, relative(kept.where.root, folder), name)
+    const files = (await readdir(here, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile())
+    const others = files.map(({ name: file }) => file).filter((file) => !LEFT_BY_THE_SYSTEM.has(file))
+    expect(others.filter((file) => !DATA_AND_PICTURES.has(extname(file)))).toEqual([])
+
+    const studio = await kept.studio(id)
+    await studio.survey()
+    expect((await studio.check()).unmeasured).toEqual([])
+    const drawn = await middleStills(kept, id)
+
+    // The same shots with nothing in them are title cards: the same words, over the profile's own background.
+    const production = join(relative(kept.where.root, folder), name, 'production.json')
+    await kept.rewrite(production, ({ shots, ...film }: Shots) => ({
+      ...film,
+      shots: shots.map(({ layers, beats, begin, ...shot }) => ({ ...shot, layers: [], beats: [], allow: [BARE] })),
+    }))
+    const bare = await middleStills(kept, id)
+    const changed = drawn.map((still, shot) => changedShare(still, bare[shot] ?? still))
+    const shares = changed.map((share) => share.toFixed(2)).join(', ')
+    expect(
+      changed.filter((share) => share < DRAWN),
+      `the share of each picture that its layers drew: ${shares}`,
+    ).toEqual([])
+  } finally {
+    await kept.remove()
+  }
 })
