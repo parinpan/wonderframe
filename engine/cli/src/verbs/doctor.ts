@@ -60,10 +60,10 @@ function agentRules(root: string, say: Say): string[] {
   return []
 }
 
-async function remote({ context, provider }: Invocation): Promise<void> {
+async function remote({ context, provider, keyVariable }: Invocation): Promise<void> {
   const { env, io } = context
-  const { keyVariable } = await context.provider()
-  if (env[keyVariable]) io.out(`warning: ${keyVariable} is in the environment; it is read only on CI`)
+  const variable = await keyVariable?.()
+  if (variable && env[variable]) io.out(`warning: ${variable} is in the environment; it is read only on CI`)
   const reach = await provider?.()
   if (!reach) return io.out('remote work: not set up (no provider key)')
   const { usd, prepaid } = await reach.balance()

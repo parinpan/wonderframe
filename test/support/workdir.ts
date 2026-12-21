@@ -95,11 +95,13 @@ export function makeDir(root: Root, dir: string): string {
   return verified(root, dir)
 }
 
-/** Writes a file inside the root. The folder must exist, and an existing link is never followed outside. */
+/** Is there anything at this name? A link counts, even one that leads nowhere. */
+const present = (path: string) => lstatSync(path, { throwIfNoEntry: false })
+
+/** Writes a file inside the root. The folder must exist, and a link is never written through. */
 export function writeIn(root: Root, file: string, data: string, mode = 0o644): void {
   verified(root, dirname(file))
-  if (existsSync(file) && !inside(root.dir, realpathSync.native(file)))
-    refuse(`file resolves outside the root: ${file}`)
+  if (present(file)?.isSymbolicLink()) refuse(`file is a link, which may lead outside the root: ${file}`)
   writeFileSync(file, data, { mode })
 }
 
@@ -107,7 +109,7 @@ export function writeIn(root: Root, file: string, data: string, mode = 0o644): v
 export function copyInto(root: Root, from: string, to: string): void {
   if (!isAbsolute(from)) refuse(`source is not absolute: ${from}`)
   verified(root, dirname(to))
-  if (existsSync(to)) refuse(`target is already there: ${to}`)
+  if (present(to)) refuse(`target is already there: ${to}`)
   cpSync(from, to, { recursive: true })
 }
 

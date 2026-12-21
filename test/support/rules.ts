@@ -10,16 +10,21 @@ export interface Violation {
 }
 
 const code = (file: string) => /\.(ts|mjs)$/.test(file)
+/** Kinds of code no rule here reads, so none may appear. */
+const UNREAD = /\.(js|cjs|mts|cts|jsx|tsx|py|sh)$/
 const layerOf = (file: string) => file.split('/')[0] as string
 const PACKAGES: Record<string, string> = { '@wf/core': 'engine', '@wf/cli': 'engine' }
 
 /** Words for subjects, styles, tools, codecs, formats, GPUs, drivers, renderers and providers. */
 const FOREIGN =
-  /\b(hero|h264|h265|hevc|prores|aac|optix|blender|cycles|eevee|remotion|react|ffmpeg|elevenlabs|runpod|nvidia|rtx|cuda|pip|felt|kitchen|mp4|mov|mkv|png|jpe?g|wav|exr|youtube|tiktok)\b/i
+  /\b(hero|h264|h265|hevc|prores|aac|optix|blender|cycles|eevee|remotion|react|ffmpeg|elevenlabs|runpod|nvidia|rtx|cuda|pip|felt|kitchen|mp4|mov|mkv|png|jpe?g|wav|exr|youtube|tiktok|vp8|vp9|av1|webm|gif|tiff|libx264|a100|h100|camera|stage|caption)\b/i
 /** The engine's own vocabulary: the plan's §7 contract names this field of a pod. */
 const VOCABULARY = new Set(['cudaVersion', 'minCuda'])
 /** A tool's name may appear only inside a capability named for it. */
 const TOOLS = /\b(blender|remotion|ffmpeg|elevenlabs)\b/i
+/** All that product code may take from the filesystem: reading, and tightening a mode. Writing has one home. */
+const MAY_USE =
+  /^(existsSync|readFileSync|readdirSync|statSync|lstatSync|realpathSync|chmodSync|readFile|readdir|stat)$/
 const PROVIDER = /runpod|rest\.runpod|api\.runpod|\$\d+\.\d{2}\b/i
 const POD_STATUS = /^(PROVISIONING|STARTING|EXITED|TERMINATED)$/
 const WRITES =
@@ -64,6 +69,7 @@ function placement({ file, layer, bad }: Source): void {
     bad('profile-files', 'a profile holds only profile.json, RULES.md and README.md')
   }
   if (layer === 'projects' && code(file)) bad('dependencies', 'a project holds no code')
+  if (UNREAD.test(file)) bad('file-type', 'code of a kind no rule reads')
 }
 
 function importDirection({ file, layer, bad }: Source, from: string, typeOnly: boolean): void {
@@ -74,31 +80,58 @@ function importDirection({ file, layer, bad }: Source, from: string, typeOnly: b
   if (/(@remotion\/|^remotion$|^react($|\/|-dom))/.test(from)) bad('no-local-render', `imports ${from}`)
   const own = capabilityOf(file)
   const other = resolved && capabilityOf(resolved)
-  if (own?.startsWith('compositor') && other && other !== own && !typeOnly) bad('compositor', `imports ${from}`)
+  if (own && other && other !== own && !typeOnly) {
+    bad(own.startsWith('compositor') ? 'compositor' : 'capability-import', `imports ${from}`)
+  }
 }
 
 /** Programs are started, and files written, in one place each; in tests, only by the guard. */
-function programs({ file, layer, product, bad }: Source, from: string): void {
-  if (from !== 'node:child_process' && from !== 'child_process') return
+/** Ways to reach a module or a program that the import rules would not see. */
+const BACK_DOORS = /^(node:)?(module|worker_threads|cluster|vm)$/
+
+function programs({ file, layer, product, all, bad }: Source, from: string, dynamic: boolean): void {
+  if (product && BACK_DOORS.test(from)) bad('no-local-render', `imports ${from}`)
+  if (product && /^(node:)?os$/.test(from) && importedNames(all, from).some((n) => n === 'platform' || n === '*')) {
+    bad('platform', 'asks the system which it is')
+  }
+  if (!/^(node:)?(child_process|fs|fs\/promises)$/.test(from)) return
+  if (product && dynamic) bad('no-local-render', `loads ${from} where no rule can see what it takes`)
+  if (!from.endsWith('child_process')) return
   if (product && file !== 'engine/cli/src/spawn.ts') bad('no-local-render', 'starts programs outside spawn.ts')
   if (layer === 'test' && !GUARD.includes(file)) bad('guard', 'a test starts programs outside the guard')
 }
 
-function writers({ file, layer, product, all, bad }: Source, from: string): void {
+function writers({ file, layer, product, all, bad }: Source, from: string, dynamic: boolean): void {
+  const test = layer === 'test' && !GUARD.includes(file)
+  // The product's writer is for the product: a test uses it only to see that it refuses.
+  if (test && file !== 'test/no-local-render.test.ts' && /engine\/cli\/src\/write$/.test(from)) {
+    bad('guard', 'a test writes with the product writer')
+  }
   if (!/^(node:)?fs(\/promises)?$/.test(from)) return
-  const written = importedNames(all, from).filter((name) => WRITES.test(name) || name === '*')
-  if (written.length === 0) return
-  if (product && file !== 'engine/cli/src/write.ts') bad('no-local-render', `writes files with ${written.join(', ')}`)
-  if (layer === 'test' && !GUARD.includes(file)) bad('guard', `a test writes with ${written.join(', ')}`)
+  const names = importedNames(all, from)
+  const written = names.filter((name) => WRITES.test(name) || name === '*')
+  if (test && (dynamic || written.length > 0)) bad('guard', `a test writes with ${written.join(', ') || from}`)
+  if (!product || file === 'engine/cli/src/write.ts') return
+  const other = names.filter((name) => !MAY_USE.test(name))
+  if (other.length > 0) bad('no-local-render', `takes ${other.join(', ')} from the filesystem`)
 }
 
 function isClock(all: Token[], at: number): boolean {
-  const name = all[at]?.text
+  const name = all[at]?.text ?? ''
   const next = `${all[at + 1]?.text}${all[at + 2]?.text}`
+  if (['randomBytes', 'randomUUID', 'randomInt', 'getRandomValues'].includes(name)) return true
   if (name === 'Math') return next === '.random'
   if (name === 'performance') return next === '.now'
+  if (name === 'process') return next === '.hrtime'
   if (name !== 'Date') return false
-  return next === '.now' || (all[at - 1]?.text === 'new' && (next === '()' || next.startsWith(';')))
+  // `Date()` gives the time of day as text, and `new Date()` as a value. With an argument, both are pure.
+  const called = all[at - 1]?.text === 'new' ? next === '()' || next.startsWith(';') : all[at + 1]?.text === '('
+  return next === '.now' || called
+}
+
+function isDestructuredCreate(all: Token[], at: number): boolean {
+  if (all[at]?.text !== 'create') return false
+  return ['{', ','].includes(all[at - 1]?.text ?? '') && [',', '}', ':'].includes(all[at + 1]?.text ?? '')
 }
 
 type TokenRule = readonly [string, string, (source: Source, at: number) => boolean]
@@ -117,6 +150,27 @@ const TOKEN_RULES: readonly TokenRule[] = [
       all[at - 1]?.text === '.' &&
       all[at + 1]?.text === '(' &&
       !file.endsWith('/provision.ts'),
+  ],
+  [
+    'one-door',
+    'reaches create by another spelling outside provision.ts',
+    ({ all, file }, at) =>
+      !file.endsWith('/provision.ts') &&
+      ((all[at]?.kind === 'string' && all[at]?.text === 'create' && all[at - 1]?.text === '[') ||
+        isDestructuredCreate(all, at)),
+  ],
+  [
+    'no-local-render',
+    'reaches a module by a back door',
+    ({ all }, at) => ['getBuiltinModule', 'createRequire'].includes(all[at]?.text ?? ''),
+  ],
+  [
+    'platform',
+    'opens things outside the platform adapters',
+    ({ all, file }, at) =>
+      all[at]?.text === 'runTool' &&
+      ['open', 'xdg-open'].includes(all[at + 2]?.text ?? '') &&
+      !file.startsWith('engine/cli/src/platform/'),
   ],
   [
     'no-local-render',
@@ -173,18 +227,26 @@ function libraryWords({ file, all, bad }: Source, names: Names): void {
   }
 }
 
+function toolWords({ all, bad }: Source): void {
+  for (const { text } of spoken(all)) {
+    const tool = TOOLS.exec(words(text))?.[0]
+    if (tool) bad('own-tool', `names the tool ${tool}`)
+  }
+}
+
 function checkCode(source: Source, text: string, names: Names): void {
-  for (const { from, typeOnly } of imports(text)) {
+  for (const { from, typeOnly, dynamic } of imports(text)) {
     importDirection(source, from, typeOnly)
-    programs(source, from)
-    writers(source, from)
+    programs(source, from, dynamic)
+    writers(source, from, dynamic)
   }
   if (!source.product) return
   for (const at of source.all.keys()) {
     for (const [rule, what, broken] of TOKEN_RULES) if (broken(source, at)) source.bad(rule, what)
   }
   if (source.layer === 'engine') engineWords(source)
-  if (source.layer !== 'infra') providerWords(source)
+  if (source.layer === 'infra') toolWords(source)
+  else providerWords(source)
   if (source.layer === 'library') libraryWords(source, names)
 }
 

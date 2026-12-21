@@ -20,7 +20,6 @@ export const ERRORS = {
   'WF-E-ACK': { next: 'Run the cold reconcile again and acknowledge the new listing.' },
   'WF-E-MEDIA-WRITE': { next: 'Media is made on the pod; only narration is written here, from M3.' },
   'WF-E-SPAWN': { next: 'Only the listed local tools may run.' },
-  'WF-E-FIXTURES': { next: 'Set WF_FIXTURES=1 for test fixtures, or name a real resource.' },
   'WF-E-BOUND': { next: 'Lower the job, or ask the owner for a larger budget.' },
   'WF-E-NOT-BUILT': { next: 'Wait for the milestone that builds it.' },
   'WF-E-COLD-RECONCILE': { next: 'Import the ledger, wait out the longest lease, or state first use.' },

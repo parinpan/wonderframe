@@ -27,4 +27,5 @@ export default async function explain({ args, options, context }: Invocation): P
   for (const [owner, values] of [...Object.entries(tree.settings), ...Object.entries(tree.parameters)]) {
     for (const [key, sourced] of Object.entries(values)) line(`${owner}.${key}`, sourced)
   }
+  for (const each of tree.unused) io.out(`  unused: ${each}`)
 }

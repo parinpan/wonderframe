@@ -211,6 +211,8 @@ function adapterVerdict(fixture: Json, rules: Rules): string {
     privateRepositories: [repository],
     credentials: { regfx0001: { expiresAt } },
     dataCenterIds: CONFIG.dataCenterIds,
+    gpuId: CONFIG.gpuId,
+    diskGb: 40,
     minCuda: CONFIG.minCuda,
   })
   return verdict === 'send' ? 'send' : verdict.refused
@@ -444,15 +446,11 @@ const PLANTS: [string, string[], Partial<Rules>, ReadonlyMap<string, Json>?][] =
     'registry-unchecked',
     ['req-create-registry-missing', 'req-create-registry-unknown'],
     {
-      checkCreate: (body, context) => {
-        const credentials = new Proxy({}, { get: () => ({ expiresAt: new Date('2030-01-01') }) })
-        return checkCreate(
-          { registry: 'any', ...body },
-          {
-            ...context,
-            credentials: { ...credentials, [String(body.registry ?? 'any')]: { expiresAt: new Date('2030-01-01') } },
-          },
-        )
+      checkCreate: (candidate, context) => {
+        const body = candidate as Json
+        const stated = String(body.registry ?? 'any')
+        const credentials = { ...context.credentials, [stated]: { expiresAt: new Date('2030-01-01') } }
+        return checkCreate({ registry: 'any', ...body }, { ...context, credentials })
       },
     },
   ],

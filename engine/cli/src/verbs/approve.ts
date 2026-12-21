@@ -17,6 +17,7 @@ import {
   parseData,
   planHash,
   priceCents,
+  SCOPE_NAME,
   sha256,
   typedCents,
   WfError,
@@ -105,11 +106,15 @@ async function reach(invocation: Invocation, kind: string): Promise<ProviderRead
 }
 
 async function showBudget(invocation: Invocation, { kind, options }: Request): Promise<Shown> {
+  const capCents = typedCents(String(options.cap))
+  if (capCents <= 0) throw new WfError('WF-E-VALUE', '--cap is more than nothing')
+  const scope = String(options.scope)
+  if (!SCOPE_NAME.test(scope)) throw new WfError('WF-E-VALUE', '--scope is a plain name')
   const balance = await (await reach(invocation, kind)).balance()
   if (!balance.prepaid) throw new WfError('WF-E-BOUND', 'the account is not prepaid, so nothing stops its spending')
   const budget: Budget = {
-    scope: String(options.scope),
-    capCents: typedCents(String(options.cap)),
+    scope,
+    capCents,
     // The balance seen now is the most there may be at any later create. Rounded up, as every price is.
     ceilingCents: priceCents(balance.usd),
     maxLeaseMinutes: whole(options, 'max-lease') as number,
@@ -132,9 +137,9 @@ async function showListing(invocation: Invocation, { kind }: Request): Promise<S
 async function showPlan({ context }: Invocation, { subject }: Request): Promise<Shown> {
   const workspace = await loadProject(context.root, context.env, subject)
   const plan = compile(workspace.loaded)
-  const tree = plan.shots[0]?.tree
-  if (!tree) throw new WfError('WF-E-DATA', `${subject} has no shots to approve`)
-  const hash = planHash({ tree, decls: declsOf(workspace), inputs: workspace.inputs }, unitsOf(workspace, plan))
+  if (plan.shots.length === 0) throw new WfError('WF-E-DATA', `${subject} has no shots to approve`)
+  const inputs = { shots: plan.shots, decls: declsOf(workspace), inputs: workspace.inputs }
+  const hash = planHash(inputs, unitsOf(workspace, plan))
   return { lines: [`${plan.shots.length} shots, ${plan.frames} frames, plan ${hash}`] }
 }
 

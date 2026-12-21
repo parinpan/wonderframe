@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { WfError } from './errors'
+import { SCOPE_NAME } from './ownership'
 
 /** What a person approved, in their own typed words, with the hash of what they were shown. */
 export const APPROVAL_KINDS = ['plan', 'budget', 'upload', 'download', 'destructive', 'experiment'] as const
@@ -7,7 +8,7 @@ export const APPROVAL_KINDS = ['plan', 'budget', 'upload', 'download', 'destruct
 export const CREATIVE_KINDS = ['look', 'draft', 'final', 'narration', 'likeness', 'fixture-look'] as const
 
 const BudgetSchema = z.strictObject({
-  scope: z.string().min(1),
+  scope: z.string().regex(SCOPE_NAME, 'a scope is a plain name'),
   capCents: z.int().positive(),
   ceilingCents: z.int().nonnegative(),
   maxLeaseMinutes: z.int().positive(),

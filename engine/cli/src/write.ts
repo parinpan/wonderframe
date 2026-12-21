@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { closeSync, fsyncSync, linkSync, mkdirSync, openSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { closeSync, fsyncSync, linkSync, mkdirSync, openSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { WfError } from '@wf/core'
 
@@ -35,12 +35,17 @@ function publish(file: string, text: string | Uint8Array, mode: number, place: (
   const draft = `${file}.${randomUUID()}.wf-partial`
   const handle = openSync(draft, 'wx', mode)
   try {
-    writeFileSync(handle, data)
-    fsyncSync(handle)
+    try {
+      writeFileSync(handle, data)
+      fsyncSync(handle)
+    } finally {
+      closeSync(handle)
+    }
+    place(draft)
   } finally {
-    closeSync(handle)
+    // It may hold a secret. After a rename it is gone already.
+    rmSync(draft, { force: true })
   }
-  place(draft)
   const folder = openSync(dirname(file), 'r')
   try {
     fsyncSync(folder)
@@ -62,8 +67,6 @@ export function writeNew(file: string, text: string | Uint8Array, mode = 0o644):
     } catch (error) {
       if ((error as { code?: string }).code !== 'EEXIST') throw error
       throw new WfError('WF-E-EXISTS', `${file} is already there`)
-    } finally {
-      unlinkSync(draft)
     }
   })
 }

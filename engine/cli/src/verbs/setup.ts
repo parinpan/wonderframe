@@ -15,7 +15,7 @@ import {
 } from '../credentials'
 import { refuseInWorkTree, userDirs } from '../paths'
 import { runTool } from '../spawn'
-import { makeDir, writeNew, writeWhole } from '../write'
+import { makeDir, writeNew } from '../write'
 
 /** Names an export bundle, so that the secret scan knows one wherever it turns up. */
 const MARK = ['wonderframe', 'export', 'bundle'].join('-')
@@ -27,6 +27,26 @@ const BundleSchema = z.strictObject({
   sshPrivate: z.string().min(1),
   sshPublic: z.string().min(1),
 })
+
+/** Creates the secret once. Of several runs at the same moment, one makes it and the others keep it. */
+function ownerSecret(config: string, io: Invocation['context']['io']): void {
+  if (!readCredentials(config)) {
+    // A key without credentials is half an identity: a new secret beside it would disown every pod.
+    if (existsSync(sshKeyFile(config))) {
+      throw new WfError('WF-E-EXISTS', `${config} has an SSH key and no credentials`, {
+        next: 'Finish the import with the same bundle, or move the key away.',
+      })
+    }
+    try {
+      writeCredentials(config, newCredentials())
+      io.out(`made an owner secret in ${credentialsFile(config)}`)
+      return
+    } catch (error) {
+      if (!(error instanceof WfError && error.code === 'WF-E-EXISTS')) throw error
+    }
+  }
+  io.out(`kept the owner secret in ${credentialsFile(config)}`)
+}
 
 /** Offline: no account, key, network or prompt. It creates what is missing and never replaces a secret. */
 export default async function setup({ options, context }: Invocation): Promise<void> {
@@ -40,11 +60,7 @@ export default async function setup({ options, context }: Invocation): Promise<v
   }
   if (options.import !== undefined) importFrom(String(options.import), dirs.config)
 
-  if (readCredentials(dirs.config)) context.io.out(`kept the owner secret in ${credentialsFile(dirs.config)}`)
-  else {
-    writeCredentials(dirs.config, newCredentials())
-    context.io.out(`made an owner secret in ${credentialsFile(dirs.config)}`)
-  }
+  ownerSecret(dirs.config, context.io)
   const machine = join(dirs.config, 'machine-id')
   if (!existsSync(machine)) writeNew(machine, `${randomUUID()}\n`, 0o600)
   const key = sshKeyFile(dirs.config)
@@ -79,18 +95,25 @@ async function exportTo(
   context.io.out(`wrote ${file}. It holds secrets: move it safely and delete it. sha256 ${sha256(text)}`)
 }
 
-function importFrom(path: string, config: string): void {
-  const file = resolve(path)
-  if (existsSync(credentialsFile(config)) || existsSync(sshKeyFile(config))) {
-    throw new WfError('WF-E-EXISTS', `${config} already has a secret or a key; an import never replaces one`)
-  }
-  let bundle: z.infer<typeof BundleSchema>
+function bundleAt(file: string): z.infer<typeof BundleSchema> {
   try {
-    bundle = checked(file, parseData(file, readFileSync(file, 'utf8')), BundleSchema)
+    return checked(file, parseData(file, readFileSync(file, 'utf8')), BundleSchema)
   } catch {
+    // The message must not quote the file, which holds secrets.
     throw new WfError('WF-E-DATA', `${file} is not an export bundle`)
   }
-  writeWhole(sshKeyFile(config), bundle.sshPrivate, 0o600)
-  writeWhole(`${sshKeyFile(config)}.pub`, bundle.sshPublic, 0o644)
-  writeCredentials(config, bundle.credentials)
+}
+
+/** Never replaces anything. What is already there must be the bundle's own, so a stopped import can be run again. */
+function importFrom(path: string, config: string): void {
+  const bundle = bundleAt(resolve(path))
+  const parts = [
+    [sshKeyFile(config), bundle.sshPrivate, 0o600],
+    [`${sshKeyFile(config)}.pub`, bundle.sshPublic, 0o644],
+    // Last: until it is there, `setup` sees an unfinished import and makes nothing.
+    [credentialsFile(config), `${JSON.stringify(bundle.credentials, null, 2)}\n`, 0o600],
+  ] as const
+  const other = parts.find(([file, text]) => existsSync(file) && readFileSync(file, 'utf8') !== text)
+  if (other) throw new WfError('WF-E-EXISTS', `${other[0]} holds something else; an import never replaces it`)
+  for (const [file, text, mode] of parts) if (!existsSync(file)) writeNew(file, text, mode)
 }

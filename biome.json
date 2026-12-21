@@ -82,9 +82,13 @@
         }
       },
       "suspicious": {
-        "noConsole": "off"
+        "noConsole": "error"
       },
-      "preset": "recommended"
+      "preset": "recommended",
+      "nursery": {
+        "noFloatingPromises": "error",
+        "noMisusedPromises": "error"
+      }
     }
   },
   "overrides": [
@@ -94,6 +98,16 @@
         "rules": {
           "correctness": {
             "noUndeclaredDependencies": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["engine/cli/src/main.ts", "tools/**"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noConsole": "off"
           }
         }
       }

@@ -10,6 +10,7 @@ export interface Sourced<T = Value> {
 }
 
 export interface CapabilityDecls {
+  readonly provides: readonly string[]
   readonly id: string
   readonly settings: Record<string, Decl>
 }
@@ -34,10 +35,18 @@ export interface ResolvedTree {
   readonly settings: Record<string, Record<string, Sourced>>
   /** By asset id, then parameter. */
   readonly parameters: Record<string, Record<string, Sourced>>
+  /** What the profile says about things this project does not bind. A project or shot may not say such things. */
+  readonly unused: readonly string[]
 }
 
 type Layer = { readonly rank: Rank; readonly file: string }
 type CustomizeOf = Profile['customize']
+
+/** A value for something that is not bound: refused from a project or shot, reported from a profile. */
+function drop(unused: Set<string>, id: string, { rank, file }: Layer): void {
+  if (rank >= 4) throw new WfError('WF-E-UNDECLARED', `${file} sets ${id}, which no role binds`)
+  unused.add(`${id} (${file})`)
+}
 
 interface Told {
   readonly layer: Layer
@@ -74,6 +83,7 @@ function configureOne(
   loaded: Loaded,
   settings: ResolvedTree['settings'],
   { layer, configure: configured }: Told,
+  unused: Set<string>,
 ): void {
   for (const [id, values] of Object.entries(configured)) {
     const { settings: decls } = capabilityOf(loaded, id, `${layer.file} configures`)
@@ -81,14 +91,15 @@ function configureOne(
       const sourced = accept(decls, name, value, `${id}.${name}`, layer)
       const into = settings[id]
       if (into) into[name] = sourced
+      else drop(unused, id, layer)
     }
   }
 }
 
-function configure(loaded: Loaded, bound: string[], told: Told[]): ResolvedTree['settings'] {
+function configure(loaded: Loaded, bound: string[], told: Told[], unused: Set<string>): ResolvedTree['settings'] {
   const settings: ResolvedTree['settings'] = {}
   for (const id of bound) settings[id] = defaults(capabilityOf(loaded, id, 'a binding names').settings, id, id)
-  for (const each of told) configureOne(loaded, settings, each)
+  for (const each of told) configureOne(loaded, settings, each, unused)
   for (const [id, values] of Object.entries(settings)) {
     requireAll(loaded.capabilities.get(id)?.settings ?? {}, values, id)
   }
@@ -102,39 +113,46 @@ function checkVariants(loaded: Loaded): void {
     [files.project, project.variant],
   ] as const) {
     for (const [id, name] of Object.entries(variants)) {
-      if (!assetOf(loaded, id, file).variants?.[name]) {
+      if (!Object.hasOwn(assetOf(loaded, id, file).variants ?? {}, name)) {
         throw new WfError('WF-E-UNKNOWN-ID', `${file}: ${id} has no variant "${name}"`)
       }
     }
   }
 }
 
-/** The highest-ranked selection of a variant wins. */
-function applyVariants(loaded: Loaded, parameters: ResolvedTree['parameters']): void {
-  checkVariants(loaded)
-  for (const [id, name] of Object.entries({ ...loaded.profile.variant, ...loaded.project.variant })) {
-    const asset = assetOf(loaded, id, loaded.files.project)
-    for (const [parameter, value] of Object.entries(asset.variants?.[name] ?? {})) {
-      const layer: Layer = { rank: 2, file: `${id}#variant:${name}` }
-      const sourced = accept(asset.parameters ?? {}, parameter, value, `${id}.values.${parameter}`, layer)
-      const into = parameters[id]
-      if (into) into[parameter] = sourced
-    }
+function applyVariant(asset: Asset, name: string, into: Record<string, Sourced>): void {
+  for (const [parameter, value] of Object.entries(asset.variants?.[name] ?? {})) {
+    const layer: Layer = { rank: 2, file: `${asset.id}#variant:${name}` }
+    const address = `${asset.id}.values.${parameter}`
+    into[parameter] = accept(asset.parameters ?? {}, parameter, value, address, layer)
   }
 }
 
-function customize(loaded: Loaded, bound: string[], told: Told[]): ResolvedTree['parameters'] {
+/** The highest-ranked selection of a variant wins. */
+function applyVariants(loaded: Loaded, parameters: ResolvedTree['parameters'], unused: Set<string>): void {
+  checkVariants(loaded)
+  const { profile, project, files } = loaded
+  for (const [id, name] of Object.entries({ ...profile.variant, ...project.variant })) {
+    const into = parameters[id]
+    if (into) applyVariant(assetOf(loaded, id, files.project), name, into)
+    else if (Object.hasOwn(project.variant, id)) drop(unused, id, { rank: 4, file: files.project })
+    else drop(unused, id, { rank: 3, file: files.profile })
+  }
+}
+
+function customize(loaded: Loaded, bound: string[], told: Told[], unused: Set<string>): ResolvedTree['parameters'] {
   const parameters: ResolvedTree['parameters'] = {}
   for (const id of bound) {
     const asset = assetOf(loaded, id, 'a binding')
     parameters[id] = defaults(asset.parameters ?? {}, id, `${id}/asset.json`)
   }
-  applyVariants(loaded, parameters)
+  applyVariants(loaded, parameters, unused)
   for (const { layer, customize: customized } of told) {
     for (const { asset: id, parameter, value, address } of addresses(customized, layer.file)) {
       const sourced = accept(assetOf(loaded, id, layer.file).parameters ?? {}, parameter, value, address, layer)
       const into = parameters[id]
       if (into) into[parameter] = sourced
+      else drop(unused, id, layer)
     }
   }
   for (const [id, values] of Object.entries(parameters)) {
@@ -158,14 +176,18 @@ export function resolve(loaded: Loaded, shot?: string): ResolvedTree {
   refuseLater(project.compose, files.project)
   const told = toldBy(loaded, shot === undefined ? undefined : shotOf(project, shot))
   const bindings = bind(loaded)
+  const unused = new Set<string>()
+  const settings = configure(loaded, boundOf(loaded, bindings, 'capability'), told, unused)
+  const parameters = customize(loaded, boundOf(loaded, bindings, 'asset'), told, unused)
   return {
     project: project.id,
     profile: project.profile,
     workflow: workflow.id,
     format: formatOf(loaded, bindings),
     bindings,
-    settings: configure(loaded, boundOf(loaded, bindings, 'capability'), told),
-    parameters: customize(loaded, boundOf(loaded, bindings, 'asset'), told),
+    settings,
+    parameters,
+    unused: [...unused].sort(),
   }
 }
 
@@ -188,6 +210,9 @@ function bindOne(loaded: Loaded, role: string, value: string, file: string): voi
   const known = { asset: assets, capability: capabilities, format: formats }[declared.kind]
   if (!known.has(value)) {
     throw new WfError('WF-E-UNKNOWN-ID', `${file} binds ${role} to ${value}, which is no ${declared.kind} here`)
+  }
+  if (declared.provides && !capabilities.get(value)?.provides.includes(declared.provides)) {
+    throw new WfError('WF-E-VALUE', `${file} binds ${role} to ${value}, which does not provide ${declared.provides}`)
   }
 }
 

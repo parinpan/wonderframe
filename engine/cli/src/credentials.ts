@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { checked, parseData, WfError } from '@wf/core'
 import { z } from 'zod'
 import type { Env } from './platform'
-import { writeWhole } from './write'
+import { writeNew } from './write'
 
 /** The one module that reads credentials. Nothing here is ever printed. */
 export const CredentialsSchema = z.strictObject({
@@ -42,7 +42,7 @@ export function newCredentials(): Credentials {
 }
 
 export function writeCredentials(configDir: string, credentials: Credentials): void {
-  writeWhole(credentialsFile(configDir), `${JSON.stringify(credentials, null, 2)}\n`, 0o600)
+  writeNew(credentialsFile(configDir), `${JSON.stringify(credentials, null, 2)}\n`, 0o600)
 }
 
 /** A provider key: from the environment only on CI, otherwise from the file. */

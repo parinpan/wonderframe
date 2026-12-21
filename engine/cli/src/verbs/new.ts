@@ -13,6 +13,8 @@ export default async function create({ args, options, context }: Invocation): Pr
   }
   const { root, env, io } = context
   const name = checked('the project name', given, NameSchema)
+  // An approval's subject `engine` means the whole engine.
+  if (name === 'engine') throw new WfError('WF-E-USAGE', 'a project cannot be called engine')
   checked('the profile name', profile, NameSchema)
   const flow = checked('the workflow', workflow, WorkflowIdSchema).slice('workflow:'.length)
   if (!findDir(root, env, 'profiles', profile)) throw new WfError('WF-E-UNKNOWN-ID', `there is no profile "${profile}"`)

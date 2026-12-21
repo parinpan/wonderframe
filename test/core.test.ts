@@ -36,8 +36,11 @@ const changed = (change: (loaded: Loaded) => void): Loaded => {
 const keys = (loaded: Loaded) => {
   const owned = { ...workspace, loaded }
   const plan = compile(loaded)
-  const input = { tree: resolve(loaded), decls: declsOf(owned), inputs: workspace.inputs }
-  return { look: lookKey(input), plan: planHash(input, unitsOf(owned, plan)) }
+  const shared = { decls: declsOf(owned), inputs: workspace.inputs }
+  return {
+    look: plan.shots.map(({ tree }) => lookKey({ tree, ...shared })).join(),
+    plan: planHash({ shots: plan.shots, ...shared }, unitsOf(owned, plan)),
+  }
 }
 
 describe('data', () => {

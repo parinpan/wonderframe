@@ -39,7 +39,15 @@ describe('no local rendering', () => {
       ports: ['22/tcp'],
       cloud: 'SECURE',
     }
-    const context = { images: {}, privateRepositories: [], credentials: {}, dataCenterIds: [], minCuda: '12.9' }
-    expect(checkCreate(body, context)).toEqual({ refused: 'WF-E-REQUEST', why: 'the GPU is not stated' })
+    const context = {
+      images: {},
+      privateRepositories: [],
+      credentials: {},
+      dataCenterIds: ['x'],
+      gpuId: 'x',
+      diskGb: 40,
+      minCuda: '12.9',
+    }
+    expect(checkCreate(body, context)).toMatchObject({ refused: 'WF-E-REQUEST', why: expect.stringContaining('gpu:') })
   })
 })

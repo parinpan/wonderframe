@@ -84,8 +84,13 @@ describe('setup and doctor', () => {
     const out = join(box.root.dir, 'wf-export.json')
     await box.wf(['setup', '--export', out], { isTTY: true })
     const secret = read(credentials())
-    expect(await box.wf(['setup', '--import', out])).toBe(1)
+    const other = makeDir(box.root, join(box.root.dir, 'wf-validation-other'))
+    const elsewhere = { WF_CONFIG_DIR: join(other, 'config') }
+    await box.wf(['setup'], { env: elsewhere })
+    const own = read(join(other, 'config/credentials.json'))
+    expect(await box.wf(['setup', '--import', out], { env: elsewhere })).toBe(1)
     expect(failure().code).toBe('WF-E-EXISTS')
+    expect(read(join(other, 'config/credentials.json'))).toBe(own)
     const second = makeDir(box.root, join(box.root.dir, 'wf-validation-second'))
     const env = { WF_CONFIG_DIR: join(second, 'config') }
     expect(await box.wf(['setup', '--import', out], { env })).toBe(0)

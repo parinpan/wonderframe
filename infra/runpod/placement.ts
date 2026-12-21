@@ -57,13 +57,17 @@ function judgeCost(seen: Observed<number>, ceiling: number): Verdict {
 }
 
 /** Fields that two observations, or the pod's own report, give two different values. */
-function contradictions({ placement }: PodView, { prior, inPod }: Evidence): string[] {
-  const changed = (['dataCenterId', 'gpuId', 'cudaVersion', 'cloud'] as const).filter((field) => {
-    const before = prior && seenValue<string>(prior.placement[field])
-    const after = seenValue<string>(placement[field])
+function contradictions({ placement, usdPerHour }: PodView, { prior, inPod }: Evidence): string[] {
+  const changed = (['dataCenterId', 'gpuId', 'gpuCount', 'cudaVersion', 'cloud'] as const).filter((field) => {
+    const before = prior && seenValue<string | number>(prior.placement[field])
+    const after = seenValue<string | number>(placement[field])
     return before !== undefined && after !== undefined && before !== after
   })
   const found: string[] = [...changed]
+  // A cost of zero or less is not yet a value.
+  const priced = (pod?: PodView) => pod && Math.max(0, seenValue(pod.usdPerHour) ?? 0)
+  const [before, now] = [priced(prior), priced({ placement, usdPerHour } as PodView)]
+  if (before && now && before !== now) found.push('usdPerHour')
   const cuda = seenValue(placement.cudaVersion)
   if (inPod?.cudaVersion && cuda && String(cudaParts(inPod.cudaVersion)) !== String(cudaParts(cuda))) {
     found.push('cudaVersion')

@@ -26,7 +26,10 @@ export interface Context {
 export interface Invocation {
   readonly args: readonly string[]
   readonly options: Readonly<Record<string, string | true>>
-  readonly context: Context
+  /** Without the provider: a verb has only what its class is given below. */
+  readonly context: Omit<Context, 'provider'>
+  /** The name of the provider's key variable, for commands that may read. */
+  readonly keyVariable?: () => Promise<string>
   /** Undefined for offline commands; resolves to undefined when no key is stored. */
   readonly provider?: () => Promise<ProviderRead | undefined>
 }

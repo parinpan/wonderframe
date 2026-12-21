@@ -21,7 +21,16 @@ const repository: Files = new Map(
 )
 /** Fixtures are data for tests: they are judged as the layer they imitate, not as test code. */
 const asLayers: Files = new Map([...repository].map(([file, text]) => [file.replace(/^test\/fixtures\//, ''), text]))
-const names = { assets: ['pip', 'block', 'asset:shape/block'], consumers: ['fixture-world', 'fixture-film'] }
+const inside = (dir: string) => (existsSync(dir) ? readdirSync(dir) : []).filter((name) => !name.endsWith('.md'))
+const everywhere = (folder: string) => ['', 'test/fixtures'].flatMap((base) => inside(join(REPO, base, folder)))
+const assetNames = everywhere('library/assets').flatMap((category) =>
+  everywhere(`library/assets/${category}`).map((name) => name),
+)
+/** Read from the folders, so that a new asset, profile or project is covered the day it appears. */
+const names = {
+  assets: ['pip', ...assetNames],
+  consumers: [...everywhere('profiles'), ...everywhere('projects')],
+}
 
 describe('boundaries', () => {
   it('hold over the product and the fixtures', () => {
@@ -94,6 +103,35 @@ describe('boundaries', () => {
     expect(check(planted, names).map((each) => each.rule)).toContain(rule)
   })
 
+  const evasions: [string, string, string][] = [
+    ['file-type', 'engine/cli/src/a.js', 'export const a = 1'],
+    ['file-type', 'library/capabilities/x/a.py', 'import bpy'],
+    ['no-local-render', 'engine/cli/src/a.ts', "import { promises } from 'node:fs'"],
+    ['no-local-render', 'engine/cli/src/a.ts', "import fs from 'node:fs'"],
+    ['no-local-render', 'engine/cli/src/a.ts', "const fs = await import('node:fs')"],
+    ['no-local-render', 'engine/cli/src/a.ts', "process.getBuiltinModule('node:child_process')"],
+    ['no-local-render', 'engine/cli/src/a.ts', "import { createRequire } from 'node:module'"],
+    ['platform', 'engine/cli/src/a.ts', "import { platform } from 'node:os'"],
+    ['platform', 'engine/cli/src/a.ts', "runTool('open', ['-a', 'x'])"],
+    ['guard', 'test/a.test.ts', "import { writeWhole } from '../engine/cli/src/write'"],
+    ['guard', 'test/a.test.ts', "const fs = await import('node:fs')"],
+    ['one-door', 'engine/cli/src/a.ts', "provider['create'](request)"],
+    ['one-door', 'engine/cli/src/a.ts', 'const { create } = provider'],
+    ['pure-frames', 'engine/core/src/a.ts', 'const t = process.hrtime()'],
+    ['pure-frames', 'engine/core/src/a.ts', 'const t = Date()'],
+    ['pure-frames', 'engine/core/src/a.ts', 'const r = randomBytes(8)'],
+    ['engine-vocabulary', 'engine/core/src/a.ts', "export const c = 'vp9'"],
+    ['engine-vocabulary', 'engine/core/src/a.ts', 'export const camera = 1'],
+    ['own-tool', 'infra/runpod/a.ts', "const c = 'remotion render'"],
+    ['capability-import', 'library/capabilities/x/a.ts', "import y from '../y/a'"],
+    ['capability-assets', 'library/capabilities/x/a.ts', "const a = 'block'"],
+    ['library-consumers', 'library/capabilities/x/a.ts', "const p = 'fixture-film'"],
+  ]
+  it.each(evasions)('%s is not evaded by %s: %s', (rule, file, source) => {
+    const planted = new Map([...asLayers, [file, source]])
+    expect(check(planted, names).map((each) => each.rule)).toContain(rule)
+  })
+
   it('a comment may mention anything', () => {
     const planted = new Map([['engine/core/src/a.ts', '// blender, runpod, Date.now()\n/* pip */ export const a = 1']])
     expect(check(planted, names)).toEqual([])
@@ -142,6 +180,21 @@ describe('the workflows and dependencies', () => {
     const bad = /(^|\/)(remotion|@remotion|react|react-dom|ffmpeg|ffmpeg-static|puppeteer|sharp|canvas|three)($|\/)/
     expect(Object.keys(lock).filter((name) => bad.test(name))).toEqual([])
     expect(bad.test('node_modules/@remotion/renderer')).toBe(true)
+  })
+  it('keep every check in CI', () => {
+    const ci = readFileSync(join(REPO, '.github/workflows/check.yml'), 'utf8')
+    for (const step of [
+      'run: npm ci',
+      'run: node tools/gitleaks.mjs install',
+      'run: npm run check',
+      'run: node tools/secrets.mjs scan-all',
+      'run: node tools/gitleaks.mjs scan-all',
+      'npm run wf -- setup',
+      'npm run wf -- doctor',
+      'fetch-depth: 0',
+    ]) {
+      expect(ci).toContain(step)
+    }
   })
   it('run on the stated Node', () => {
     expect(Number(process.versions.node.split('.')[0])).toBeGreaterThanOrEqual(24)

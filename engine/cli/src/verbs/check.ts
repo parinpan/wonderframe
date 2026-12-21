@@ -1,6 +1,6 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { compile, lookKey, WfError } from '@wf/core'
+import { compile, lookKey, sha256, WfError } from '@wf/core'
 import type { Invocation } from '../context'
 import { declsOf, unitsOf } from '../plan'
 import { loadProject, projectNames, roots } from '../workspace'
@@ -30,8 +30,8 @@ export default async function check({ args, context }: Invocation): Promise<void
     const workspace = await loadProject(root, env, name)
     const plan = compile(workspace.loaded)
     const units = unitsOf(workspace, plan)
-    const whole = plan.shots[0]?.tree
-    const key = whole ? lookKey({ tree: whole, decls: declsOf(workspace), inputs: workspace.inputs }) : 'no shots'
+    const looks = plan.shots.map(({ tree }) => lookKey({ tree, decls: declsOf(workspace), inputs: workspace.inputs }))
+    const key = looks.length > 0 ? sha256(looks.join()) : 'no shots'
     io.out(
       `${name}: ${plan.shots.length} shots, ${plan.frames} frames, ${units.length} work units, look ${key.slice(0, 12)}`,
     )

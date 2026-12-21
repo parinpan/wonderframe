@@ -21,6 +21,10 @@ export interface TaggedConfig {
 
 const hmac = (secret: Uint8Array, text: string) => createHmac('sha256', secret).update(text).digest('hex')
 
+/** A budget scope's name: it goes before a slash in `WF_SCOPE`, so it holds none. */
+export const SCOPE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
+export const SCOPE_PATTERN = /^([A-Za-z0-9][A-Za-z0-9._-]*)\/(work|qualify|experiment)$/
+
 export function podTag(secret: Uint8Array, request: string, config: TaggedConfig): string {
   return hmac(secret, `wf-pod-v1\n${request}\n${sha256(canonicalJson(config))}`)
 }
@@ -34,7 +38,7 @@ export type Images = Readonly<Record<string, ImageState>>
 
 export function imageAllows(images: Images, image: string, purpose: Purpose): boolean {
   const state = Object.hasOwn(images, image) ? images[image] : undefined
-  return state === 'qualified' || (state === 'candidate' && purpose !== 'work')
+  return state === 'qualified' || (state === 'candidate' && (purpose === 'qualify' || purpose === 'experiment'))
 }
 
 export type Ownership =
@@ -91,7 +95,7 @@ export function ownershipOf(pod: PodView, owner: Owner): Ownership {
   const { env } = pod
   if (env.WF_REQ === undefined && env.WF_TAG === undefined) return { ownership: 'unknown' }
   const parts = /^(.+)\.(\d{1,12})$/.exec(env.WF_REQ ?? '')
-  const scope = /^([^/]+)\/(work|qualify|experiment)$/.exec(env.WF_SCOPE ?? '')
+  const scope = SCOPE_PATTERN.exec(env.WF_SCOPE ?? '')
   if (!parts || !scope || !signed(pod, owner)) return { ownership: 'unverifiable' }
   if (env.WF_AUTHORIZED_KEY !== owner.publicKey) return { ownership: 'unknown' }
   const leaseEnd = new Date(Number(parts[2]) * 1000)

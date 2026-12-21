@@ -1,3 +1,4 @@
+import type { CompiledShot } from './compile'
 import { canonicalJson, sha256 } from './data'
 import type { ResolvedTree, Sourced } from './resolve'
 import type { Asset, Decl } from './schemas'
@@ -50,12 +51,22 @@ export interface WorkUnit {
   readonly outputs: { readonly dir: string; readonly expected: readonly string[] }
 }
 
-/** What will be run: each unit's command and arguments, the input hashes and every motion value. */
-export function planHash({ tree, decls, inputs }: KeyInputs, units: readonly WorkUnit[]): string {
-  const moving = [...Object.entries(tree.settings), ...Object.entries(tree.parameters)].flatMap(([owner, values]) =>
-    Object.entries(values).flatMap(([name, { value }]) =>
-      decls(owner)[name]?.affects === 'motion' ? [[`${owner}.${name}`, value]] : [],
-    ),
-  )
-  return sha256(canonicalJson({ units, inputs, moving: Object.fromEntries(moving) }))
+export interface PlanInputs {
+  readonly shots: readonly CompiledShot[]
+  readonly decls: KeyInputs['decls']
+  readonly inputs: KeyInputs['inputs']
+}
+
+/** What will be run: each unit's command and arguments, the input hashes, and every shot's time and motion values. */
+export function planHash({ shots, decls, inputs }: PlanInputs, units: readonly WorkUnit[]): string {
+  const moving = ({ tree }: CompiledShot) =>
+    Object.fromEntries(
+      [...Object.entries(tree.settings), ...Object.entries(tree.parameters)].flatMap(([owner, values]) =>
+        Object.entries(values).flatMap(([name, { value }]) =>
+          decls(owner)[name]?.affects === 'motion' ? [[`${owner}.${name}`, value]] : [],
+        ),
+      ),
+    )
+  const timed = shots.map((shot) => ({ id: shot.id, from: shot.from, frames: shot.frames, moving: moving(shot) }))
+  return sha256(canonicalJson({ units, inputs, shots: timed }))
 }

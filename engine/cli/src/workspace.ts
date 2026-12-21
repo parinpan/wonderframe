@@ -1,10 +1,11 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
+import { dirname, join, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import {
   type Asset,
   AssetSchema,
   type Capability,
+  canonicalJson,
   checkDecls,
   checked,
   contentHash,
@@ -15,6 +16,7 @@ import {
   ProfileSchema,
   ProjectSchema,
   parseData,
+  sha256,
   WfError,
   type Workflow,
   WorkflowSchema,
@@ -34,8 +36,10 @@ const folders = (dir: string) =>
         .sort()
     : []
 
-const read = <S extends Parameters<typeof checked>[2]>(file: string, schema: S) =>
-  checked(file, parseData(file, readFileSync(file, 'utf8')), schema)
+const read = <S extends Parameters<typeof checked>[2]>(file: string, schema: S) => {
+  if (!existsSync(file)) throw new WfError('WF-E-DATA', `${file} is missing`)
+  return checked(file, parseData(file, readFileSync(file, 'utf8')), schema)
+}
 
 export function findDir(root: string, env: Env, ...parts: string[]): string | undefined {
   return roots(root, env)
@@ -74,6 +78,7 @@ interface Library {
   readonly files: Map<string, string>
   readonly formats: Map<string, Format>
   readonly capabilities: Map<string, Capability>
+  readonly folders: Map<string, string>
   readonly workflows: Map<string, { workflow: Workflow; file: string }>
 }
 
@@ -96,13 +101,14 @@ function workflowsIn(dir: string, into: Library['workflows']): void {
   }
 }
 
-async function capabilitiesIn(dir: string, into: Library['capabilities']): Promise<void> {
+async function capabilitiesIn(dir: string, { capabilities: into, folders: at }: Library): Promise<void> {
   for (const name of folders(dir)) {
     const file = join(dir, name, 'index.ts')
     const capability: Capability = (await import(pathToFileURL(file).href)).default
     if (capability.id !== `capability:${name}`) throw new WfError('WF-E-DATA', `${file} calls itself ${capability.id}`)
     checkDecls(capability.id, capability.settings ?? {})
     into.set(capability.id, capability)
+    at.set(capability.id, join(dir, name))
   }
 }
 
@@ -112,6 +118,7 @@ async function libraryFor(root: string, env: Env, projectDir: string): Promise<L
     files: new Map(),
     formats: new Map(),
     capabilities: new Map(),
+    folders: new Map(),
     workflows: new Map(),
   }
   for (const base of roots(root, env)) {
@@ -119,21 +126,59 @@ async function libraryFor(root: string, env: Env, projectDir: string): Promise<L
     assetsIn(join(dir, 'assets'), library.assets, library.files)
     formatsIn(join(dir, 'formats'), library.formats)
     workflowsIn(join(dir, 'workflows'), library.workflows)
-    await capabilitiesIn(join(dir, 'capabilities'), library.capabilities)
+    await capabilitiesIn(join(dir, 'capabilities'), library)
   }
   // A local resource is visible to its own project only, and may not stand in for a library one.
   assetsIn(join(projectDir, 'local'), library.assets, library.files)
   return library
 }
 
-function hashesOf({ assets, files }: Library): Record<string, string> {
-  return Object.fromEntries(
-    [...assets].map(([id, asset]) => {
-      const dir = dirname(files.get(id) as string)
-      const build = Object.fromEntries((asset.build?.files ?? []).map((f) => [f, readFileSync(join(dir, f))]))
-      return [id, contentHash(asset, build)]
+function filesUnder(dir: string, under = ''): [string, Uint8Array][] {
+  return readdirSync(join(dir, under), { withFileTypes: true })
+    .sort((a, b) => (a.name < b.name ? -1 : 1))
+    .flatMap((entry) => {
+      const name = join(under, entry.name)
+      return entry.isDirectory() ? filesUnder(dir, name) : [[name, readFileSync(join(dir, name))]]
+    })
+}
+
+/** A build file must be in the resource's own folder, also after links are followed. */
+function buildFile(dir: string, name: string): Uint8Array {
+  const file = join(dir, name)
+  if (!existsSync(file) || !realpathSync(file).startsWith(realpathSync(dir) + sep)) {
+    throw new WfError('WF-E-DATA', `${dir}: the build file ${name} is missing or leads outside`)
+  }
+  return readFileSync(file)
+}
+
+function assetHash(library: Library, id: string): string {
+  const asset = library.assets.get(id) as Asset
+  const dir = dirname(library.files.get(id) as string)
+  const built = asset.build?.files ?? []
+  return contentHash(asset, Object.fromEntries(built.map((name) => [name, buildFile(dir, name)])))
+}
+
+/** What the keys cover: the bound assets, and the code of every capability that is bound or builds one of them. */
+function hashesOf(library: Library, bound: readonly string[]): Record<string, string> {
+  const assets = bound.filter((id) => library.assets.has(id))
+  const builders = assets.flatMap((id) => library.assets.get(id)?.build?.capability ?? [])
+  const code = [...new Set([...bound, ...builders])].filter((id) => library.capabilities.has(id))
+  return Object.fromEntries([
+    ...assets.map((id) => [id, assetHash(library, id)]),
+    ...code.map((id) => {
+      const files = filesUnder(library.folders.get(id) as string)
+      return [id, sha256(canonicalJson(files.map(([name, data]) => [name, sha256(data)])))]
     }),
-  )
+  ])
+}
+
+function checkBuilders(library: Library): void {
+  for (const [id, asset] of library.assets) {
+    const builder = asset.build?.capability
+    if (builder && !library.capabilities.has(builder)) {
+      throw new WfError('WF-E-UNKNOWN-ID', `${library.files.get(id)} is built by ${builder}, which does not exist`)
+    }
+  }
 }
 
 export async function loadProject(root: string, env: Env, id: string): Promise<Workspace> {
@@ -149,10 +194,12 @@ export async function loadProject(root: string, env: Env, id: string): Promise<W
   const profile = read(profileFile, ProfileSchema)
 
   const library = await libraryFor(root, env, projectDir)
+  checkBuilders(library)
   const found = library.workflows.get(project.workflow)
   if (!found) throw new WfError('WF-E-UNKNOWN-ID', `${projectFile}: there is no ${project.workflow}`)
   const declared = [...library.capabilities].map(
-    ([key, capability]) => [key, { id: key, settings: capability.settings ?? {} }] as const,
+    ([key, capability]) =>
+      [key, { id: key, provides: capability.provides, settings: capability.settings ?? {} }] as const,
   )
   return {
     loaded: {
@@ -165,7 +212,7 @@ export async function loadProject(root: string, env: Env, id: string): Promise<W
       files: { project: projectFile, profile: profileFile, workflow: found.file },
     },
     capabilities: library.capabilities,
-    inputs: hashesOf(library),
+    inputs: hashesOf(library, Object.values({ ...profile.register, ...project.register })),
   }
 }
 

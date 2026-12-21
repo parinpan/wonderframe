@@ -28,13 +28,24 @@ export const DeclSchema = z
   .refine((decl) => !(decl.creative && decl.default !== undefined), 'a creative setting has no default')
 export type Decl = z.infer<typeof DeclSchema>
 
-export const AssetSchema = z.strictObject({
-  id: AssetIdSchema,
-  category: NameSchema,
-  build: z.strictObject({ capability: CapabilityIdSchema, entry: z.string(), files: z.array(z.string()) }).optional(),
-  parameters: z.record(NameSchema, DeclSchema).optional(),
-  variants: z.record(NameSchema, z.record(NameSchema, Scalar)).optional(),
-})
+/** A path below the resource's folder: no root, no `..`, forward slashes. */
+const ContainedPath = z
+  .string()
+  .regex(/^(?!\/)(?!.*(^|\/)\.\.?(\/|$))[^\\]+$/, 'it must stay inside the resource folder')
+
+const BuildSchema = z
+  .strictObject({ capability: CapabilityIdSchema, entry: ContainedPath, files: z.array(ContainedPath) })
+  .refine((build) => build.files.includes(build.entry), 'the entry is one of the declared files')
+
+export const AssetSchema = z
+  .strictObject({
+    id: AssetIdSchema,
+    category: NameSchema,
+    build: BuildSchema.optional(),
+    parameters: z.record(NameSchema, DeclSchema).optional(),
+    variants: z.record(NameSchema, z.record(NameSchema, Scalar)).optional(),
+  })
+  .refine((asset) => asset.id.startsWith(`asset:${asset.category}/`), 'the category is the one in the id')
 export type Asset = z.infer<typeof AssetSchema>
 
 const Bindings = z.record(RoleIdSchema, z.string())
@@ -80,7 +91,16 @@ export const WorkflowSchema = z.strictObject({
   id: WorkflowIdSchema,
   roles: z.record(
     RoleIdSchema,
-    z.strictObject({ kind: z.enum(['asset', 'capability', 'format']), required: z.boolean() }),
+    z
+      .strictObject({
+        kind: z.enum(['asset', 'capability', 'format']),
+        required: z.boolean(),
+        /** What a capability bound here must provide. */
+        provides: NameSchema.optional(),
+      })
+      .refine((role) => (role.kind === 'capability') === (role.provides !== undefined), {
+        message: 'a capability role, and only it, says what must be provided',
+      }),
   ),
   /** The role whose binding says what comes out. */
   output: RoleIdSchema,

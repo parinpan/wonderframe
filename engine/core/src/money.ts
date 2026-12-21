@@ -15,7 +15,8 @@ const ceilDiv = (numerator: number, divisor: number): number => {
 /** A price as a provider states it, in cents, rounded up. */
 export function priceCents(usd: number): number {
   if (!Number.isFinite(usd) || usd < 0) throw new WfError('WF-E-VALUE', `${usd} is not a price`)
-  return Math.ceil(Math.round(usd * 1_000_000) / 10_000)
+  // Nine places keep what a provider could state and drop what binary fractions add.
+  return Math.ceil(Math.round(usd * 1_000_000_000) / 10_000_000)
 }
 
 /** An amount a person types, such as a cap. More than cents is refused, never rounded. */
