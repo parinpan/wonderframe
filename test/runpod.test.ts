@@ -526,6 +526,7 @@ describe('the create-body gate', () => {
     ['an extra env key', (b) => (b.env.OTHER = 'x')],
     ['an empty tag', (b) => (b.env.WF_TAG = '')],
     ['an empty key', (b) => (b.env.WF_AUTHORIZED_KEY = '')],
+    ['a key id of another form', (b) => (b.env.WF_KEYID = 'mine')],
     ['a scope with an unknown purpose', (b) => (b.env.WF_SCOPE = 'm1/production')],
     ['a scope with two slashes', (b) => (b.env.WF_SCOPE = 'm1/x/work')],
   ]

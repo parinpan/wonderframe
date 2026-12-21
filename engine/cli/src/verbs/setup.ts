@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { chmodSync, existsSync, readFileSync, statSync } from 'node:fs'
+import { chmodSync, existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { checked, parseData, sha256, WfError } from '@wf/core'
 import { z } from 'zod'
@@ -15,7 +15,7 @@ import {
 } from '../credentials'
 import { refuseInWorkTree, userDirs } from '../paths'
 import { runTool } from '../spawn'
-import { makeDir, placeDir, writeNew } from '../write'
+import { makeDir, placeDir, removeDraft, writeNew } from '../write'
 
 /** Names an export bundle, so that the secret scan knows one wherever it turns up. */
 const MARK = ['wonderframe', 'export', 'bundle'].join('-')
@@ -64,9 +64,22 @@ function sshKey(key: string, io: Invocation['context']['io']): void {
   }
   const draft = `${dirname(key)}.${randomUUID()}.wf-partial`
   makeDir(draft, 0o700)
-  runTool('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', 'wonderframe', '-f', join(draft, basename(key))])
-  if (placeDir(draft, dirname(key))) io.out(`made the SSH key ${key}`)
-  else refuseReadableByOthers(key)
+  try {
+    runTool('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', 'wonderframe', '-f', join(draft, basename(key))])
+    if (placeDir(draft, dirname(key))) {
+      io.out(`made the SSH key ${key}`)
+      return
+    }
+  } finally {
+    removeDraft(draft)
+  }
+  // The folder was not empty. Either another run made the key, or something else is in the way.
+  if (!existsSync(key)) {
+    throw new WfError('WF-E-EXISTS', `${dirname(key)} holds ${readdirSync(dirname(key)).join(', ')} and no key`, {
+      next: 'Move those files away, then run setup again.',
+    })
+  }
+  refuseReadableByOthers(key)
 }
 
 /** Offline: no account, key, network or prompt. It creates what is missing and never replaces a secret. */

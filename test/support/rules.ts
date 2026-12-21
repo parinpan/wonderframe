@@ -92,7 +92,10 @@ const BACK_DOORS = /^(node:)?(module|worker_threads|cluster|vm)$/
 function system({ file, product, all, bad }: Source, from: string): void {
   if (!product || file.startsWith('engine/cli/src/platform/')) return
   if (/^(node:)?os$/.test(from)) bad('platform', 'asks the system which it is')
-  if (importedNames(all, from).includes('openWith')) bad('platform', 'opens things itself')
+  const names = importedNames(all, from)
+  const takes = (name: string) => names.includes(name) || names.includes('*')
+  if (/^(node:)?process$/.test(from) && takes('platform')) bad('platform', 'asks the system which it is')
+  if (/\/spawn$/.test(from) && takes('openWith')) bad('platform', 'opens things itself')
 }
 
 /** Programs are started, and files written, in one place each; in tests, only by the guard. */

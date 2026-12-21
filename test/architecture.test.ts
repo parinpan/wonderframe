@@ -122,6 +122,8 @@ describe('boundaries', () => {
     ['guard', 'test/a.test.ts', "import { promises } from 'node:fs'", 'another writer'],
     ['platform', 'engine/cli/src/a.ts', "import os from 'node:os'", 'the system asked'],
     ['platform', 'engine/cli/src/a.ts', 'const { platform } = process', 'the process taken apart'],
+    ['platform', 'engine/cli/src/a.ts', "import { platform } from 'node:process'", 'the process imported'],
+    ['platform', 'engine/cli/src/a.ts', "import * as spawn from './spawn'", 'every tool taken, opening with it'],
   ]
   it.each(plants)('%s is caught: %s (%s)', (rule, file, source) => {
     const planted = new Map([...asLayers, [file, source]])

@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { type Sandbox, sandbox } from './support/sandbox'
-import { makeDir, removeIn, removeRoot, writeIn } from './support/workdir'
+import { linkIn, makeDir, removeIn, removeRoot, writeIn } from './support/workdir'
 
 let box: Sandbox
 beforeEach(() => {
@@ -72,6 +72,9 @@ describe('what an approval and a look cover', () => {
     const spare = folder('test/fixtures/library/assets/shape/spare')
     writeIn(box.root, join(spare, 'asset.json'), '{"id":"asset:shape/spare","category":"shape"}')
     expect(await checkOutput()).toBe(before)
+    // What a file manager leaves there changes nothing.
+    writeIn(box.root, fixtures('library/capabilities/stub-renderer/.DS_Store'), 'x')
+    expect(await checkOutput()).toBe(before)
     const code = fixtures('library/capabilities/stub-renderer/index.ts')
     writeIn(box.root, code, `${read(code)}// a change\n`)
     expect(await checkOutput()).not.toBe(before)
@@ -102,6 +105,13 @@ describe('manifests', () => {
     const local = folder('test/fixtures/projects/fixture-film/local/shape/block')
     writeIn(box.root, join(local, 'asset.json'), read(fixtures(ASSET)))
     expect(await checkOutput()).toContain('WF-E-AMBIGUOUS')
+  })
+
+  it('are refused for a build file that is a link leading outside the folder', async () => {
+    const block = fixtures('library/assets/shape/block')
+    linkIn(box.root, join(block, 'outside.txt'), fixtures(PROFILE))
+    change(ASSET, (asset) => asset.build.files.push('outside.txt'))
+    expect(await checkOutput()).toContain('WF-E-DATA')
   })
 
   it('are reported, not called a defect, when missing', async () => {

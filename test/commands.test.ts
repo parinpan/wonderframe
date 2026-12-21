@@ -53,6 +53,20 @@ describe('setup and doctor', () => {
     expect([read(credentials()), read(join(box.config, 'ssh/id_ed25519'))]).toEqual(before)
   })
 
+  it('say what is in the way of the SSH key, and finish once it is gone', async () => {
+    await box.wf(['setup'])
+    const [key, stray] = [join(box.config, 'ssh/id_ed25519'), join(box.config, 'ssh/known_hosts')]
+    removeIn(box.root, key)
+    writeIn(box.root, stray, '')
+    expect(await box.wf(['setup'])).toBe(1)
+    expect(failure().failed).toContain('known_hosts')
+    // No draft, which would hold a key, is left behind.
+    expect(readdirSync(box.config).filter((name) => name.endsWith('.wf-partial'))).toEqual([])
+    removeIn(box.root, stray)
+    removeIn(box.root, `${key}.pub`)
+    expect(await box.wf(['setup'])).toBe(0)
+  })
+
   it('refuse credentials that others can read', async () => {
     await box.wf(['setup'])
     chmodSync(credentials(), 0o644)

@@ -17,6 +17,7 @@ import {
   realpathSync,
   rmSync,
   statSync,
+  symlinkSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
@@ -104,6 +105,13 @@ export function writeIn(root: Root, file: string, data: string, mode = 0o644): v
   verified(root, dirname(file))
   if (present(file)?.isSymbolicLink()) refuse(`file is a link, which may lead outside the root: ${file}`)
   writeFileSync(file, data, { mode })
+}
+
+/** A link inside the root, to a place that may be anywhere in it. */
+export function linkIn(root: Root, link: string, target: string): void {
+  verified(root, dirname(link))
+  verified(root, dirname(target))
+  symlinkSync(target, link)
 }
 
 /** Removes one file or link inside the root. */
