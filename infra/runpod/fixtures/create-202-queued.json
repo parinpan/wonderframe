@@ -1,0 +1,48 @@
+{
+  "fixture": {
+    "id": "create-202-queued",
+    "provenance": "literal schema example at /paths/~1v2~1pods/post/responses/202/content/application~1json/examples/queuedPod/value (openapi-v2.json); not a recorded live response",
+    "kind": "response",
+    "method": "POST",
+    "path": "/v2/pods",
+    "status": 202,
+    "contentType": "application/json",
+    "notes": "202 only happens when the body carried `queue`; Wonderframe never sends it (and `queue` with an Idempotency-Key is a 400). If seen, record the queued-pod id from Location and treat as UNRESOLVED.",
+    "context": {},
+    "expect": {
+      "outcome": "unresolved",
+      "ledger": "UNRESOLVED",
+      "contractAnomaly": "queued-without-queue"
+    }
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "Date": "Mon, 21 Dec 2026 10:00:01 GMT",
+    "Location": "/v2/queued-pods/clz1x9k4a0000qw3h8s7d2f1g"
+  },
+  "body": {
+    "id": "clz1x9k4a0000qw3h8s7d2f1g",
+    "status": "QUEUED",
+    "podId": null,
+    "failureReason": null,
+    "name": "pytorch-training",
+    "image": "runpod/pytorch:1.0.2-cu1281-torch280-ubuntu2404",
+    "templateId": null,
+    "gpu": {
+      "id": "NVIDIA GeForce RTX 4090",
+      "count": 1
+    },
+    "cloud": "SECURE",
+    "dataCenterIds": [
+      "EU-RO-1"
+    ],
+    "queue": {
+      "startsAt": null,
+      "expiresAt": "2026-07-01T12:00:00Z",
+      "allowedHours": null,
+      "notifyEmail": null
+    },
+    "createdAt": "2026-06-01T12:00:00Z",
+    "resolvedAt": null
+  }
+}

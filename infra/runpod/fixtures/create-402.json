@@ -1,0 +1,28 @@
+{
+  "fixture": {
+    "id": "create-402",
+    "provenance": "schema-derived, not a recorded live response",
+    "kind": "response",
+    "method": "POST",
+    "path": "/v2/pods",
+    "status": 402,
+    "contentType": "application/problem+json",
+    "notes": "402 appears only in createPod's description table and its Python sample ('Insufficient balance. Stop; no candidate will succeed.'). It is NOT a declared response code, so its body is validated against `default` (ErrorResponse). Title and detail text are invented.",
+    "context": {},
+    "expect": {
+      "outcome": "unresolved",
+      "ledger": "UNRESOLVED",
+      "docAdvice": "stop-all-candidates",
+      "declaredStatus": false
+    }
+  },
+  "headers": {
+    "Content-Type": "application/problem+json",
+    "Date": "Mon, 21 Dec 2026 10:00:01 GMT"
+  },
+  "body": {
+    "title": "Payment Required",
+    "status": 402,
+    "detail": "insufficient balance"
+  }
+}

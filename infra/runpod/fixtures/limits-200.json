@@ -1,0 +1,30 @@
+{
+  "fixture": {
+    "id": "limits-200",
+    "provenance": "literal schema example at /paths/~1v2~1account~1limits/get/responses/200/content/application~1json/examples/free/value (openapi-v2.json); not a recorded live response",
+    "kind": "response",
+    "method": "GET",
+    "path": "/v2/account/limits",
+    "status": 200,
+    "contentType": "application/json",
+    "notes": "spendRate.current includes storage.",
+    "context": {},
+    "expect": {
+      "spendRateCurrent": 12.4,
+      "spendRateLimit": 80
+    }
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "Date": "Mon, 21 Dec 2026 10:00:01 GMT"
+  },
+  "body": {
+    "spendRate": {
+      "limit": 80,
+      "current": 12.4
+    },
+    "serverlessWorkers": {
+      "limit": 10
+    }
+  }
+}

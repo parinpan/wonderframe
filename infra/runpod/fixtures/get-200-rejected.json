@@ -1,0 +1,100 @@
+{
+  "fixture": {
+    "id": "get-200-rejected",
+    "provenance": "schema-derived, not a recorded live response",
+    "kind": "response",
+    "method": "GET",
+    "path": "/v2/pods/{id}",
+    "status": 200,
+    "contentType": "application/json",
+    "notes": "An image rejected while its pod ran.",
+    "context": {
+      "observedAt": "2026-12-21T10:05:00Z"
+    },
+    "expect": {
+      "lifecycle": "running",
+      "placement": "CONFIRMED-MATCH",
+      "ownership": "owned",
+      "imageUse": "no-new-jobs"
+    }
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "Date": "Mon, 21 Dec 2026 10:00:01 GMT"
+  },
+  "body": {
+    "id": "fxpod00001",
+    "name": "wf-9c1d2e3f",
+    "image": "ghcr.io/OWNER/wf-worker@sha256:c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+    "args": "",
+    "disk": 40,
+    "ports": [
+      "22/tcp"
+    ],
+    "env": {
+      "WF_REQ": "req-fx-0001.1797851220",
+      "WF_TAG": "80aec416afba1bb7f894bbfde9bbdc8d730bb8444719aaff23e6d50eeb40a22b",
+      "WF_KEYID": "0df09146cb9304a7",
+      "WF_SCOPE": "m1/work",
+      "WF_AUTHORIZED_KEY": "ssh-ed25519 AAAAFIXTUREFIXTUREFIXTUREFIXTUREFIXTUREFIXTURE wf-fixture"
+    },
+    "registry": "regfx0001",
+    "status": "RUNNING",
+    "actions": [
+      "stop",
+      "restart",
+      "terminate"
+    ],
+    "mounts": {},
+    "gpu": {
+      "id": "NVIDIA GeForce RTX 5090",
+      "count": 1,
+      "vcpuCount": 16,
+      "memory": 64
+    },
+    "cloud": "SECURE",
+    "dataCenterId": "EU-RO-1",
+    "cudaVersion": "12.9",
+    "ssh": {
+      "proxy": {
+        "host": "ssh.runpod.io",
+        "port": 22,
+        "username": "fxpod00001-64411eb2",
+        "command": "ssh fxpod00001-64411eb2@ssh.runpod.io"
+      },
+      "direct": {
+        "host": "203.0.113.10",
+        "port": 40022,
+        "username": "root",
+        "command": "ssh root@203.0.113.10 -p 40022"
+      }
+    },
+    "template": null,
+    "cost": 1.39,
+    "locked": false,
+    "globalNetworking": {
+      "enabled": false
+    },
+    "runtime": {
+      "uptime": 240,
+      "ports": [
+        {
+          "private": 22,
+          "public": 40022,
+          "type": "tcp",
+          "ip": "203.0.113.10"
+        }
+      ]
+    },
+    "createdAt": "2026-12-21T10:00:00Z",
+    "startedAt": "2026-12-21T10:04:00Z",
+    "stopAt": "2026-12-21T11:07:00Z",
+    "restarts": {
+      "policy": "NEVER",
+      "max": null,
+      "terminateOnExit": true,
+      "count": 0,
+      "lastExitCode": null
+    }
+  }
+}

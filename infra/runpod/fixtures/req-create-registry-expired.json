@@ -1,0 +1,53 @@
+{
+  "fixture": {
+    "id": "req-create-registry-expired",
+    "provenance": "schema-derived, not a recorded live response",
+    "kind": "request",
+    "method": "POST",
+    "path": "/v2/pods",
+    "status": null,
+    "contentType": "application/json",
+    "notes": "The credential exists, but the expiry the owner recorded falls before the lease ends. Runpod reports no expiry, so this check is only as good as the recorded date.",
+    "context": {
+      "credentialExpiresAt": "2026-12-21T11:00:00Z"
+    },
+    "expect": {
+      "schemaValid": true,
+      "adapter": "WF-E-REGISTRY-EXPIRED"
+    }
+  },
+  "headers": {
+    "Idempotency-Key": "wf-req-fx-0001",
+    "Content-Type": "application/json"
+  },
+  "body": {
+    "name": "wf-9c1d2e3f",
+    "image": "ghcr.io/OWNER/wf-worker@sha256:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "registry": "regfx0001",
+    "gpu": {
+      "id": "NVIDIA GeForce RTX 5090",
+      "count": 1,
+      "minCudaVersion": "12.9"
+    },
+    "cloud": "SECURE",
+    "dataCenterIds": [
+      "EU-RO-1"
+    ],
+    "disk": 40,
+    "ports": [
+      "22/tcp"
+    ],
+    "env": {
+      "WF_REQ": "req-fx-0001.1797851220",
+      "WF_TAG": "72cf90d047b887fb06cdfb341d42b8f9a3d85408ee937181efc425439c207ed1",
+      "WF_KEYID": "0df09146cb9304a7",
+      "WF_SCOPE": "m1/work",
+      "WF_AUTHORIZED_KEY": "ssh-ed25519 AAAAFIXTUREFIXTUREFIXTUREFIXTUREFIXTUREFIXTURE wf-fixture"
+    },
+    "stopAt": "2026-12-21T11:07:00Z",
+    "restarts": {
+      "policy": "NEVER",
+      "terminateOnExit": true
+    }
+  }
+}

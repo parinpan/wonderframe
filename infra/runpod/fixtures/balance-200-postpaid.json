@@ -1,0 +1,25 @@
+{
+  "fixture": {
+    "id": "balance-200-postpaid",
+    "provenance": "schema-derived, not a recorded live response",
+    "kind": "response",
+    "method": "GET",
+    "path": "/v2/billing/balance",
+    "status": 200,
+    "contentType": "application/json",
+    "notes": "POSTPAID: 'a low balance doesn't stop them'. The §13.1 guaranteed bound does not hold; admission must refuse.",
+    "context": {},
+    "expect": {
+      "balanceUsd": 0.0,
+      "hardStop": false
+    }
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "Date": "Mon, 21 Dec 2026 10:00:01 GMT"
+  },
+  "body": {
+    "balanceAmount": 0.0,
+    "billingMode": "POSTPAID"
+  }
+}

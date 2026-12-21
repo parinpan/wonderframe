@@ -1,0 +1,20 @@
+{
+  "fixture": {
+    "id": "req-action-stop",
+    "provenance": "schema-derived, not a recorded live response",
+    "kind": "request",
+    "method": "POST",
+    "path": "/v2/pods/{id}/action",
+    "status": null,
+    "contentType": "application/json",
+    "notes": "Stop is an action in v2 (no /stop path).",
+    "context": {},
+    "expect": {
+      "schemaValid": true
+    }
+  },
+  "headers": {},
+  "body": {
+    "action": "stop"
+  }
+}

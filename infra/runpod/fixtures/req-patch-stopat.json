@@ -1,0 +1,20 @@
+{
+  "fixture": {
+    "id": "req-patch-stopat",
+    "provenance": "schema-derived, not a recorded live response",
+    "kind": "request",
+    "method": "PATCH",
+    "path": "/v2/pods/{id}",
+    "status": null,
+    "contentType": "application/json",
+    "notes": "setStopAt. UpdatePodRequest.stopAt is string|null; null clears it. Schema: 'stopAt and restarts never restart the pod'; 'Rejected on a stopped pod' (docs page pod-lifecycle: 409).",
+    "context": {},
+    "expect": {
+      "schemaValid": true
+    }
+  },
+  "headers": {},
+  "body": {
+    "stopAt": "2026-12-21T11:07:00Z"
+  }
+}

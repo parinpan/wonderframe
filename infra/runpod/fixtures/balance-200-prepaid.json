@@ -1,0 +1,25 @@
+{
+  "fixture": {
+    "id": "balance-200-prepaid",
+    "provenance": "literal schema example at /paths/~1v2~1billing~1balance/get/responses/200/content/application~1json/examples/prepaid/value (openapi-v2.json); not a recorded live response",
+    "kind": "response",
+    "method": "GET",
+    "path": "/v2/billing/balance",
+    "status": 200,
+    "contentType": "application/json",
+    "notes": "PREPAID: 'new Pods and workers are refused when it runs out'.",
+    "context": {},
+    "expect": {
+      "balanceUsd": 42.18,
+      "hardStop": true
+    }
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "Date": "Mon, 21 Dec 2026 10:00:01 GMT"
+  },
+  "body": {
+    "balanceAmount": 42.18,
+    "billingMode": "PREPAID"
+  }
+}

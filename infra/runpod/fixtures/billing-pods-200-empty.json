@@ -1,0 +1,40 @@
+{
+  "fixture": {
+    "id": "billing-pods-200-empty",
+    "provenance": "schema-derived, not a recorded live response",
+    "kind": "response",
+    "method": "GET",
+    "path": "/v2/billing/pods",
+    "status": 200,
+    "contentType": "application/json",
+    "notes": "No record yet for a pod that has run: 'pending', never $0. The delay is unknown (X8).",
+    "context": {},
+    "expect": {
+      "billed": "pending"
+    }
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "Date": "Mon, 21 Dec 2026 10:00:01 GMT"
+  },
+  "body": {
+    "records": [],
+    "metadata": {
+      "query": {
+        "startTime": "2026-12-21T10:00:00Z",
+        "endTime": "2026-12-21T11:00:00Z",
+        "bucketSize": "hour",
+        "podId": "fxpod00001",
+        "gpuTypeId": null
+      },
+      "recordCount": 0,
+      "uniquePodCount": 0,
+      "totals": {
+        "totalAmount": 0,
+        "gpuAmount": 0,
+        "cpuAmount": 0,
+        "diskAmount": 0
+      }
+    }
+  }
+}

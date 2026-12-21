@@ -1,0 +1,51 @@
+{
+  "fixture": {
+    "id": "req-create-rejected-qualify",
+    "provenance": "schema-derived, not a recorded live response",
+    "kind": "request",
+    "method": "POST",
+    "path": "/v2/pods",
+    "status": null,
+    "contentType": "application/json",
+    "notes": "A rejected image is never used again, not even to qualify it: a fix is a new digest.",
+    "context": {},
+    "expect": {
+      "schemaValid": true,
+      "adapter": "WF-E-IMAGE-REJECTED"
+    }
+  },
+  "headers": {
+    "Idempotency-Key": "wf-req-fx-0001",
+    "Content-Type": "application/json"
+  },
+  "body": {
+    "name": "wf-9c1d2e3f",
+    "image": "ghcr.io/OWNER/wf-worker@sha256:c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+    "registry": "regfx0001",
+    "gpu": {
+      "id": "NVIDIA GeForce RTX 5090",
+      "count": 1,
+      "minCudaVersion": "12.9"
+    },
+    "cloud": "SECURE",
+    "dataCenterIds": [
+      "EU-RO-1"
+    ],
+    "disk": 40,
+    "ports": [
+      "22/tcp"
+    ],
+    "env": {
+      "WF_REQ": "req-fx-0001.1797851220",
+      "WF_TAG": "31f82af13d750319e86640d1792f5606e0671f3d782d6a6ba0abda529d0ceeb2",
+      "WF_KEYID": "0df09146cb9304a7",
+      "WF_SCOPE": "m1/qualify",
+      "WF_AUTHORIZED_KEY": "ssh-ed25519 AAAAFIXTUREFIXTUREFIXTUREFIXTUREFIXTUREFIXTURE wf-fixture"
+    },
+    "stopAt": "2026-12-21T11:07:00Z",
+    "restarts": {
+      "policy": "NEVER",
+      "terminateOnExit": true
+    }
+  }
+}

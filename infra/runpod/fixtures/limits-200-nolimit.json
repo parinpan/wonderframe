@@ -1,0 +1,30 @@
+{
+  "fixture": {
+    "id": "limits-200-nolimit",
+    "provenance": "schema-derived, not a recorded live response",
+    "kind": "response",
+    "method": "GET",
+    "path": "/v2/account/limits",
+    "status": 200,
+    "contentType": "application/json",
+    "notes": "limit is null on accounts without a spend-rate limit.",
+    "context": {},
+    "expect": {
+      "spendRateCurrent": 0.0,
+      "spendRateLimit": null
+    }
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "Date": "Mon, 21 Dec 2026 10:00:01 GMT"
+  },
+  "body": {
+    "spendRate": {
+      "limit": null,
+      "current": 0.0
+    },
+    "serverlessWorkers": {
+      "limit": null
+    }
+  }
+}

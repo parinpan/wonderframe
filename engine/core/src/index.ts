@@ -1,4 +1,5 @@
 export * from './approvals'
+export * from './cold'
 export * from './compile'
 export * from './contracts'
 export * from './data'

@@ -1,0 +1,54 @@
+{
+  "fixture": {
+    "id": "billing-pods-200",
+    "provenance": "literal schema example at /paths/~1v2~1billing~1pods/get/responses/200/content/application~1json/examples/podBilling/value (openapi-v2.json); not a recorded live response",
+    "kind": "response",
+    "method": "GET",
+    "path": "/v2/billing/pods",
+    "status": 200,
+    "contentType": "application/json",
+    "notes": "Per pod per bucket; sum totalAmount and timeBilledMs.",
+    "context": {},
+    "expect": {
+      "billed": {
+        "usd": 12.34,
+        "ms": 43200000
+      }
+    }
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "Date": "Mon, 21 Dec 2026 10:00:01 GMT"
+  },
+  "body": {
+    "records": [
+      {
+        "startTime": "2026-06-01T00:00:00Z",
+        "endTime": "2026-06-02T00:00:00Z",
+        "podId": "7h9k2m4n6p",
+        "totalAmount": 12.34,
+        "gpuAmount": 11.1,
+        "cpuAmount": 0,
+        "diskAmount": 1.24,
+        "timeBilledMs": 43200000,
+        "diskSpaceBilledGb": 50
+      }
+    ],
+    "metadata": {
+      "query": {
+        "startTime": "2026-06-01T00:00:00Z",
+        "endTime": "2026-06-02T00:00:00Z",
+        "bucketSize": "day",
+        "podId": "7h9k2m4n6p"
+      },
+      "recordCount": 1,
+      "totals": {
+        "totalAmount": 12.34,
+        "gpuAmount": 11.1,
+        "cpuAmount": 0,
+        "diskAmount": 1.24
+      },
+      "uniquePodCount": 1
+    }
+  }
+}

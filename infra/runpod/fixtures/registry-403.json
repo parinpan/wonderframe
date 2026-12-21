@@ -1,0 +1,25 @@
+{
+  "fixture": {
+    "id": "registry-403",
+    "provenance": "literal schema example at /components/responses/ForbiddenError/content/application~1problem+json/examples/insufficientAccess/value (openapi-v2.json); not a recorded live response",
+    "kind": "response",
+    "method": "GET",
+    "path": "/v2/registries/{id}",
+    "status": 403,
+    "contentType": "application/problem+json",
+    "notes": "The key lacks `secrets:read`: the check cannot be made, so it fails closed.",
+    "context": {},
+    "expect": {
+      "credential": "unreadable"
+    }
+  },
+  "headers": {
+    "Content-Type": "application/problem+json",
+    "Date": "Mon, 21 Dec 2026 10:00:01 GMT"
+  },
+  "body": {
+    "title": "Forbidden",
+    "status": 403,
+    "detail": "access denied"
+  }
+}

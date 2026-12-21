@@ -1,0 +1,30 @@
+{
+  "fixture": {
+    "id": "registries-200-docs-example",
+    "provenance": "literal schema example at /paths/~1v2~1registries/get/responses/200/content/application~1json/examples/registries/value (openapi-v2.json); not a recorded live response",
+    "kind": "response",
+    "method": "GET",
+    "path": "/v2/registries",
+    "status": 200,
+    "contentType": "application/json",
+    "notes": "ID and name only. User names and passwords are never returned; nor is an expiry.",
+    "context": {},
+    "expect": {
+      "registryIds": [
+        "6n2k8v4d"
+      ]
+    }
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "Date": "Mon, 21 Dec 2026 10:00:01 GMT"
+  },
+  "body": {
+    "registries": [
+      {
+        "id": "6n2k8v4d",
+        "name": "dockerhub-private"
+      }
+    ]
+  }
+}

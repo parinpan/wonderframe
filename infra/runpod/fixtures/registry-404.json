@@ -1,0 +1,25 @@
+{
+  "fixture": {
+    "id": "registry-404",
+    "provenance": "literal schema example at /components/responses/NotFoundError/content/application~1problem+json/examples/notFound/value (openapi-v2.json); not a recorded live response",
+    "kind": "response",
+    "method": "GET",
+    "path": "/v2/registries/{id}",
+    "status": 404,
+    "contentType": "application/problem+json",
+    "notes": "Refused before any create.",
+    "context": {},
+    "expect": {
+      "credential": "unknown"
+    }
+  },
+  "headers": {
+    "Content-Type": "application/problem+json",
+    "Date": "Mon, 21 Dec 2026 10:00:01 GMT"
+  },
+  "body": {
+    "title": "Not Found",
+    "status": 404,
+    "detail": "resource not found"
+  }
+}

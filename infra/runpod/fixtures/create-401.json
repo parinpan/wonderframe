@@ -1,0 +1,26 @@
+{
+  "fixture": {
+    "id": "create-401",
+    "provenance": "literal schema example at /components/responses/UnauthorizedError/content/application~1problem+json/examples/missingBearerToken/value (openapi-v2.json); not a recorded live response",
+    "kind": "response",
+    "method": "POST",
+    "path": "/v2/pods",
+    "status": 401,
+    "contentType": "application/problem+json",
+    "notes": "401 carries no RateLimit headers in the schema.",
+    "context": {},
+    "expect": {
+      "outcome": "unresolved",
+      "ledger": "UNRESOLVED"
+    }
+  },
+  "headers": {
+    "Content-Type": "application/problem+json",
+    "Date": "Mon, 21 Dec 2026 10:00:01 GMT"
+  },
+  "body": {
+    "title": "Unauthorized",
+    "status": 401,
+    "detail": "missing bearer token"
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "fixture": {
+    "id": "list-200-inconsistent-pagination",
+    "provenance": "schema-derived, not a recorded live response",
+    "kind": "response",
+    "method": "GET",
+    "path": "/v2/pods",
+    "status": 200,
+    "contentType": "application/json",
+    "notes": "Schema-valid but self-contradictory: more pages claimed and no cursor. Must be WF-E-LIST-INCOMPLETE, never treated as complete.",
+    "context": {
+      "observedAt": "2026-12-21T10:05:00Z"
+    },
+    "expect": {
+      "listing": "incomplete"
+    }
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "Date": "Mon, 21 Dec 2026 10:00:01 GMT"
+  },
+  "body": {
+    "pods": [
+      {
+        "id": "fxpod00001",
+        "name": "wf-9c1d2e3f",
+        "image": "ghcr.io/OWNER/wf-worker@sha256:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "args": "",
+        "disk": 40,
+        "ports": [
+          "22/tcp"
+        ],
+        "env": {
+          "WF_REQ": "req-fx-0001.1797851220",
+          "WF_TAG": "72cf90d047b887fb06cdfb341d42b8f9a3d85408ee937181efc425439c207ed1",
+          "WF_KEYID": "0df09146cb9304a7",
+          "WF_SCOPE": "m1/work",
+          "WF_AUTHORIZED_KEY": "ssh-ed25519 AAAAFIXTUREFIXTUREFIXTUREFIXTUREFIXTUREFIXTURE wf-fixture"
+        },
+        "registry": "regfx0001",
+        "status": "RUNNING",
+        "actions": [
+          "stop",
+          "restart",
+          "terminate"
+        ],
+        "mounts": {},
+        "gpu": {
+          "id": "NVIDIA GeForce RTX 5090",
+          "count": 1,
+          "vcpuCount": 16,
+          "memory": 64
+        },
+        "cloud": "SECURE",
+        "dataCenterId": "EU-RO-1",
+        "cudaVersion": "12.9",
+        "ssh": {
+          "proxy": {
+            "host": "ssh.runpod.io",
+            "port": 22,
+            "username": "fxpod00001-64411eb2",
+            "command": "ssh fxpod00001-64411eb2@ssh.runpod.io"
+          },
+          "direct": null
+        },
+        "template": null,
+        "cost": 1.39,
+        "locked": false,
+        "globalNetworking": {
+          "enabled": false
+        },
+        "runtime": null,
+        "createdAt": "2026-12-21T10:00:00Z",
+        "startedAt": "2026-12-21T10:04:00Z",
+        "stopAt": "2026-12-21T11:07:00Z",
+        "restarts": {
+          "policy": "NEVER",
+          "max": null,
+          "terminateOnExit": true,
+          "count": 0,
+          "lastExitCode": null
+        }
+      }
+    ],
+    "pagination": {
+      "nextCursor": null,
+      "hasNextPage": true
+    }
+  }
+}

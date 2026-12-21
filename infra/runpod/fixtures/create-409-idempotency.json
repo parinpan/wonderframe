@@ -1,0 +1,27 @@
+{
+  "fixture": {
+    "id": "create-409-idempotency",
+    "provenance": "schema-derived, not a recorded live response",
+    "kind": "response",
+    "method": "POST",
+    "path": "/v2/pods",
+    "status": 409,
+    "contentType": "application/problem+json",
+    "notes": "Idempotency conflicts (different body, or the created pod since deleted) are documented on the Idempotency-Key parameter; the 409 response description lists only tier/queue conflicts and no code for idempotency, so `code` is absent here. Detail text invented.",
+    "context": {},
+    "expect": {
+      "outcome": "unresolved",
+      "ledger": "UNRESOLVED",
+      "conflictCode": null
+    }
+  },
+  "headers": {
+    "Content-Type": "application/problem+json",
+    "Date": "Mon, 21 Dec 2026 10:00:01 GMT"
+  },
+  "body": {
+    "title": "Conflict",
+    "status": 409,
+    "detail": "idempotency key was used with a different request body"
+  }
+}

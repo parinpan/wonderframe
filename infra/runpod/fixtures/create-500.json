@@ -1,0 +1,27 @@
+{
+  "fixture": {
+    "id": "create-500",
+    "provenance": "schema-derived, not a recorded live response",
+    "kind": "response",
+    "method": "POST",
+    "path": "/v2/pods",
+    "status": 500,
+    "contentType": "application/problem+json",
+    "notes": "createPod declares no 5xx; a problem+json 5xx validates only against `default`. Body text invented.",
+    "context": {},
+    "expect": {
+      "outcome": "unresolved",
+      "ledger": "UNRESOLVED",
+      "declaredStatus": false
+    }
+  },
+  "headers": {
+    "Content-Type": "application/problem+json",
+    "Date": "Mon, 21 Dec 2026 10:00:01 GMT"
+  },
+  "body": {
+    "title": "Internal Server Error",
+    "status": 500,
+    "detail": "internal error"
+  }
+}

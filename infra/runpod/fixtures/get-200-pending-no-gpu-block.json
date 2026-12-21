@@ -1,0 +1,71 @@
+{
+  "fixture": {
+    "id": "get-200-pending-no-gpu-block",
+    "provenance": "schema-derived, not a recorded live response",
+    "kind": "response",
+    "method": "GET",
+    "path": "/v2/pods/{id}",
+    "status": 200,
+    "contentType": "application/json",
+    "notes": "`gpu` is optional in Pod ('Present for GPU pods; omitted from CPU pods'). Neither gpu nor cpu: unknown, not a mismatch. Whether this shape occurs is unknown.",
+    "context": {
+      "observedAt": "2026-12-21T10:01:00Z"
+    },
+    "expect": {
+      "lifecycle": "starting",
+      "placement": "PENDING"
+    }
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "Date": "Mon, 21 Dec 2026 10:00:01 GMT"
+  },
+  "body": {
+    "id": "fxpod00001",
+    "name": "wf-9c1d2e3f",
+    "image": "ghcr.io/OWNER/wf-worker@sha256:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "args": "",
+    "disk": 40,
+    "ports": [
+      "22/tcp"
+    ],
+    "env": {
+      "WF_REQ": "req-fx-0001.1797851220",
+      "WF_TAG": "72cf90d047b887fb06cdfb341d42b8f9a3d85408ee937181efc425439c207ed1",
+      "WF_KEYID": "0df09146cb9304a7",
+      "WF_SCOPE": "m1/work",
+      "WF_AUTHORIZED_KEY": "ssh-ed25519 AAAAFIXTUREFIXTUREFIXTUREFIXTUREFIXTUREFIXTURE wf-fixture"
+    },
+    "registry": "regfx0001",
+    "status": "PROVISIONING",
+    "actions": [
+      "stop",
+      "terminate"
+    ],
+    "mounts": {},
+    "cloud": "SECURE",
+    "dataCenterId": null,
+    "cudaVersion": null,
+    "ssh": {
+      "proxy": null,
+      "direct": null
+    },
+    "template": null,
+    "cost": 1.39,
+    "locked": false,
+    "globalNetworking": {
+      "enabled": false
+    },
+    "runtime": null,
+    "createdAt": "2026-12-21T10:00:00Z",
+    "startedAt": null,
+    "stopAt": "2026-12-21T11:07:00Z",
+    "restarts": {
+      "policy": "NEVER",
+      "max": null,
+      "terminateOnExit": true,
+      "count": 0,
+      "lastExitCode": null
+    }
+  }
+}

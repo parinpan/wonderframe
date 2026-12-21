@@ -1,0 +1,24 @@
+{
+  "fixture": {
+    "id": "registry-200",
+    "provenance": "schema-derived, not a recorded live response",
+    "kind": "response",
+    "method": "GET",
+    "path": "/v2/registries/{id}",
+    "status": 200,
+    "contentType": "application/json",
+    "notes": "The credential ID exists. This does not show that the registry still accepts it.",
+    "context": {},
+    "expect": {
+      "credential": "known"
+    }
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "Date": "Mon, 21 Dec 2026 10:00:01 GMT"
+  },
+  "body": {
+    "id": "regfx0001",
+    "name": "wf-ghcr-read"
+  }
+}

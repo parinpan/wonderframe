@@ -1,0 +1,25 @@
+{
+  "fixture": {
+    "id": "delete-404",
+    "provenance": "literal schema example at /components/responses/NotFoundError/content/application~1problem+json/examples/notFound/value (openapi-v2.json); not a recorded live response",
+    "kind": "response",
+    "method": "DELETE",
+    "path": "/v2/pods/{id}",
+    "status": 404,
+    "contentType": "application/problem+json",
+    "notes": "Already gone, or not visible to this key.",
+    "context": {},
+    "expect": {
+      "deleteResult": "absent"
+    }
+  },
+  "headers": {
+    "Content-Type": "application/problem+json",
+    "Date": "Mon, 21 Dec 2026 10:00:01 GMT"
+  },
+  "body": {
+    "title": "Not Found",
+    "status": 404,
+    "detail": "resource not found"
+  }
+}

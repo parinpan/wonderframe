@@ -1,0 +1,27 @@
+{
+  "fixture": {
+    "id": "create-400",
+    "provenance": "literal schema example at /components/responses/BadRequestError/content/application~1problem+json/examples/badRequest/value (openapi-v2.json); not a recorded live response",
+    "kind": "response",
+    "method": "POST",
+    "path": "/v2/pods",
+    "status": 400,
+    "contentType": "application/problem+json",
+    "notes": "400 = cross-field rule broken OR this GPU and data centre could not be placed; capacity has no machine-readable code. That nothing was created is [A] until X6.",
+    "context": {},
+    "expect": {
+      "outcome": "refused",
+      "ledger": "REFUSED",
+      "docAdvice": "next-candidate"
+    }
+  },
+  "headers": {
+    "Content-Type": "application/problem+json",
+    "Date": "Mon, 21 Dec 2026 10:00:01 GMT"
+  },
+  "body": {
+    "title": "Bad Request",
+    "status": 400,
+    "detail": "request could not be processed"
+  }
+}

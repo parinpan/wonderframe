@@ -23,6 +23,18 @@ export const ERRORS = {
   'WF-E-FIXTURES': { next: 'Set WF_FIXTURES=1 for test fixtures, or name a real resource.' },
   'WF-E-BOUND': { next: 'Lower the job, or ask the owner for a larger budget.' },
   'WF-E-NOT-BUILT': { next: 'Wait for the milestone that builds it.' },
+  'WF-E-COLD-RECONCILE': { next: 'Import the ledger, wait out the longest lease, or state first use.' },
+  'WF-E-UNRESOLVED': { next: 'Settle the unresolved request first.' },
+  'WF-E-OWNED-POD': { next: 'End or reuse the live pod first.' },
+  'WF-E-NO-BUDGET': { next: 'The owner approves a budget for this scope.' },
+  'WF-E-REGISTRY-MISSING': { next: 'Store the image pull credential id in the settings.' },
+  'WF-E-REGISTRY-UNKNOWN': { next: 'Check the credential id in the provider console.' },
+  'WF-E-REGISTRY-EXPIRED': { next: 'The owner replaces the credential before the next run.' },
+  'WF-E-REGISTRY-UNEXPECTED': { next: 'Send no credential for a public image.' },
+  'WF-E-IMAGE-NOT-QUALIFIED': { next: 'Qualify the image first.' },
+  'WF-E-IMAGE-REJECTED': { next: 'Use another image.' },
+  'WF-E-REQUEST': { next: 'This is a defect in the request builder; nothing was sent.' },
+  'WF-E-PROVIDER-CONTRACT': { next: 'The provider answered outside its pinned contract; nothing was assumed.' },
   'WF-E-INTERNAL': { next: 'This is a defect. Report it with the command you ran.' },
 } as const
 

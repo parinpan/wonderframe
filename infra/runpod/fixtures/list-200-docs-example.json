@@ -1,0 +1,98 @@
+{
+  "fixture": {
+    "id": "list-200-docs-example",
+    "provenance": "literal schema example at /paths/~1v2~1pods/get/responses/200/content/application~1json/examples/pods/value (openapi-v2.json); not a recorded live response",
+    "kind": "response",
+    "method": "GET",
+    "path": "/v2/pods",
+    "status": 200,
+    "contentType": "application/json",
+    "notes": "Runpod's own listPods example: env returned in the list; ssh.direct and runtime null.",
+    "context": {},
+    "expect": {
+      "listing": "complete",
+      "pods": [
+        {
+          "id": "7h9k2m4n6p",
+          "lifecycle": "running",
+          "wfMarkers": false,
+          "sshDirect": null
+        }
+      ]
+    }
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "Date": "Mon, 21 Dec 2026 10:00:01 GMT"
+  },
+  "body": {
+    "pods": [
+      {
+        "id": "7h9k2m4n6p",
+        "name": "pytorch-training",
+        "image": "runpod/pytorch:1.0.2-cu1281-torch280-ubuntu2404",
+        "args": "",
+        "disk": 50,
+        "ports": [
+          "8888/http",
+          "22/tcp"
+        ],
+        "env": {
+          "MODEL_NAME": "llama-3"
+        },
+        "registry": null,
+        "status": "RUNNING",
+        "actions": [
+          "stop",
+          "restart",
+          "terminate"
+        ],
+        "mounts": {
+          "persistent": {
+            "size": 20,
+            "path": "/workspace"
+          }
+        },
+        "gpu": {
+          "id": "NVIDIA GeForce RTX 4090",
+          "count": 1,
+          "vcpuCount": 16,
+          "memory": 64
+        },
+        "cloud": "SECURE",
+        "dataCenterId": "US-KS-2",
+        "cudaVersion": "12.8",
+        "ssh": {
+          "proxy": {
+            "host": "ssh.runpod.io",
+            "port": 22,
+            "username": "7h9k2m4n6p-64411eb2",
+            "command": "ssh 7h9k2m4n6p-64411eb2@ssh.runpod.io"
+          },
+          "direct": null
+        },
+        "template": "9x4m2p7v",
+        "cost": 0.44,
+        "locked": false,
+        "globalNetworking": {
+          "enabled": false
+        },
+        "runtime": null,
+        "createdAt": "2026-06-01T12:00:00Z",
+        "startedAt": "2026-06-01T12:02:00Z",
+        "stopAt": null,
+        "restarts": {
+          "policy": "ALWAYS",
+          "max": null,
+          "terminateOnExit": false,
+          "count": 0,
+          "lastExitCode": null
+        }
+      }
+    ],
+    "pagination": {
+      "nextCursor": null,
+      "hasNextPage": false
+    }
+  }
+}
