@@ -59,6 +59,19 @@ export function writeWhole(file: string, text: string | Uint8Array, mode = 0o644
   publish(file, text, mode, (draft) => renameSync(draft, file))
 }
 
+/** Puts a filled folder in the place of an empty one. Says no, and removes it, if another run filled that first. */
+export function placeDir(draft: string, target: string): boolean {
+  try {
+    renameSync(draft, target)
+    return true
+  } catch (error) {
+    if (!['ENOTEMPTY', 'EEXIST'].includes((error as { code?: string }).code ?? '')) throw error
+    return false
+  } finally {
+    rmSync(draft, { recursive: true, force: true })
+  }
+}
+
 /** For a file that must not replace anything, even one that appears while this runs: a link fails if it exists. */
 export function writeNew(file: string, text: string | Uint8Array, mode = 0o644): void {
   publish(file, text, mode, (draft) => {

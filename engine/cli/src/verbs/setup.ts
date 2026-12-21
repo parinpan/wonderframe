@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { chmodSync, existsSync, readFileSync, statSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { checked, parseData, sha256, WfError } from '@wf/core'
 import { z } from 'zod'
 import type { Invocation } from '../context'
@@ -15,7 +15,7 @@ import {
 } from '../credentials'
 import { refuseInWorkTree, userDirs } from '../paths'
 import { runTool } from '../spawn'
-import { makeDir, writeNew } from '../write'
+import { makeDir, placeDir, writeNew } from '../write'
 
 /** Names an export bundle, so that the secret scan knows one wherever it turns up. */
 const MARK = ['wonderframe', 'export', 'bundle'].join('-')
@@ -56,6 +56,19 @@ function ownerSecret(config: string, io: Invocation['context']['io']): void {
   io.out(`kept the owner secret in ${credentialsFile(config)}`)
 }
 
+/** Creates the key pair once, in a folder of its own that is then put in place whole. */
+function sshKey(key: string, io: Invocation['context']['io']): void {
+  if (existsSync(key)) {
+    refuseReadableByOthers(key)
+    return
+  }
+  const draft = `${dirname(key)}.${randomUUID()}.wf-partial`
+  makeDir(draft, 0o700)
+  runTool('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', 'wonderframe', '-f', join(draft, basename(key))])
+  if (placeDir(draft, dirname(key))) io.out(`made the SSH key ${key}`)
+  else refuseReadableByOthers(key)
+}
+
 /** Offline: no account, key, network or prompt. It creates what is missing and never replaces a secret. */
 export default async function setup({ options, context }: Invocation): Promise<void> {
   const dirs = userDirs(context.env)
@@ -71,12 +84,7 @@ export default async function setup({ options, context }: Invocation): Promise<v
   ownerSecret(dirs.config, context.io)
   const machine = join(dirs.config, 'machine-id')
   if (!existsSync(machine)) keepFirst(() => writeNew(machine, `${randomUUID()}\n`, 0o600))
-  const key = sshKeyFile(dirs.config)
-  if (existsSync(key)) refuseReadableByOthers(key)
-  else {
-    runTool('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', 'wonderframe', '-f', key])
-    context.io.out(`made the SSH key ${key}`)
-  }
+  sshKey(sshKeyFile(dirs.config), context.io)
   context.io.out('set up. Remote work needs a provider key, which arrives in M1.')
 }
 
