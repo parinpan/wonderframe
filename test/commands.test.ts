@@ -4,11 +4,12 @@ import { join } from 'node:path'
 import { type Ack, checkAck } from '@wf/core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { COMMANDS } from '../engine/cli/src/commands'
-import { readOnly } from '../engine/cli/src/dispatch'
+import { providerKey } from '../engine/cli/src/credentials'
+import { invocationOf, readOnly } from '../engine/cli/src/dispatch'
 import { fakeProvider, READ_CALLS } from './fakes/provider'
 import { imports } from './support/lex'
 import { REPO, type Sandbox, sandbox } from './support/sandbox'
-import { initRepository, makeDir, removeRoot, writeIn } from './support/workdir'
+import { initRepository, makeDir, removeIn, removeRoot, writeIn } from './support/workdir'
 
 let box: Sandbox
 beforeEach(() => {
@@ -116,6 +117,43 @@ describe('setup and doctor', () => {
     const sshLine = read(join(box.config, 'ssh/id_ed25519')).split('\n')[1] as string
     for (const sentinel of [secret, key, sshLine]) expect(printed()).not.toContain(sentinel)
   })
+
+  it('makes no new secret beside a key that has none', async () => {
+    await box.wf(['setup'])
+    const out = join(box.root.dir, 'wf-export.json')
+    await box.wf(['setup', '--export', out], { isTTY: true })
+    const secret = read(credentials())
+    removeIn(box.root, credentials())
+    expect(await box.wf(['setup'])).toBe(1)
+    expect(existsSync(credentials())).toBe(false)
+    // The same bundle finishes what a stopped import left.
+    expect(await box.wf(['setup', '--import', out])).toBe(0)
+    expect(JSON.parse(read(credentials())).ownerSecret).toBe(JSON.parse(secret).ownerSecret)
+  })
+
+  it('leaves no partial file behind a refusal', async () => {
+    await box.wf(['setup'])
+    const out = join(box.root.dir, 'wf-export.json')
+    await box.wf(['setup', '--export', out], { isTTY: true })
+    expect(await box.wf(['setup', '--export', out], { isTTY: true })).toBe(1)
+    expect(printed()).toContain('WF-E-EXISTS')
+    expect(readdirSync(box.root.dir).filter((name) => name.endsWith('.wf-partial'))).toEqual([])
+  })
+
+  it('reads a key from the environment only on CI', () => {
+    const env = { FAKE_API_KEY: 'from-env' }
+    expect(providerKey(box.config, env, 'fake', 'FAKE_API_KEY')).toBeUndefined()
+    expect(providerKey(box.config, { ...env, CI: 'true' }, 'fake', 'FAKE_API_KEY')).toBe('from-env')
+  })
+
+  it.each([
+    ['an open configuration folder', (config: string) => chmodSync(config, 0o755)],
+    ['an SSH key others can read', (config: string) => chmodSync(join(config, 'ssh/id_ed25519'), 0o644)],
+  ])('has doctor fail on %s', async (_what, spoil) => {
+    await box.wf(['setup'])
+    spoil(box.config)
+    expect(await box.wf(['doctor'])).toBe(1)
+  })
 })
 
 describe('new, check and explain', () => {
@@ -138,6 +176,30 @@ describe('new, check and explain', () => {
   it('see fixtures only when asked to', async () => {
     expect(await box.wf(['check', 'fixture-film'], { env: { WF_FIXTURES: '0' } })).toBe(1)
     expect(failure().code).toBe('WF-E-UNKNOWN-ID')
+  })
+
+  it.each([
+    ['setup', '--with-key'],
+    ['setup', '--exprot', 'x'],
+    ['check', '--shoot', 'two'],
+    ['doctor', 'extra'],
+    ['explain', 'a', 'b'],
+  ])('refuses %s %s', async (...argv) => {
+    expect(await box.wf(argv)).toBe(1)
+    expect(printed()).toContain('WF-E-USAGE')
+    expect(existsSync(box.config)).toBe(false)
+  })
+
+  it('keeps the name engine for the engine', async () => {
+    const make = ['new', 'engine', '--profile', 'fixture-world', '--workflow', 'workflow:fixture-flow']
+    expect(await box.wf(make)).toBe(1)
+    expect(existsSync(join(box.repo, 'projects/engine'))).toBe(false)
+  })
+
+  it('has check fail on a profile that holds more than choices', async () => {
+    writeIn(box.root, join(box.repo, 'test/fixtures/profiles/fixture-world/extra.json'), '{}')
+    expect(await box.wf(['check'])).toBe(1)
+    expect(printed()).toContain('may not hold extra.json')
   })
 })
 
@@ -185,9 +247,11 @@ describe('approve', () => {
     expect(existsSync(file(subject))).toBe(false)
   })
 
-  it.each(['look', 'draft', 'final', 'narration', 'likeness'])('refuses the creative kind %s', async (kind) => {
-    expect(await box.wf(['approve', 'fixture-film', kind], terminal(''))).toBe(1)
-    expect(failure().code).toBe('WF-E-APPROVAL-KIND')
+  it('refuses every creative kind until M2', async () => {
+    for (const kind of ['look', 'draft', 'final', 'narration', 'likeness']) {
+      expect(await box.wf(['approve', 'fixture-film', kind], terminal(''))).toBe(1)
+      expect(failure().code, kind).toBe('WF-E-APPROVAL-KIND')
+    }
   })
 
   it('acknowledges a listing for this machine, this listing, once and for 30 minutes', async () => {
@@ -216,6 +280,39 @@ describe('approve', () => {
     const budget = ['approve', 'engine', 'budget', '--scope', 'x', '--cap', '5', '--max-lease', '60']
     expect(await box.wf(budget, terminal('approve budget engine'))).toBe(1)
     expect(failure().code).toBe('WF-E-NO-CREDENTIAL')
+  })
+
+  const budget = ['approve', 'engine', 'budget', '--scope', 'm1', '--cap', '5', '--max-lease', '60']
+  const person = { isTTY: true, answer: 'approve budget engine' }
+
+  it('records no budget for an account that is not prepaid', async () => {
+    await setUpWithKey()
+    const { provider } = fakeProvider()
+    provider.balance = async () => ({ usd: 9, prepaid: false, serverTime: new Date(0) })
+    expect(await box.wf(budget, { ...person, provider })).toBe(1)
+    expect(printed()).toContain('WF-E-BOUND')
+  })
+
+  it('refuses a cap of nothing and a scope with a slash before asking', async () => {
+    await setUpWithKey()
+    const { provider, calls } = fakeProvider()
+    for (const [at, value] of [
+      [6, '0'],
+      [4, 'm1/x'],
+    ] as const) {
+      expect(await box.wf(budget.with(at, value), { ...person, provider })).toBe(1)
+    }
+    expect(box.asked).toEqual([])
+    expect(calls).toEqual([])
+  })
+
+  it('acknowledges nothing from an incomplete listing', async () => {
+    await setUpWithKey()
+    const { provider } = fakeProvider()
+    provider.list = async () => ({ incomplete: true }) as never
+    const answer = 'approve cold-reconcile engine'
+    expect(await box.wf(['approve', 'engine', 'cold-reconcile'], { isTTY: true, answer, provider })).toBe(1)
+    expect(printed()).toContain('WF-E-ACK')
   })
 })
 
@@ -270,5 +367,20 @@ describe('capabilities follow the command class', () => {
   it('refuses a command that does not exist, with every field', async () => {
     expect(await box.wf(['publish'])).toBe(1)
     expect(Object.keys(failure())).toEqual(['code', 'failed', 'storedAndVerified', 'missing', 'spentUsd', 'next'])
+  })
+
+  it('gives no verb the provider factory, and an offline verb no provider at all', () => {
+    const context = {
+      root: box.repo,
+      env: box.env,
+      now: () => new Date(),
+      provider: async () => Promise.reject(new Error('unused')),
+      io: { isTTY: false, out: () => {}, ask: async () => '' },
+    }
+    for (const command of COMMANDS) {
+      const made = invocationOf(command, [], context)
+      expect(Object.keys(made.context)).not.toContain('provider')
+      expect(Boolean(made.provider), command.verb).toBe(command.class !== 'offline')
+    }
   })
 })

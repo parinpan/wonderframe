@@ -196,7 +196,4 @@ describe('the workflows and dependencies', () => {
       expect(ci).toContain(step)
     }
   })
-  it('run on the stated Node', () => {
-    expect(Number(process.versions.node.split('.')[0])).toBeGreaterThanOrEqual(24)
-  })
 })

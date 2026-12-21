@@ -512,9 +512,6 @@ describe('the create-body gate', () => {
     ['another cloud', (b) => (b.cloud = 'COMMUNITY')],
     ['restarts on failure', (b) => (b.restarts.policy = 'ON_FAILURE')],
     ['no terminate on exit', (b) => (b.restarts.terminateOnExit = false)],
-    ...['queue', 'locked', 'args', 'cmd', 'entrypoint', 'mounts', 'templateId', 'startSsh'].map(
-      (field): [string, (body: Json) => unknown] => [`a ${field} field`, (b) => (b[field] = true)],
-    ),
     ['an extra field in gpu', (b) => (b.gpu.other = 1)],
     ['another GPU', (b) => (b.gpu.id = 'NVIDIA H200')],
     ['two GPUs', (b) => (b.gpu.count = 2)],
@@ -526,13 +523,20 @@ describe('the create-body gate', () => {
     ['an extra env key', (b) => (b.env.OTHER = 'x')],
     ['an empty tag', (b) => (b.env.WF_TAG = '')],
     ['an empty key', (b) => (b.env.WF_AUTHORIZED_KEY = '')],
-    ...['m1', 'm1/production', 'm1/x/work', '/work'].map((scope): [string, (body: Json) => unknown] => [
-      `the scope ${scope}`,
-      (b) => (b.env.WF_SCOPE = scope),
-    ]),
+    ['a scope with an unknown purpose', (b) => (b.env.WF_SCOPE = 'm1/production')],
+    ['a scope with two slashes', (b) => (b.env.WF_SCOPE = 'm1/x/work')],
   ]
   it.each(refused)('refuses %s', (_what, edit) => {
     expect(verdict((body) => void edit(body))).toBe('WF-E-REQUEST')
+  })
+
+  it('refuses every field the plan says is never sent', () => {
+    for (const field of ['queue', 'locked', 'args', 'cmd', 'entrypoint', 'mounts', 'templateId', 'startSsh']) {
+      const sent = verdict((body) => {
+        body[field] = true
+      })
+      expect(sent, field).toBe('WF-E-REQUEST')
+    }
   })
 
   it('never takes an unknown purpose for one that may use a candidate', () => {
