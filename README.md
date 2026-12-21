@@ -10,3 +10,6 @@ node tools/gitleaks.mjs install
 npm run wf -- setup     # in your own terminal; offline, no account or key
 npm run wf -- doctor
 ```
+
+The secret scanner is pinned for macOS on Apple silicon and Linux on x64. On another platform the commit hook fails
+closed until a build is pinned for it.
