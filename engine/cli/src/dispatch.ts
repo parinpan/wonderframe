@@ -1,0 +1,87 @@
+import { type ProviderRead, WfError } from '@wf/core'
+import { COMMANDS, type CommandDecl } from './commands'
+import type { Context, Invocation, Verb } from './context'
+import { providerKey } from './credentials'
+import { userDirs } from './paths'
+
+export type { Context, Io, ProviderModule } from './context'
+
+/** Verbs are loaded only when they run, so an offline command never loads anything that reaches out. */
+const VERBS: Record<string, () => Promise<{ default: Verb }>> = {
+  setup: () => import('./verbs/setup'),
+  new: () => import('./verbs/new'),
+  check: () => import('./verbs/check'),
+  explain: () => import('./verbs/explain'),
+  doctor: () => import('./verbs/doctor'),
+  approve: () => import('./verbs/approve'),
+}
+
+/** Exactly the read methods, so that a read command cannot reach anything that changes a pod. */
+export function readOnly(provider: ProviderRead): ProviderRead {
+  return {
+    id: provider.id,
+    balance: () => provider.balance(),
+    spendRate: () => provider.spendRate(),
+    offers: (gpu, centres) => provider.offers(gpu, centres),
+    deployReserveUsd: (price) => provider.deployReserveUsd(price),
+    list: () => provider.list(),
+    get: (id) => provider.get(id),
+    registryCredential: (id) => provider.registryCredential(id),
+    billed: (id) => provider.billed(id),
+  }
+}
+
+function parse(argv: readonly string[], flags: readonly string[]) {
+  const args: string[] = []
+  const options: Record<string, string | true> = {}
+  for (let at = 0; at < argv.length; at++) {
+    const word = argv[at] as string
+    if (!word.startsWith('--')) args.push(word)
+    else {
+      const name = word.slice(2)
+      if (Object.hasOwn(options, name)) throw new WfError('WF-E-USAGE', `${word} is given twice`)
+      if (flags.includes(name)) options[name] = true
+      else {
+        const value = argv[++at]
+        if (value === undefined || value.startsWith('--')) throw new WfError('WF-E-USAGE', `${word} needs a value`)
+        options[name] = value
+      }
+    }
+  }
+  return { args, options }
+}
+
+function invocationOf(command: CommandDecl, argv: readonly string[], context: Context): Invocation {
+  const base = { ...parse(argv, ['with-keys']), context }
+  if (command.class === 'offline') return base
+  // M0 has no `manage` or `paid` command. Their capabilities arrive with them in M1.
+  if (command.class !== 'read') throw new WfError('WF-E-NOT-BUILT', `${command.class} commands are built in M1`)
+  return {
+    ...base,
+    provider: async () => {
+      const module = await context.provider()
+      const key = providerKey(userDirs(context.env).config, context.env, module.service, module.keyVariable)
+      return key === undefined ? undefined : readOnly(module.createProvider(key))
+    },
+  }
+}
+
+/** Runs one command and returns its exit code. Every failure is printed with all of its fields. */
+export async function run(argv: readonly string[], context: Context): Promise<number> {
+  try {
+    const [verb, ...rest] = argv
+    const command = COMMANDS.find((each) => each.verb === verb)
+    const load = command && VERBS[command.verb]
+    if (!command || !load) {
+      throw new WfError('WF-E-USAGE', `there is no command "${verb ?? ''}"`, {
+        next: `Use one of: ${COMMANDS.map((each) => each.usage).join('; ')}`,
+      })
+    }
+    await (await load()).default(invocationOf(command, rest, context))
+    return 0
+  } catch (error) {
+    const known = error instanceof WfError ? error : new WfError('WF-E-INTERNAL', String(error))
+    context.io.out(JSON.stringify(known.fields(), null, 2))
+    return 1
+  }
+}
