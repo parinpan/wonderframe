@@ -30,10 +30,12 @@ export default async function check({ args, context }: Invocation): Promise<void
     const workspace = await loadProject(root, env, name)
     const plan = compile(workspace.loaded)
     const units = unitsOf(workspace, plan)
+    const whole = plan.shots[0]?.tree
     const looks = plan.shots.map(({ tree }) => lookKey({ tree, decls: declsOf(workspace), inputs: workspace.inputs }))
     const key = looks.length > 0 ? sha256(looks.join()) : 'no shots'
     io.out(
       `${name}: ${plan.shots.length} shots, ${plan.frames} frames, ${units.length} work units, look ${key.slice(0, 12)}`,
     )
+    for (const each of whole?.unused ?? []) io.out(`  unused: ${each}`)
   }
 }

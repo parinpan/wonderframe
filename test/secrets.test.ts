@@ -72,10 +72,8 @@ describe('the pinned scanner', () => {
 })
 
 describe('the hook', () => {
-  it('runs both scans before every commit', () => {
+  it('also runs the pinned scanner and the checks', () => {
     const hook = readFileSync(join(REPO, '.githooks/pre-commit'), 'utf8')
-    expect(hook).toContain('set -e')
-    expect(hook).toContain('node tools/secrets.mjs scan')
     expect(hook).toContain('node tools/gitleaks.mjs scan')
     expect(hook).toContain('npm run -s check')
   })

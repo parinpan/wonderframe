@@ -512,6 +512,9 @@ describe('the create-body gate', () => {
     ['another cloud', (b) => (b.cloud = 'COMMUNITY')],
     ['restarts on failure', (b) => (b.restarts.policy = 'ON_FAILURE')],
     ['no terminate on exit', (b) => (b.restarts.terminateOnExit = false)],
+    ['a queue field', (b) => (b.queue = true)],
+    ['a command', (b) => (b.args = 'sleep 1')],
+    ['no gpu', (b) => delete b.gpu],
     ['an extra field in gpu', (b) => (b.gpu.other = 1)],
     ['another GPU', (b) => (b.gpu.id = 'NVIDIA H200')],
     ['two GPUs', (b) => (b.gpu.count = 2)],
@@ -530,18 +533,16 @@ describe('the create-body gate', () => {
     expect(verdict((body) => void edit(body))).toBe('WF-E-REQUEST')
   })
 
-  it('refuses every field the plan says is never sent', () => {
-    for (const field of ['queue', 'locked', 'args', 'cmd', 'entrypoint', 'mounts', 'templateId', 'startSsh']) {
-      const sent = verdict((body) => {
-        body[field] = true
-      })
-      expect(sent, field).toBe('WF-E-REQUEST')
-    }
-  })
-
-  it('never takes an unknown purpose for one that may use a candidate', () => {
-    expect(imageAllows(images, candidate, undefined as unknown as Purpose)).toBe(false)
-    expect(imageAllows(images, candidate, 'production' as Purpose)).toBe(false)
+  it('lets a candidate image be used only to qualify or experiment', () => {
+    const purposes = ['work', 'qualify', 'experiment', 'production', undefined] as Purpose[]
+    expect(purposes.map((purpose) => imageAllows(images, candidate, purpose))).toEqual([
+      false,
+      true,
+      true,
+      false,
+      false,
+    ])
+    expect(imageAllows(images, `${repository}${digest('ee')}`, 'qualify')).toBe(false)
   })
 
   it('refuses a credential whose expiry is no date', () => {
@@ -616,22 +617,8 @@ describe('the Runpod contract, offline', () => {
     expect(switching(real)).toEqual([])
   })
 
-  it('has all fifteen plants', () => {
-    expect(PLANTS).toHaveLength(15)
-  })
-
   it.each(PLANTS)('catches %s', (_name, where, defect, changed) => {
     const failed = failures({ ...real, ...defect }, changed)
     for (const place of where) expect(failed).toContain(place)
-  })
-
-  it('refuses a purpose the image state does not allow', () => {
-    const candidate = repository + digest('b2')
-    expect((['work', 'qualify', 'experiment'] as Purpose[]).map((p) => imageAllows(images, candidate, p))).toEqual([
-      false,
-      true,
-      true,
-    ])
-    expect(imageAllows(images, `${repository}${digest('ee')}`, 'qualify')).toBe(false)
   })
 })

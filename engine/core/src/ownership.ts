@@ -29,10 +29,6 @@ export function podTag(secret: Uint8Array, request: string, config: TaggedConfig
   return hmac(secret, `wf-pod-v1\n${request}\n${sha256(canonicalJson(config))}`)
 }
 
-export function keyId(secret: Uint8Array): string {
-  return hmac(secret, 'wf-keyid-v1').slice(0, 16)
-}
-
 /** What `infra/worker/images.json` records, by image reference. */
 export type Images = Readonly<Record<string, ImageState>>
 

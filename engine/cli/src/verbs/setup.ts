@@ -28,6 +28,17 @@ const BundleSchema = z.strictObject({
   sshPublic: z.string().min(1),
 })
 
+/** Makes a file unless a run at the same moment got there first. Says whether this one made it. */
+function keepFirst(make: () => void): boolean {
+  try {
+    make()
+    return true
+  } catch (error) {
+    if (!(error instanceof WfError && error.code === 'WF-E-EXISTS')) throw error
+    return false
+  }
+}
+
 /** Creates the secret once. Of several runs at the same moment, one makes it and the others keep it. */
 function ownerSecret(config: string, io: Invocation['context']['io']): void {
   if (!readCredentials(config)) {
@@ -37,12 +48,9 @@ function ownerSecret(config: string, io: Invocation['context']['io']): void {
         next: 'Finish the import with the same bundle, or move the key away.',
       })
     }
-    try {
-      writeCredentials(config, newCredentials())
+    if (keepFirst(() => writeCredentials(config, newCredentials()))) {
       io.out(`made an owner secret in ${credentialsFile(config)}`)
       return
-    } catch (error) {
-      if (!(error instanceof WfError && error.code === 'WF-E-EXISTS')) throw error
     }
   }
   io.out(`kept the owner secret in ${credentialsFile(config)}`)
@@ -62,7 +70,7 @@ export default async function setup({ options, context }: Invocation): Promise<v
 
   ownerSecret(dirs.config, context.io)
   const machine = join(dirs.config, 'machine-id')
-  if (!existsSync(machine)) writeNew(machine, `${randomUUID()}\n`, 0o600)
+  if (!existsSync(machine)) keepFirst(() => writeNew(machine, `${randomUUID()}\n`, 0o600))
   const key = sshKeyFile(dirs.config)
   if (existsSync(key)) refuseReadableByOthers(key)
   else {

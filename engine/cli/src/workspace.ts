@@ -104,6 +104,7 @@ function workflowsIn(dir: string, into: Library['workflows']): void {
 async function capabilitiesIn(dir: string, { capabilities: into, folders: at }: Library): Promise<void> {
   for (const name of folders(dir)) {
     const file = join(dir, name, 'index.ts')
+    if (!existsSync(file)) throw new WfError('WF-E-DATA', `${file} is missing`)
     const capability: Capability = (await import(pathToFileURL(file).href)).default
     if (capability.id !== `capability:${name}`) throw new WfError('WF-E-DATA', `${file} calls itself ${capability.id}`)
     checkDecls(capability.id, capability.settings ?? {})
@@ -135,9 +136,11 @@ async function libraryFor(root: string, env: Env, projectDir: string): Promise<L
 
 function filesUnder(dir: string, under = ''): [string, Uint8Array][] {
   return readdirSync(join(dir, under), { withFileTypes: true })
+    .filter((entry) => !entry.name.startsWith('.') && entry.name !== 'node_modules')
     .sort((a, b) => (a.name < b.name ? -1 : 1))
     .flatMap((entry) => {
       const name = join(under, entry.name)
+      if (entry.isSymbolicLink()) throw new WfError('WF-E-DATA', `${join(dir, name)} is a link; capability code is not`)
       return entry.isDirectory() ? filesUnder(dir, name) : [[name, readFileSync(join(dir, name))]]
     })
 }

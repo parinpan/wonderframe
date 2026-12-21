@@ -1,5 +1,5 @@
 import { isAbsolute, join } from 'node:path'
-import { runTool } from '../spawn'
+import { openWith } from '../spawn'
 import type { Env, Platform } from './types'
 
 /** The XDG rule: a variable counts only when it holds an absolute path. */
@@ -17,6 +17,6 @@ export const linux: Platform = {
     }
   },
   open(path) {
-    runTool('xdg-open', [path])
+    openWith('xdg-open', path)
   },
 }

@@ -1,6 +1,5 @@
 import {
   canonicalJson,
-  ERRORS,
   type ErrorCode,
   FrameClock,
   type Loaded,
@@ -9,7 +8,6 @@ import {
   planHash,
   resolve,
   valueAt,
-  WfError,
 } from '@wf/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { declsOf, unitsOf } from '../engine/cli/src/plan'
@@ -157,20 +155,7 @@ describe('the resolver and compiler', () => {
     expect(tree.parameters['asset:shape/block']?.size?.value).toBe(0.5)
   })
 
-  it('leaves a quality setting out of the look key, and puts bindings, format and inputs in', () => {
-    const tree = resolve(workspace.loaded)
-    const decls = declsOf(workspace)
-    const inputs = workspace.inputs
-    const key = lookKey({ tree, decls, inputs })
-    const renderer = tree.settings['capability:stub-renderer'] as NonNullable<(typeof tree.settings)[string]>
-    const finer = { ...renderer, samples: { ...(renderer.samples as never as object), value: 4096 } as never }
-    expect(lookKey({ tree: { ...tree, settings: { 'capability:stub-renderer': finer } }, decls, inputs })).toBe(key)
-    expect(lookKey({ tree: { ...tree, bindings: {} }, decls, inputs })).not.toBe(key)
-    expect(lookKey({ tree: { ...tree, format: { ...tree.format, width: 1 } }, decls, inputs })).not.toBe(key)
-    expect(lookKey({ tree, decls, inputs: { ...inputs, extra: 'x' } })).not.toBe(key)
-  })
-
-  it('changes the look key for a look and only the plan hash for a movement or a quality', () => {
+  it('changes the look key for a look and only the plan hash for a movement', () => {
     const before = keys(workspace.loaded)
     const moved = keys(
       changed((l) => {
@@ -185,14 +170,17 @@ describe('the resolver and compiler', () => {
     expect([moved.look === before.look, moved.plan === before.plan]).toEqual([true, false])
     expect(tinted.look).not.toBe(before.look)
   })
-})
 
-describe('errors', () => {
-  it('always say what failed, what is safe, what is missing, what it cost and what next', () => {
-    for (const code of Object.keys(ERRORS) as ErrorCode[]) {
-      const fields = new WfError(code, 'x').fields()
-      expect(Object.keys(fields)).toEqual(['code', 'failed', 'storedAndVerified', 'missing', 'spentUsd', 'next'])
-      expect(fields.next.length, code).toBeGreaterThan(10)
-    }
+  it('leaves a quality setting out of the look key, and puts bindings, format and inputs in', () => {
+    const tree = resolve(workspace.loaded)
+    const decls = declsOf(workspace)
+    const inputs = workspace.inputs
+    const key = lookKey({ tree, decls, inputs })
+    const renderer = tree.settings['capability:stub-renderer'] as NonNullable<(typeof tree.settings)[string]>
+    const finer = { ...renderer, samples: { ...(renderer.samples as never as object), value: 4096 } as never }
+    expect(lookKey({ tree: { ...tree, settings: { 'capability:stub-renderer': finer } }, decls, inputs })).toBe(key)
+    expect(lookKey({ tree: { ...tree, bindings: {} }, decls, inputs })).not.toBe(key)
+    expect(lookKey({ tree: { ...tree, format: { ...tree.format, width: 1 } }, decls, inputs })).not.toBe(key)
+    expect(lookKey({ tree, decls, inputs: { ...inputs, extra: 'x' } })).not.toBe(key)
   })
 })

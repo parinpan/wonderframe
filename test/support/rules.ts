@@ -85,15 +85,19 @@ function importDirection({ file, layer, bad }: Source, from: string, typeOnly: b
   }
 }
 
-/** Programs are started, and files written, in one place each; in tests, only by the guard. */
 /** Ways to reach a module or a program that the import rules would not see. */
 const BACK_DOORS = /^(node:)?(module|worker_threads|cluster|vm)$/
 
-function programs({ file, layer, product, all, bad }: Source, from: string, dynamic: boolean): void {
+/** Only an adapter may ask which system this is, or open something with it. */
+function system({ file, product, all, bad }: Source, from: string): void {
+  if (!product || file.startsWith('engine/cli/src/platform/')) return
+  if (/^(node:)?os$/.test(from)) bad('platform', 'asks the system which it is')
+  if (importedNames(all, from).includes('openWith')) bad('platform', 'opens things itself')
+}
+
+/** Programs are started, and files written, in one place each; in tests, only by the guard. */
+function programs({ file, layer, product, bad }: Source, from: string, dynamic: boolean): void {
   if (product && BACK_DOORS.test(from)) bad('no-local-render', `imports ${from}`)
-  if (product && /^(node:)?os$/.test(from) && importedNames(all, from).some((n) => n === 'platform' || n === '*')) {
-    bad('platform', 'asks the system which it is')
-  }
   if (!/^(node:)?(child_process|fs|fs\/promises)$/.test(from)) return
   if (product && dynamic) bad('no-local-render', `loads ${from} where no rule can see what it takes`)
   if (!from.endsWith('child_process')) return
@@ -110,10 +114,11 @@ function writers({ file, layer, product, all, bad }: Source, from: string, dynam
   if (!/^(node:)?fs(\/promises)?$/.test(from)) return
   const names = importedNames(all, from)
   const written = names.filter((name) => WRITES.test(name) || name === '*')
-  if (test && (dynamic || written.length > 0)) bad('guard', `a test writes with ${written.join(', ') || from}`)
-  if (!product || file === 'engine/cli/src/write.ts') return
+  // A test reads with the same list as the product, so that no other spelling of a writer gets through.
   const other = names.filter((name) => !MAY_USE.test(name))
-  if (other.length > 0) bad('no-local-render', `takes ${other.join(', ')} from the filesystem`)
+  if (test && (dynamic || other.length > 0)) bad('guard', `a test writes with ${other.join(', ') || from}`)
+  if (!product || file === 'engine/cli/src/write.ts') return
+  if (written.length + other.length > 0) bad('no-local-render', `takes ${other.join(', ')} from the filesystem`)
 }
 
 function isClock(all: Token[], at: number): boolean {
@@ -166,10 +171,11 @@ const TOKEN_RULES: readonly TokenRule[] = [
   ],
   [
     'platform',
-    'opens things outside the platform adapters',
+    'takes the process apart, and with it which system this is',
     ({ all, file }, at) =>
-      all[at]?.text === 'runTool' &&
-      ['open', 'xdg-open'].includes(all[at + 2]?.text ?? '') &&
+      all[at]?.text === 'process' &&
+      all[at - 1]?.text === '=' &&
+      all[at - 2]?.text === '}' &&
       !file.startsWith('engine/cli/src/platform/'),
   ],
   [
@@ -237,6 +243,7 @@ function toolWords({ all, bad }: Source): void {
 function checkCode(source: Source, text: string, names: Names): void {
   for (const { from, typeOnly, dynamic } of imports(text)) {
     importDirection(source, from, typeOnly)
+    system(source, from)
     programs(source, from, dynamic)
     writers(source, from, dynamic)
   }

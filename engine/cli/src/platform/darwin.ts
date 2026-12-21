@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { runTool } from '../spawn'
+import { openWith } from '../spawn'
 import type { Platform } from './types'
 
 export const darwin: Platform = {
@@ -9,6 +9,6 @@ export const darwin: Platform = {
     return { config, state: join(config, 'state'), cache: join(home, 'Library/Caches/wonderframe') }
   },
   open(path) {
-    runTool('open', [path])
+    openWith('open', path)
   },
 }

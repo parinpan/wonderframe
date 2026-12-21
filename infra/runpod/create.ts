@@ -30,7 +30,7 @@ function bodySchema({ gpuId, minCuda, diskGb, dataCenterIds }: CreateContext) {
       env: z.strictObject({
         WF_REQ: z.string().regex(/^.+\.\d{1,12}$/),
         WF_TAG: stated,
-        WF_KEYID: stated,
+        WF_KEYID: z.string().regex(/^[0-9a-f]{16}$/),
         WF_SCOPE: z.string().regex(SCOPE_PATTERN),
         WF_AUTHORIZED_KEY: stated,
       }),

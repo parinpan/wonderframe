@@ -2,7 +2,6 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { runTool, type Tool } from '../engine/cli/src/spawn'
 import { writeNew, writeWhole } from '../engine/cli/src/write'
-import { checkCreate } from '../infra/runpod/create'
 import { makeRoot, removeRoot } from './support/workdir'
 
 const root = makeRoot('render')
@@ -30,24 +29,5 @@ describe('no local rendering', () => {
 
   it.each(['blender', 'ffmpeg', '/usr/local/bin/ffmpeg', 'node'])('refuses to start %s', (program) => {
     expect(() => runTool(program as Tool, [])).toThrow('WF-E-SPAWN')
-  })
-
-  it('refuses a create body with no explicit GPU', () => {
-    const body = {
-      stopAt: 'x',
-      restarts: { policy: 'NEVER', terminateOnExit: true },
-      ports: ['22/tcp'],
-      cloud: 'SECURE',
-    }
-    const context = {
-      images: {},
-      privateRepositories: [],
-      credentials: {},
-      dataCenterIds: ['x'],
-      gpuId: 'x',
-      diskGb: 40,
-      minCuda: '12.9',
-    }
-    expect(checkCreate(body, context)).toMatchObject({ refused: 'WF-E-REQUEST', why: expect.stringContaining('gpu:') })
   })
 })

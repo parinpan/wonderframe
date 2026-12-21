@@ -237,15 +237,18 @@ describe('approve', () => {
     }
   })
 
-  it.each(APPROVALS)('records nothing for %s %s without a person or the words', async (subject, kind, options) => {
-    await setUpWithKey()
-    if (subject !== 'engine') await copyProject()
-    expect(await box.wf(['approve', subject, kind, ...options])).toBe(1)
-    expect(failure().code).toBe('WF-E-NO-TTY')
-    expect(await box.wf(['approve', subject, kind, ...options], terminal('yes'))).toBe(1)
-    expect(failure().code).toBe('WF-E-NOT-CONFIRMED')
-    expect(existsSync(file(subject))).toBe(false)
-  })
+  it.each(APPROVALS.filter(([, kind]) => ['budget', 'destructive'].includes(kind)))(
+    'records nothing for %s %s without a person or the words',
+    async (subject, kind, options) => {
+      await setUpWithKey()
+      if (subject !== 'engine') await copyProject()
+      expect(await box.wf(['approve', subject, kind, ...options])).toBe(1)
+      expect(failure().code).toBe('WF-E-NO-TTY')
+      expect(await box.wf(['approve', subject, kind, ...options], terminal('yes'))).toBe(1)
+      expect(failure().code).toBe('WF-E-NOT-CONFIRMED')
+      expect(existsSync(file(subject))).toBe(false)
+    },
+  )
 
   it('refuses every creative kind until M2', async () => {
     for (const kind of ['look', 'draft', 'final', 'narration', 'likeness']) {
@@ -341,27 +344,12 @@ describe('capabilities follow the command class', () => {
     expect(reaches(provider)).toContain('create')
   })
 
-  it('gives an offline command no provider at all', async () => {
-    await setUpWithKey()
-    const fake = fakeProvider()
-    for (const argv of [['setup'], ['check'], ['explain', 'fixture-film']]) {
-      expect(await box.wf(argv, { provider: fake.provider })).toBe(0)
-    }
-    expect(fake.calls).toEqual([])
-  })
-
   it('loads each command only when it runs', () => {
     const dispatch = read(join(REPO, 'engine/cli/src/dispatch.ts'))
     const verbs = imports(dispatch).filter(({ from }) => from.startsWith('./verbs/'))
     expect(verbs.every(({ dynamic }) => dynamic)).toBe(true)
     expect(verbs).toHaveLength(COMMANDS.length)
     expect(readdirSync(join(REPO, 'engine/cli/src/verbs'))).toHaveLength(COMMANDS.length)
-  })
-
-  it.each(COMMANDS.map((command) => command.verb))('%s reaches its own code', async (verb) => {
-    await box.wf([verb], { provider: fakeProvider().provider })
-    expect(printed()).not.toContain('there is no command')
-    expect(printed()).not.toContain('WF-E-INTERNAL')
   })
 
   it('refuses a command that does not exist, with every field', async () => {

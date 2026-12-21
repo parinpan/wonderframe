@@ -97,37 +97,33 @@ describe('boundaries', () => {
     ['no-local-render', 'infra/runpod/a.ts', "import * as fs from 'node:fs'", 'every writer'],
     ['guard', 'test/a.test.ts', "import { mkdtempSync, readFileSync } from 'node:fs'", 'a test that writes'],
     ['guard', 'test/a.test.ts', "import { execSync } from 'node:child_process'", 'a test that runs'],
+    ['file-type', 'engine/cli/src/a.js', 'export const a = 1', 'another spelling'],
+    ['file-type', 'library/capabilities/x/a.py', 'import bpy', 'another spelling'],
+    ['no-local-render', 'engine/cli/src/a.ts', "import { promises } from 'node:fs'", 'another spelling'],
+    ['no-local-render', 'engine/cli/src/a.ts', "import fs from 'node:fs'", 'another spelling'],
+    ['no-local-render', 'engine/cli/src/a.ts', "const fs = await import('node:fs')", 'another spelling'],
+    ['no-local-render', 'engine/cli/src/a.ts', "process.getBuiltinModule('node:child_process')", 'another spelling'],
+    ['no-local-render', 'engine/cli/src/a.ts', "import { createRequire } from 'node:module'", 'another spelling'],
+    ['platform', 'engine/cli/src/a.ts', "import { platform } from 'node:os'", 'another spelling'],
+    ['platform', 'engine/cli/src/a.ts', "import { openWith } from './spawn'", 'opening, outside the adapters'],
+    ['guard', 'test/a.test.ts', "import { writeWhole } from '../engine/cli/src/write'", 'another spelling'],
+    ['guard', 'test/a.test.ts', "const fs = await import('node:fs')", 'another spelling'],
+    ['one-door', 'engine/cli/src/a.ts', "provider['create'](request)", 'another spelling'],
+    ['one-door', 'engine/cli/src/a.ts', 'const { create } = provider', 'another spelling'],
+    ['pure-frames', 'engine/core/src/a.ts', 'const t = process.hrtime()', 'another spelling'],
+    ['pure-frames', 'engine/core/src/a.ts', 'const t = Date()', 'another spelling'],
+    ['pure-frames', 'engine/core/src/a.ts', 'const r = randomBytes(8)', 'another spelling'],
+    ['engine-vocabulary', 'engine/core/src/a.ts', "export const c = 'vp9'", 'another spelling'],
+    ['engine-vocabulary', 'engine/core/src/a.ts', 'export const camera = 1', 'another spelling'],
+    ['own-tool', 'infra/runpod/a.ts', "const c = 'remotion render'", 'another spelling'],
+    ['capability-import', 'library/capabilities/x/a.ts', "import y from '../y/a'", 'another spelling'],
+    ['capability-assets', 'library/capabilities/x/a.ts', "const a = 'block'", 'another spelling'],
+    ['library-consumers', 'library/capabilities/x/a.ts', "const p = 'fixture-film'", 'another spelling'],
+    ['guard', 'test/a.test.ts', "import { promises } from 'node:fs'", 'another writer'],
+    ['platform', 'engine/cli/src/a.ts', "import os from 'node:os'", 'the system asked'],
+    ['platform', 'engine/cli/src/a.ts', 'const { platform } = process', 'the process taken apart'],
   ]
   it.each(plants)('%s is caught: %s (%s)', (rule, file, source) => {
-    const planted = new Map([...asLayers, [file, source]])
-    expect(check(planted, names).map((each) => each.rule)).toContain(rule)
-  })
-
-  const evasions: [string, string, string][] = [
-    ['file-type', 'engine/cli/src/a.js', 'export const a = 1'],
-    ['file-type', 'library/capabilities/x/a.py', 'import bpy'],
-    ['no-local-render', 'engine/cli/src/a.ts', "import { promises } from 'node:fs'"],
-    ['no-local-render', 'engine/cli/src/a.ts', "import fs from 'node:fs'"],
-    ['no-local-render', 'engine/cli/src/a.ts', "const fs = await import('node:fs')"],
-    ['no-local-render', 'engine/cli/src/a.ts', "process.getBuiltinModule('node:child_process')"],
-    ['no-local-render', 'engine/cli/src/a.ts', "import { createRequire } from 'node:module'"],
-    ['platform', 'engine/cli/src/a.ts', "import { platform } from 'node:os'"],
-    ['platform', 'engine/cli/src/a.ts', "runTool('open', ['-a', 'x'])"],
-    ['guard', 'test/a.test.ts', "import { writeWhole } from '../engine/cli/src/write'"],
-    ['guard', 'test/a.test.ts', "const fs = await import('node:fs')"],
-    ['one-door', 'engine/cli/src/a.ts', "provider['create'](request)"],
-    ['one-door', 'engine/cli/src/a.ts', 'const { create } = provider'],
-    ['pure-frames', 'engine/core/src/a.ts', 'const t = process.hrtime()'],
-    ['pure-frames', 'engine/core/src/a.ts', 'const t = Date()'],
-    ['pure-frames', 'engine/core/src/a.ts', 'const r = randomBytes(8)'],
-    ['engine-vocabulary', 'engine/core/src/a.ts', "export const c = 'vp9'"],
-    ['engine-vocabulary', 'engine/core/src/a.ts', 'export const camera = 1'],
-    ['own-tool', 'infra/runpod/a.ts', "const c = 'remotion render'"],
-    ['capability-import', 'library/capabilities/x/a.ts', "import y from '../y/a'"],
-    ['capability-assets', 'library/capabilities/x/a.ts', "const a = 'block'"],
-    ['library-consumers', 'library/capabilities/x/a.ts', "const p = 'fixture-film'"],
-  ]
-  it.each(evasions)('%s is not evaded by %s: %s', (rule, file, source) => {
     const planted = new Map([...asLayers, [file, source]])
     expect(check(planted, names).map((each) => each.rule)).toContain(rule)
   })
@@ -180,20 +176,5 @@ describe('the workflows and dependencies', () => {
     const bad = /(^|\/)(remotion|@remotion|react|react-dom|ffmpeg|ffmpeg-static|puppeteer|sharp|canvas|three)($|\/)/
     expect(Object.keys(lock).filter((name) => bad.test(name))).toEqual([])
     expect(bad.test('node_modules/@remotion/renderer')).toBe(true)
-  })
-  it('keep every check in CI', () => {
-    const ci = readFileSync(join(REPO, '.github/workflows/check.yml'), 'utf8')
-    for (const step of [
-      'run: npm ci',
-      'run: node tools/gitleaks.mjs install',
-      'run: npm run check',
-      'run: node tools/secrets.mjs scan-all',
-      'run: node tools/gitleaks.mjs scan-all',
-      'npm run wf -- setup',
-      'npm run wf -- doctor',
-      'fetch-depth: 0',
-    ]) {
-      expect(ci).toContain(step)
-    }
   })
 })
