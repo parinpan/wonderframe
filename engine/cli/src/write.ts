@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, renameSync, writeSync } from 'node:fs'
+import { closeSync, fsyncSync, linkSync, mkdirSync, openSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { WfError } from '@wf/core'
 
@@ -28,19 +28,19 @@ export function makeDir(dir: string, mode = 0o755): void {
   mkdirSync(dir, { recursive: true, mode })
 }
 
-/** Writes a file all at once: a partial file, flushed, renamed over the target, and the folder flushed. */
-export function writeWhole(file: string, text: string | Uint8Array, mode = 0o644): void {
+/** A partial file, flushed, then put in place by `place`, and the folder flushed. */
+function publish(file: string, text: string | Uint8Array, mode: number, place: (draft: string) => void): void {
   const data = Buffer.from(text)
   refuseMedia(file, data)
   const draft = `${file}.${randomUUID()}.wf-partial`
   const handle = openSync(draft, 'wx', mode)
   try {
-    writeSync(handle, data)
+    writeFileSync(handle, data)
     fsyncSync(handle)
   } finally {
     closeSync(handle)
   }
-  renameSync(draft, file)
+  place(draft)
   const folder = openSync(dirname(file), 'r')
   try {
     fsyncSync(folder)
@@ -49,8 +49,21 @@ export function writeWhole(file: string, text: string | Uint8Array, mode = 0o644
   }
 }
 
-/** For a file that must not replace anything. */
+/** Writes a file all at once, replacing what was there. */
+export function writeWhole(file: string, text: string | Uint8Array, mode = 0o644): void {
+  publish(file, text, mode, (draft) => renameSync(draft, file))
+}
+
+/** For a file that must not replace anything, even one that appears while this runs: a link fails if it exists. */
 export function writeNew(file: string, text: string | Uint8Array, mode = 0o644): void {
-  if (existsSync(file)) throw new WfError('WF-E-EXISTS', `${file} is already there`)
-  writeWhole(file, text, mode)
+  publish(file, text, mode, (draft) => {
+    try {
+      linkSync(draft, file)
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'EEXIST') throw error
+      throw new WfError('WF-E-EXISTS', `${file} is already there`)
+    } finally {
+      unlinkSync(draft)
+    }
+  })
 }

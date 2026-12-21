@@ -23,7 +23,7 @@ const TOOLS = /\b(blender|remotion|ffmpeg|elevenlabs)\b/i
 const PROVIDER = /runpod|rest\.runpod|api\.runpod|\$\d+\.\d{2}\b/i
 const POD_STATUS = /^(PROVISIONING|STARTING|EXITED|TERMINATED)$/
 const WRITES =
-  /^(writeFile|writeFileSync|appendFile|appendFileSync|write|writeSync|createWriteStream|copyFile|copyFileSync|cp|cpSync|rename|renameSync|mkdtemp|mkdtempSync|mkdir|mkdirSync|rm|rmSync|unlink|unlinkSync|symlink|symlinkSync|open|openSync)$/
+  /^(writeFile|writeFileSync|appendFile|appendFileSync|write|writeSync|createWriteStream|copyFile|copyFileSync|cp|cpSync|link|linkSync|truncate|truncateSync|writev|writevSync|rename|renameSync|mkdtemp|mkdtempSync|mkdir|mkdirSync|rm|rmSync|unlink|unlinkSync|symlink|symlinkSync|open|openSync)$/
 
 /** `split` breaks camelCase, so `runpodClient` and `heroAsset` are seen too. */
 const words = (text: string) => text.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ')

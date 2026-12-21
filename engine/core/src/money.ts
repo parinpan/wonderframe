@@ -1,9 +1,14 @@
 import { WfError } from './errors'
 
 /** Money in whole cents, time in whole seconds, and every rounding up (61-RUN-6). No sum uses binary fractions. */
+/** Every input is checked, not only the product: a fraction of a cent may multiply into a whole number. */
+const whole = (...values: number[]): void => {
+  const bad = values.find((value) => !Number.isSafeInteger(value) || value < 0)
+  if (bad !== undefined) throw new WfError('WF-E-VALUE', `${bad} is not a whole amount`)
+}
+
 const ceilDiv = (numerator: number, divisor: number): number => {
-  if (!Number.isSafeInteger(numerator) || numerator < 0)
-    throw new WfError('WF-E-VALUE', `${numerator} is not a whole amount`)
+  whole(numerator)
   return Math.floor((numerator + divisor - 1) / divisor)
 }
 
@@ -31,6 +36,7 @@ export interface LeaseParts {
 
 /** cold start + upload + job × 1.5 + hold + 10 min, in whole minutes, rounded up. */
 export function leaseMinutes({ coldStartSeconds, uploadSeconds, jobSeconds, holdSeconds }: LeaseParts): number {
+  whole(coldStartSeconds, uploadSeconds, jobSeconds, holdSeconds)
   return ceilDiv(2 * (coldStartSeconds + uploadSeconds + holdSeconds + BRING_UP_SPARE) + 3 * jobSeconds, 120)
 }
 
@@ -39,16 +45,19 @@ export function maxLeaseMinutes(upperEstimateMinutes: number): number {
 }
 
 export function projectionCents(centsPerHour: number, minutes: number): number {
+  whole(centsPerHour, minutes)
   return ceilDiv(centsPerHour * minutes * 60, 3600)
 }
 
 /** One runaway lease: the lease, 1.5 min to stop, 5 min of billing tail and 1 min of clock skew. */
 export function exposureCents(centsPerHour: number, maxLease: number): number {
+  whole(centsPerHour, maxLease)
   return ceilDiv(centsPerHour * (maxLease * 60 + 90 + 300 + 60), 3600)
 }
 
 /** A pod counts as the larger of what was billed and its price for its time plus 5 minutes (C25). */
 export function podSpendCents(billedCents: number, centsPerHour: number, elapsedSeconds: number): number {
+  whole(billedCents, centsPerHour, elapsedSeconds)
   return Math.max(billedCents, ceilDiv(centsPerHour * (elapsedSeconds + 300), 3600))
 }
 

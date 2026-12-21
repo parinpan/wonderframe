@@ -1,0 +1,158 @@
+import {
+  canonicalJson,
+  ERRORS,
+  type ErrorCode,
+  FrameClock,
+  type Loaded,
+  lookKey,
+  parseData,
+  planHash,
+  resolve,
+  valueAt,
+  WfError,
+} from '@wf/core'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { declsOf, unitsOf } from '../engine/cli/src/plan'
+import { loadProject, type Workspace } from '../engine/cli/src/workspace'
+import { compile } from '../engine/core/src/compile'
+import { type Sandbox, sandbox } from './support/sandbox'
+import { removeRoot } from './support/workdir'
+
+let box: Sandbox
+let workspace: Workspace
+beforeAll(async () => {
+  box = sandbox('core')
+  workspace = await loadProject(box.repo, box.env, 'fixture-film')
+})
+afterAll(() => removeRoot(box.root))
+
+const changed = (change: (loaded: Loaded) => void): Loaded => {
+  const loaded = structuredClone(workspace.loaded)
+  change(loaded)
+  return loaded
+}
+const keys = (loaded: Loaded) => {
+  const owned = { ...workspace, loaded }
+  const plan = compile(loaded)
+  const input = { tree: resolve(loaded), decls: declsOf(owned), inputs: workspace.inputs }
+  return { look: lookKey(input), plan: planHash(input, unitsOf(owned, plan)) }
+}
+
+describe('data', () => {
+  it('refuses one key said twice', () => {
+    expect(() => parseData('x', '{"a":1,"b":{"a":2},"a":3}')).toThrow('"a" twice')
+    expect(parseData('x', '{"a":"{","b":[{"a":1},{"a":2}]}')).toBeTruthy()
+    expect(() => parseData('x', '{')).toThrow('WF-E-DATA')
+  })
+  it('has one text for one value', () => {
+    expect(canonicalJson({ b: [1, { d: 2, c: null }], a: undefined })).toBe('{"b":[1,{"c":null,"d":2}]}')
+    expect(() => canonicalJson(Number.POSITIVE_INFINITY)).toThrow('WF-E-DATA')
+  })
+})
+
+describe('time', () => {
+  it('is whole frames and a pure function of them', () => {
+    const clock = new FrameClock(30)
+    expect([clock.at(1), clock.lasting(0), clock.lasting(1.5)]).toEqual([30, 1, 45])
+    const track = [
+      { frame: 10, value: 1 },
+      { frame: 20, value: 3 },
+    ]
+    expect([0, 10, 15, 20, 99].map((frame) => valueAt(track, (s) => s, frame))).toEqual([1, 1, 2, 3, 3])
+  })
+})
+
+describe('the resolver and compiler', () => {
+  it('compile the fixture film with the stub renderer', () => {
+    const plan = compile(workspace.loaded)
+    expect([plan.frames, plan.shots.map((shot) => shot.from)]).toEqual([105, [0, 60]])
+    expect(unitsOf(workspace, plan).map((unit) => unit.id)).toEqual(['one', 'two'])
+  })
+
+  it('says which layer each value came from', () => {
+    const size = (shot: string) => resolve(workspace.loaded, shot).parameters['asset:shape/block']?.size
+    expect(size('one')?.source.rank).toBe(1)
+    expect(size('two')).toMatchObject({ value: 2, source: { rank: 5 } })
+    const variant = changed((l) => {
+      l.project.variant['asset:shape/block'] = 'big'
+    })
+    expect(resolve(variant, 'one').parameters['asset:shape/block']?.size).toMatchObject({
+      value: 3,
+      source: { rank: 2 },
+    })
+  })
+
+  const refusals: [ErrorCode, string, (loaded: Loaded) => void][] = [
+    [
+      'WF-E-UNSTATED',
+      'a creative setting nobody states',
+      (l) => delete l.profile.configure['capability:stub-renderer'],
+    ],
+    ['WF-E-UNBOUND', 'a required role left empty', (l) => delete l.profile.register['role:renderer']],
+    [
+      'WF-E-UNDECLARED',
+      'an undeclared setting',
+      (l) => {
+        l.project.configure['capability:stub-renderer'] = { glow: 1 }
+      },
+    ],
+    [
+      'WF-E-VALUE',
+      'a value out of range',
+      (l) => {
+        l.project.customize['asset:shape/block.values.size'] = 99
+      },
+    ],
+    [
+      'WF-E-AMBIGUOUS',
+      'one value written twice',
+      (l) => {
+        l.project.customize['asset:shape/block.values.size'] = 2
+        l.project.customize['asset:shape/block'] = { values: { size: 2 } }
+      },
+    ],
+    [
+      'WF-E-UNSUPPORTED',
+      'composition, which arrives later',
+      (l) => {
+        l.project.compose = { a: 'b' } as never
+      },
+    ],
+    [
+      'WF-E-AMBIGUOUS',
+      'two shots with one name',
+      (l) => {
+        l.project.shots.push({ ...(l.project.shots[0] as Loaded['project']['shots'][number]) })
+      },
+    ],
+  ]
+  it.each(refusals)('refuses with %s: %s', (code, _what, change) => {
+    expect(() => compile(changed(change))).toThrow(code)
+  })
+
+  it('changes the look key for a look and only the plan hash for a movement or a quality', () => {
+    const before = keys(workspace.loaded)
+    const moved = keys(
+      changed((l) => {
+        l.project.customize['asset:shape/block.values.sway'] = 1
+      }),
+    )
+    const tinted = keys(
+      changed((l) => {
+        l.project.customize['asset:shape/block.values.tint'] = '#000000'
+      }),
+    )
+    expect([moved.look === before.look, moved.plan === before.plan]).toEqual([true, false])
+    expect(tinted.look).not.toBe(before.look)
+  })
+})
+
+describe('errors', () => {
+  it('always say what failed, what is safe, what is missing, what it cost and what next', () => {
+    for (const code of Object.keys(ERRORS) as ErrorCode[]) {
+      const fields = new WfError(code, 'x').fields()
+      expect(Object.keys(fields)).toEqual(['code', 'failed', 'storedAndVerified', 'missing', 'spentUsd', 'next'])
+      expect(fields.next.length, code).toBeGreaterThan(10)
+    }
+  })
+})
