@@ -1,0 +1,36 @@
+{
+  "name": "wonderframe",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks",
+    "wf": "tsx engine/cli/src/main.ts",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "types": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "check": "npm run lint && npm run types && npm test"
+  },
+  "wonderframe": {
+    "provider": "infra/runpod"
+  },
+  "dependencies": {
+    "tsx": "^4.23.16",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "^26.6.12",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "workspaces": [
+    "engine/core",
+    "engine/cli"
+  ]
+}
