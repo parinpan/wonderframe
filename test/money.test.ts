@@ -27,10 +27,20 @@ describe('lease and money', () => {
     expect(maxLeaseMinutes(70)).toBe(70)
   })
 
+  it('counts every part of a lease, and all ten spare minutes', () => {
+    // Each of these is one second past a whole minute with all 600 spare seconds counted.
+    for (const part of ['coldStartSeconds', 'uploadSeconds', 'holdSeconds'] as const) {
+      const none = { coldStartSeconds: 0, uploadSeconds: 0, holdSeconds: 0, jobSeconds: 400 }
+      expect(leaseMinutes(none), 'without').toBe(20)
+      expect(leaseMinutes({ ...none, [part]: 1 }), part).toBe(21)
+    }
+  })
+
   it('never rounds a price, a projection or an exposure down', () => {
     expect(priceCents(1.39)).toBe(139)
     expect(priceCents(1.390001)).toBe(140)
     expect(priceCents(0.1 + 0.2)).toBe(30)
+    expect(priceCents(1.3900004)).toBe(140)
     expect(projectionCents(139, 60)).toBe(139)
     expect(projectionCents(139, 61)).toBe(142)
     // 139 × (60 × 60 + 450) / 3600 = 156.375 cents.

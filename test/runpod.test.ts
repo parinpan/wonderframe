@@ -11,6 +11,7 @@ import {
   ownershipOf,
   type PodView,
   type Purpose,
+  podTag,
 } from '@wf/core'
 import Ajv2020 from 'ajv/dist/2020.js'
 import addFormats from 'ajv-formats'
@@ -487,6 +488,109 @@ const PLANTS: [string, string[], Partial<Rules>, ReadonlyMap<string, Json>?][] =
     { listingState: (body) => (body.pagination.nextCursor === null ? 'complete' : listingState(body)) },
   ],
 ]
+
+/** One case for each rule of the create body: undo the rule and its case is sent. */
+describe('the create-body gate', () => {
+  const primary = () => structuredClone(fixtures.get('req-create-wonderframe'))
+  const verdict = (edit: (body: Json) => void, expiresAt?: string) => {
+    const fixture = primary()
+    edit(fixture.body)
+    if (expiresAt) fixture.fixture.context.credentialExpiresAt = expiresAt
+    return adapterVerdict(fixture, real)
+  }
+  const candidate = repository + digest('b2')
+
+  it('sends the primary body', () => {
+    expect(verdict(() => {})).toBe('send')
+  })
+
+  const refused: [string, (body: Json) => unknown][] = [
+    ['no stopAt', (b) => delete b.stopAt],
+    ['a stopAt that is no time', (b) => (b.stopAt = 'soon')],
+    ['a stopAt later than WF_REQ carries', (b) => (b.stopAt = '2027-05-01T00:00:00Z')],
+    ['other ports', (b) => (b.ports = ['22/tcp', '80/http'])],
+    ['another cloud', (b) => (b.cloud = 'COMMUNITY')],
+    ['restarts on failure', (b) => (b.restarts.policy = 'ON_FAILURE')],
+    ['no terminate on exit', (b) => (b.restarts.terminateOnExit = false)],
+    ...['queue', 'locked', 'args', 'cmd', 'entrypoint', 'mounts', 'templateId', 'startSsh'].map(
+      (field): [string, (body: Json) => unknown] => [`a ${field} field`, (b) => (b[field] = true)],
+    ),
+    ['an extra field in gpu', (b) => (b.gpu.other = 1)],
+    ['another GPU', (b) => (b.gpu.id = 'NVIDIA H200')],
+    ['two GPUs', (b) => (b.gpu.count = 2)],
+    ['a lower driver floor', (b) => (b.gpu.minCudaVersion = '12.8')],
+    ['a data centre not allowed', (b) => (b.dataCenterIds = ['US-XX-1'])],
+    ['two data centres', (b) => b.dataCenterIds.push('EU-SE-1')],
+    ['another disk size', (b) => (b.disk = 1_000_000)],
+    ['an image by tag', (b) => (b.image = `${repository}:latest`)],
+    ['an extra env key', (b) => (b.env.OTHER = 'x')],
+    ['an empty tag', (b) => (b.env.WF_TAG = '')],
+    ['an empty key', (b) => (b.env.WF_AUTHORIZED_KEY = '')],
+    ...['m1', 'm1/production', 'm1/x/work', '/work'].map((scope): [string, (body: Json) => unknown] => [
+      `the scope ${scope}`,
+      (b) => (b.env.WF_SCOPE = scope),
+    ]),
+  ]
+  it.each(refused)('refuses %s', (_what, edit) => {
+    expect(verdict((body) => void edit(body))).toBe('WF-E-REQUEST')
+  })
+
+  it('never takes an unknown purpose for one that may use a candidate', () => {
+    expect(imageAllows(images, candidate, undefined as unknown as Purpose)).toBe(false)
+    expect(imageAllows(images, candidate, 'production' as Purpose)).toBe(false)
+  })
+
+  it('refuses a credential whose expiry is no date', () => {
+    expect(verdict(() => {}, 'whenever')).toBe('WF-E-REGISTRY-EXPIRED')
+  })
+})
+
+describe('ownership', () => {
+  const owned = () => mapPod(fixtures.get('get-200-confirmed').body)
+  const config = (pod: PodView) => ({
+    image: pod.config.image,
+    registry: pod.config.registry,
+    args: pod.config.args,
+    cmd: [] as string[],
+    entrypoint: [] as string[],
+    ports: pod.config.ports,
+    envKeys: Object.keys(pod.env)
+      .filter((key) => key !== 'WF_TAG')
+      .sort(),
+    scope: pod.env.WF_SCOPE ?? '',
+  })
+
+  it('leaves a pod with another key alone', () => {
+    expect(ownershipOf(owned(), { ...owner, publicKey: 'ssh-ed25519 other' }).ownership).toBe('unknown')
+  })
+
+  it('does not verify a pod with an extra env key, even a signed one', () => {
+    const pod = owned()
+    pod.env = { ...pod.env, EXTRA: 'x' }
+    pod.env.WF_TAG = podTag(owner.secret, pod.env.WF_REQ as string, config(pod))
+    expect(ownershipOf(pod, owner).ownership).toBe('unverifiable')
+  })
+
+  it('does not verify a pod that runs another command, even a signed one', () => {
+    const pod = owned()
+    pod.config.args = 'sleep 1'
+    pod.env.WF_TAG = podTag(owner.secret, pod.env.WF_REQ as string, { ...config(pod), args: 'sleep 1' })
+    expect(ownershipOf(pod, owner).ownership).toBe('unverifiable')
+  })
+})
+
+describe('placement across observations', () => {
+  it.each([
+    ['usdPerHour', (pod: PodView) => (pod.usdPerHour = { kind: 'value', value: 1.2 })],
+    ['gpuCount', (pod: PodView) => (pod.placement.gpuCount = { kind: 'value', value: 2 })],
+  ])('finds two values of %s contradictory', (field, edit) => {
+    const prior = mapPod(fixtures.get('get-200-confirmed').body)
+    const pod = structuredClone(prior)
+    edit(pod)
+    const found = classify(pod, CONFIG, { observedAt: new Date('2026-12-21T10:05:00Z'), prior })
+    expect(found.verdicts[field]).toBe('contradictory')
+  })
+})
 
 describe('the Runpod contract, offline', () => {
   it('reads the pinned schema', () => {

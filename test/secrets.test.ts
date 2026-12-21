@@ -45,6 +45,13 @@ describe('the built-in scan', () => {
     expect(tool('secrets.mjs', repo, 'scan-all').status).toBe(1)
   })
 
+  it('reads a line that looks like a file header as content', () => {
+    const repo = staged('header')
+    writeIn(root, join(repo, 'a.txt'), `++ ${['-----BEGIN', 'PRIVATE KEY-----'].join(' ')}\n`)
+    git(root, repo, ['add', '-A'])
+    expect(tool('secrets.mjs', repo).status).toBe(1)
+  })
+
   it('stops an export bundle by its mark', () => {
     const repo = staged('bundle')
     writeIn(root, join(repo, 'saved.json'), JSON.stringify({ mark: ['wonderframe', 'export', 'bundle'].join('-') }))

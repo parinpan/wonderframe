@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
+  copyInto,
   git,
   initRepository,
   makeDir,
@@ -95,6 +96,14 @@ describe('the working-directory guard', () => {
     refusedAndUntouched(() => run(root, link, 'mkdir', ['home']), /outside the disposable root/)
     refusedAndUntouched(() => makeDir(root, join(link, 'home')), /outside the disposable root/)
     refusedAndUntouched(() => run(root, join(root.dir, '..'), 'mkdir', ['home']), /outside the disposable root/)
+  })
+
+  it('never writes through a link that leads nowhere', () => {
+    const target = join(outer.dir, 'outside.txt')
+    symlinkSync(target, join(root.dir, 'dangling'))
+    expect(() => writeIn(root, join(root.dir, 'dangling'), 'x')).toThrow(/link/)
+    expect(() => copyInto(root, join(decoy, 'film.txt'), join(root.dir, 'dangling'))).toThrow(/already there/)
+    expect(existsSync(target)).toBe(false)
   })
 
   it('never makes a root inside a repository, or in a missing or relative place', () => {

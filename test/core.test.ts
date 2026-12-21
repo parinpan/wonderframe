@@ -135,6 +135,43 @@ describe('the resolver and compiler', () => {
     expect(() => compile(changed(change))).toThrow(code)
   })
 
+  it.each([
+    ['below the minimum', 'size', 0],
+    ['of another type', 'size', 'large'],
+    ['that is no colour', 'tint', 'blue'],
+  ])('refuses a value %s', (_what, name, value) => {
+    const loaded = changed((l) => {
+      l.project.customize[`asset:shape/block.values.${name}`] = value
+    })
+    expect(() => resolve(loaded)).toThrow('WF-E-VALUE')
+  })
+
+  it('lets the project win over the profile, in bindings and variants', () => {
+    const loaded = changed((l) => {
+      l.project.register['role:renderer'] = 'capability:stub-renderer'
+      l.profile.variant['asset:shape/block'] = 'big'
+      const block = l.assets.get('asset:shape/block') as { variants: Record<string, Record<string, number>> }
+      block.variants.small = { size: 0.5 }
+      l.project.variant['asset:shape/block'] = 'small'
+    })
+    const tree = resolve(loaded, 'one')
+    expect(tree.bindings['role:renderer']?.source.rank).toBe(4)
+    expect(tree.parameters['asset:shape/block']?.size?.value).toBe(0.5)
+  })
+
+  it('leaves a quality setting out of the look key, and puts bindings, format and inputs in', () => {
+    const tree = resolve(workspace.loaded)
+    const decls = declsOf(workspace)
+    const inputs = workspace.inputs
+    const key = lookKey({ tree, decls, inputs })
+    const renderer = tree.settings['capability:stub-renderer'] as NonNullable<(typeof tree.settings)[string]>
+    const finer = { ...renderer, samples: { ...(renderer.samples as never as object), value: 4096 } as never }
+    expect(lookKey({ tree: { ...tree, settings: { 'capability:stub-renderer': finer } }, decls, inputs })).toBe(key)
+    expect(lookKey({ tree: { ...tree, bindings: {} }, decls, inputs })).not.toBe(key)
+    expect(lookKey({ tree: { ...tree, format: { ...tree.format, width: 1 } }, decls, inputs })).not.toBe(key)
+    expect(lookKey({ tree, decls, inputs: { ...inputs, extra: 'x' } })).not.toBe(key)
+  })
+
   it('changes the look key for a look and only the plan hash for a movement or a quality', () => {
     const before = keys(workspace.loaded)
     const moved = keys(

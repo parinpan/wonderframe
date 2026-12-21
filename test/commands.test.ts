@@ -8,7 +8,7 @@ import { readOnly } from '../engine/cli/src/dispatch'
 import { fakeProvider, READ_CALLS } from './fakes/provider'
 import { imports } from './support/lex'
 import { REPO, type Sandbox, sandbox } from './support/sandbox'
-import { makeDir, removeRoot, writeIn } from './support/workdir'
+import { initRepository, makeDir, removeRoot, writeIn } from './support/workdir'
 
 let box: Sandbox
 beforeEach(() => {
@@ -60,11 +60,12 @@ describe('setup and doctor', () => {
   })
 
   it('refuse a state folder inside a repository, and a configuration folder of another name', async () => {
-    expect(await box.wf(['setup'], { env: { WF_HOME: join(REPO, 'wf-home') } })).toBe(1)
+    const decoy = initRepository(box.root, join(box.root.dir, 'decoy'))
+    expect(await box.wf(['setup'], { env: { WF_HOME: join(decoy, 'wf-home') } })).toBe(1)
     expect(failure().code).toBe('WF-E-PATH-REFUSED')
     expect(await box.wf(['setup'], { env: { WF_CONFIG_DIR: join(box.root.dir, 'elsewhere') } })).toBe(1)
     expect(failure().code).toBe('WF-E-PATH-REFUSED')
-    expect(existsSync(join(REPO, 'wf-home'))).toBe(false)
+    expect(existsSync(join(decoy, 'wf-home'))).toBe(false)
   })
 
   it('export only for a person, outside any repository, without keys unless asked', async () => {
@@ -72,7 +73,12 @@ describe('setup and doctor', () => {
     const out = join(box.root.dir, 'wf-export.json')
     expect(await box.wf(['setup', '--export', out])).toBe(1)
     expect(failure().code).toBe('WF-E-NO-TTY')
-    expect(await box.wf(['setup', '--export', join(REPO, 'wf-export.json')], { isTTY: true })).toBe(1)
+    expect(
+      await box.wf(
+        ['setup', '--export', join(initRepository(box.root, join(box.root.dir, 'decoy')), 'wf-export.json')],
+        { isTTY: true },
+      ),
+    ).toBe(1)
     expect(failure().code).toBe('WF-E-PATH-REFUSED')
     expect(await box.wf(['setup', '--export', out], { isTTY: true })).toBe(0)
     expect(mode(out)).toBe(0o600)
