@@ -1,0 +1,11 @@
+{
+  "register": {
+    "role:hero": "asset:shape/block",
+    "role:renderer": "capability:stub-renderer",
+    "role:format": "format:fixture-portrait"
+  },
+  "configure": { "capability:stub-renderer": { "mood": "calm" } },
+  "compose": {},
+  "customize": { "asset:shape/block.values.tint": "#336699" },
+  "variant": {}
+}

@@ -6,22 +6,21 @@ import { WfError } from '@wf/core'
 /**
  * The only module that writes files. It refuses anything that begins like a picture, a film or a sound, so nothing
  * here can render by accident: media comes from the pod. (Narration, from M3, is the one exception it will grow.)
+ * Each entry is an offset and the bytes that open a kind of media file.
  */
-const SIGNATURES: readonly (readonly [string, number, string])[] = [
-  ['PNG', 0, '\x89PNG'],
-  ['JPEG', 0, '\xff\xd8\xff'],
-  ['MP4 or MOV', 4, 'ftyp'],
-  ['Matroska', 0, '\x1a\x45\xdf\xa3'],
-  ['WAV or other RIFF', 0, 'RIFF'],
-  ['ID3 audio', 0, 'ID3'],
-  ['EXR', 0, '\x76\x2f\x31\x01'],
+const SIGNATURES: readonly (readonly [number, readonly number[]])[] = [
+  [0, [0x89, 0x50, 0x4e, 0x47]],
+  [0, [0xff, 0xd8, 0xff]],
+  [4, [0x66, 0x74, 0x79, 0x70]],
+  [0, [0x1a, 0x45, 0xdf, 0xa3]],
+  [0, [0x52, 0x49, 0x46, 0x46]],
+  [0, [0x49, 0x44, 0x33]],
+  [0, [0x76, 0x2f, 0x31, 0x01]],
 ]
 
 export function refuseMedia(file: string, data: Uint8Array): void {
-  for (const [name, at, magic] of SIGNATURES) {
-    if (Buffer.from(data.subarray(at, at + magic.length)).equals(Buffer.from(magic, 'latin1'))) {
-      throw new WfError('WF-E-MEDIA-WRITE', `${file} begins like ${name} data, which is not written here`)
-    }
+  if (SIGNATURES.some(([at, magic]) => magic.every((byte, index) => data[at + index] === byte))) {
+    throw new WfError('WF-E-MEDIA-WRITE', `${file} begins like media data, which is not written here`)
   }
 }
 

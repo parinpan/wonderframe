@@ -78,7 +78,10 @@ export type Project = z.infer<typeof ProjectSchema>
 
 export const WorkflowSchema = z.strictObject({
   id: WorkflowIdSchema,
-  roles: z.record(RoleIdSchema, z.strictObject({ kind: z.enum(['asset', 'capability', 'format']), required: z.boolean() })),
+  roles: z.record(
+    RoleIdSchema,
+    z.strictObject({ kind: z.enum(['asset', 'capability', 'format']), required: z.boolean() }),
+  ),
   /** The role whose binding says what comes out. */
   output: RoleIdSchema,
 })

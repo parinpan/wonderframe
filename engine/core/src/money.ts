@@ -2,7 +2,8 @@ import { WfError } from './errors'
 
 /** Money in whole cents, time in whole seconds, and every rounding up (61-RUN-6). No sum uses binary fractions. */
 const ceilDiv = (numerator: number, divisor: number): number => {
-  if (!Number.isSafeInteger(numerator) || numerator < 0) throw new WfError('WF-E-VALUE', `${numerator} is not a whole amount`)
+  if (!Number.isSafeInteger(numerator) || numerator < 0)
+    throw new WfError('WF-E-VALUE', `${numerator} is not a whole amount`)
   return Math.floor((numerator + divisor - 1) / divisor)
 }
 

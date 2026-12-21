@@ -32,6 +32,8 @@ export default async function check({ args, context }: Invocation): Promise<void
     const units = unitsOf(workspace, plan)
     const whole = plan.shots[0]?.tree
     const key = whole ? lookKey({ tree: whole, decls: declsOf(workspace), inputs: workspace.inputs }) : 'no shots'
-    io.out(`${name}: ${plan.shots.length} shots, ${plan.frames} frames, ${units.length} work units, look ${key.slice(0, 12)}`)
+    io.out(
+      `${name}: ${plan.shots.length} shots, ${plan.frames} frames, ${units.length} work units, look ${key.slice(0, 12)}`,
+    )
   }
 }

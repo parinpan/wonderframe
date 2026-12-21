@@ -1,0 +1,9 @@
+{
+  "id": "workflow:fixture-flow",
+  "roles": {
+    "role:hero": { "kind": "asset", "required": true },
+    "role:renderer": { "kind": "capability", "required": true },
+    "role:format": { "kind": "format", "required": true }
+  },
+  "output": "role:format"
+}

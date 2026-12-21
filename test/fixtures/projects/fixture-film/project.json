@@ -1,0 +1,14 @@
+{
+  "id": "fixture-film",
+  "workflow": "workflow:fixture-flow",
+  "profile": "fixture-world",
+  "register": {},
+  "configure": {},
+  "compose": {},
+  "customize": {},
+  "variant": {},
+  "shots": [
+    { "id": "one", "seconds": 2 },
+    { "id": "two", "seconds": 1.5, "customize": { "asset:shape/block.values.size": 2 } }
+  ]
+}

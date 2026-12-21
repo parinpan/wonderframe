@@ -13,14 +13,18 @@ export interface PlacementConfig {
 
 export type Verdict = 'match' | 'mismatch' | 'unknown' | 'contradictory'
 
-const version = (text: string) => {
+const cudaParts = (text: string) => {
   const parts = /^(\d+)\.(\d+)$/.exec(text)
   return parts ? [Number(parts[1]), Number(parts[2])] : undefined
 }
-const atLeast = ([a, b]: number[], [c, d]: number[]) => (a as number) > (c as number) || (a === c && (b as number) >= (d as number))
-const valueOf = <T>(seen: Observed<T>) => (seen.kind === 'value' ? seen.value : undefined)
-const judge = <T>(seen: Observed<T>, good: (value: T) => boolean): Verdict =>
-  seen.kind === 'value' ? (good(seen.value) ? 'match' : 'mismatch') : 'unknown'
+const atLeast = ([a, b]: number[], [c, d]: number[]) =>
+  (a as number) > (c as number) || (a === c && (b as number) >= (d as number))
+const seenValue = <T>(seen: Observed<T>) => (seen.kind === 'value' ? seen.value : undefined)
+
+function judge<T>(seen: Observed<T>, good: (value: T) => boolean): Verdict {
+  if (seen.kind !== 'value') return 'unknown'
+  return good(seen.value) ? 'match' : 'mismatch'
+}
 
 export interface Evidence {
   observedAt: Date
@@ -29,37 +33,56 @@ export interface Evidence {
   inPod?: { gpuName?: string; cudaVersion?: string }
 }
 
+function judgeGpu({ placement }: PodView, config: PlacementConfig): Record<string, Verdict> {
+  const { computeKind, gpuId, gpuCount } = placement
+  if (computeKind === 'both') return { computeKind: 'contradictory' }
+  if (computeKind === 'cpu') return { gpuId: 'mismatch' }
+  if (computeKind === 'neither') return { gpuId: 'unknown' }
+  return {
+    gpuId: seenValue(gpuId) === config.gpuId ? 'match' : 'mismatch',
+    gpuCount: seenValue(gpuCount) === config.gpuCount ? 'match' : 'mismatch',
+  }
+}
+
+function judgeCuda(seen: Observed<string>, floor: string): Verdict {
+  const found = cudaParts(seenValue(seen) ?? '')
+  if (!found) return 'unknown'
+  return atLeast(found, cudaParts(floor) as number[]) ? 'match' : 'mismatch'
+}
+
+function judgeCost(seen: Observed<number>, ceiling: number): Verdict {
+  const cost = seenValue(seen)
+  if (cost === undefined || cost <= 0) return 'unknown'
+  return cost <= ceiling ? 'match' : 'mismatch'
+}
+
+/** Fields that two observations, or the pod's own report, give two different values. */
+function contradictions({ placement }: PodView, { prior, inPod }: Evidence): string[] {
+  const changed = (['dataCenterId', 'gpuId', 'cudaVersion', 'cloud'] as const).filter((field) => {
+    const before = prior && seenValue<string>(prior.placement[field])
+    const after = seenValue<string>(placement[field])
+    return before !== undefined && after !== undefined && before !== after
+  })
+  const found: string[] = [...changed]
+  const cuda = seenValue(placement.cudaVersion)
+  if (inPod?.cudaVersion && cuda && String(cudaParts(inPod.cudaVersion)) !== String(cudaParts(cuda))) {
+    found.push('cudaVersion')
+  }
+  const gpu = seenValue(placement.gpuId)
+  if (inPod?.gpuName && gpu && inPod.gpuName !== gpu) found.push('gpuId')
+  return found
+}
+
 export function classify(pod: PodView, config: PlacementConfig, evidence: Evidence) {
   const { placement } = pod
-  const verdicts: Record<string, Verdict> = {}
-  if (placement.computeKind === 'both') verdicts.computeKind = 'contradictory'
-  else if (placement.computeKind === 'cpu') verdicts.gpuId = 'mismatch'
-  else if (placement.computeKind === 'neither') verdicts.gpuId = 'unknown'
-  else {
-    verdicts.gpuId = valueOf(placement.gpuId) === config.gpuId ? 'match' : 'mismatch'
-    verdicts.gpuCount = valueOf(placement.gpuCount) === config.gpuCount ? 'match' : 'mismatch'
+  const verdicts: Record<string, Verdict> = {
+    ...judgeGpu(pod, config),
+    dataCenterId: judge(placement.dataCenterId, (id) => config.dataCenterIds.includes(id)),
+    cloud: judge(placement.cloud, (cloud) => cloud === config.cloud),
+    usdPerHour: judgeCost(pod.usdPerHour, config.ceilingUsdPerHour),
   }
-  verdicts.dataCenterId = judge(placement.dataCenterId, (id) => config.dataCenterIds.includes(id))
-  if (placement.computeKind !== 'cpu') {
-    const cuda = version(valueOf(placement.cudaVersion) ?? '')
-    verdicts.cudaVersion = cuda ? (atLeast(cuda, version(config.minCuda) as number[]) ? 'match' : 'mismatch') : 'unknown'
-  }
-  verdicts.cloud = judge(placement.cloud, (cloud) => cloud === config.cloud)
-  const cost = valueOf(pod.usdPerHour)
-  verdicts.usdPerHour = cost === undefined || cost <= 0 ? 'unknown' : cost <= config.ceilingUsdPerHour ? 'match' : 'mismatch'
-
-  for (const field of ['dataCenterId', 'gpuId', 'cudaVersion', 'cloud'] as const) {
-    const before = evidence.prior && valueOf<string>(evidence.prior.placement[field])
-    const after = valueOf<string>(placement[field])
-    if (before !== undefined && after !== undefined && before !== after) verdicts[field] = 'contradictory'
-  }
-  const seenCuda = valueOf(placement.cudaVersion)
-  const { cudaVersion, gpuName } = evidence.inPod ?? {}
-  if (cudaVersion && seenCuda && String(version(cudaVersion)) !== String(version(seenCuda))) {
-    verdicts.cudaVersion = 'contradictory'
-  }
-  if (gpuName && valueOf(placement.gpuId) && gpuName !== valueOf(placement.gpuId)) verdicts.gpuId = 'contradictory'
-
+  if (placement.computeKind !== 'cpu') verdicts.cudaVersion = judgeCuda(placement.cudaVersion, config.minCuda)
+  for (const field of contradictions(pod, evidence)) verdicts[field] = 'contradictory'
   return { state: stateOf(Object.values(verdicts), pod, config, evidence.observedAt), verdicts }
 }
 

@@ -20,7 +20,17 @@ export default async function create({ args, options, context }: Invocation): Pr
   const dir = join(root, 'projects', name)
   if (existsSync(dir)) throw new WfError('WF-E-EXISTS', `projects/${name} is already there`)
   makeDir(dir)
-  const project = { id: name, workflow, profile, register: {}, configure: {}, compose: {}, customize: {}, variant: {}, shots: [] }
+  const project = {
+    id: name,
+    workflow,
+    profile,
+    register: {},
+    configure: {},
+    compose: {},
+    customize: {},
+    variant: {},
+    shots: [],
+  }
   writeNew(join(dir, 'project.json'), `${JSON.stringify(project, null, 2)}\n`)
   for (const [file, title] of [
     ['research.md', 'Research and sources'],

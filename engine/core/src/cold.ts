@@ -24,7 +24,9 @@ export function mayCreate(facts: ColdFacts): ErrorCode | 'create' {
   if (!facts.budgetApproved) return 'WF-E-NO-BUDGET'
   if (facts.ownedPodLive) return 'WF-E-OWNED-POD'
   if (facts.ledger) {
-    return facts.ledger.some((state) => ['PREPARED', 'SENT', 'UNRESOLVED'].includes(state)) ? 'WF-E-UNRESOLVED' : 'create'
+    return facts.ledger.some((state) => ['PREPARED', 'SENT', 'UNRESOLVED'].includes(state))
+      ? 'WF-E-UNRESOLVED'
+      : 'create'
   }
   const needed = facts.firstUseStated ? LISTING_DELAY_MINUTES : facts.maxLeaseMinutes + AFTER_LEASE_MINUTES
   return facts.minutesSinceFirstListing >= needed ? 'create' : 'WF-E-COLD-RECONCILE'

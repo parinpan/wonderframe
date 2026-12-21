@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { canonicalJson, sha256 } from './data'
 import type { ImageState, PodView, Purpose } from './contracts'
+import { canonicalJson, sha256 } from './data'
 
 /**
  * Whose a pod is, from the pod alone. Ownership is never taken from a name. The tag covers what was asked for, so a
@@ -55,42 +55,52 @@ export interface Owner {
   publicKey: string
 }
 
-export function ownershipOf(pod: PodView, owner: Owner): Ownership {
-  const { env, config } = pod
-  if (env.WF_REQ === undefined && env.WF_TAG === undefined) return { ownership: 'unknown' }
-  const list = (observed: PodView['config']['cmd']) => (observed.kind === 'value' ? observed.value : [])
-  const cmd = list(config.cmd)
-  const entrypoint = list(config.entrypoint)
-  const tagged: TaggedConfig = {
+const listed = (observed: PodView['config']['cmd']) => (observed.kind === 'value' ? observed.value : [])
+
+/** What was asked for, read back from the pod. */
+function askedFor({ env, config }: PodView): TaggedConfig {
+  return {
     image: config.image,
     registry: config.registry,
     args: config.args,
-    cmd,
-    entrypoint,
+    cmd: listed(config.cmd),
+    entrypoint: listed(config.entrypoint),
     ports: config.ports,
     envKeys: Object.keys(env)
       .filter((key) => key !== 'WF_TAG')
       .sort(),
     scope: env.WF_SCOPE ?? '',
   }
-  const expected = Buffer.from(podTag(owner.secret, env.WF_REQ ?? '', tagged))
-  const found = Buffer.from(env.WF_TAG ?? '')
+}
+
+function signed(pod: PodView, owner: Owner): boolean {
+  const config = askedFor(pod)
+  const overridden = config.args !== '' || config.cmd.length > 0 || config.entrypoint.length > 0
+  if (overridden || Object.keys(pod.env).sort().join() !== POD_ENV.join()) return false
+  const expected = Buffer.from(podTag(owner.secret, pod.env.WF_REQ ?? '', config))
+  const found = Buffer.from(pod.env.WF_TAG ?? '')
+  return found.length === expected.length && timingSafeEqual(found, expected)
+}
+
+function leaseOf(stopAt: Date | null, leaseEnd: Date): 'original' | 'later-than-original' | 'none' {
+  if (stopAt === null) return 'none'
+  return stopAt > leaseEnd ? 'later-than-original' : 'original'
+}
+
+export function ownershipOf(pod: PodView, owner: Owner): Ownership {
+  const { env } = pod
+  if (env.WF_REQ === undefined && env.WF_TAG === undefined) return { ownership: 'unknown' }
   const parts = /^(.+)\.(\d{1,12})$/.exec(env.WF_REQ ?? '')
   const scope = /^([^/]+)\/(work|qualify|experiment)$/.exec(env.WF_SCOPE ?? '')
-  const override = config.args !== '' || cmd.length > 0 || entrypoint.length > 0
-  const exactKeys = Object.keys(env).sort().join() === POD_ENV.join()
-  if (!exactKeys || override || !parts || !scope || found.length !== expected.length || !timingSafeEqual(found, expected)) {
-    return { ownership: 'unverifiable' }
-  }
+  if (!parts || !scope || !signed(pod, owner)) return { ownership: 'unverifiable' }
   if (env.WF_AUTHORIZED_KEY !== owner.publicKey) return { ownership: 'unknown' }
   const leaseEnd = new Date(Number(parts[2]) * 1000)
-  const lease = pod.stopAt === null ? 'none' : pod.stopAt > leaseEnd ? 'later-than-original' : 'original'
   return {
     ownership: 'owned',
     request: parts[1] as string,
     scope: scope[1] as string,
     purpose: scope[2] as Purpose,
-    lease,
+    lease: leaseOf(pod.stopAt, leaseEnd),
     leaseEnd,
   }
 }

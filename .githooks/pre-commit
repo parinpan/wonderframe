@@ -1,0 +1,5 @@
+#!/bin/sh
+set -e
+cd "$(git rev-parse --show-toplevel)"
+node tools/gitleaks.mjs scan
+npm run -s check

@@ -27,7 +27,8 @@ const BundleSchema = z.strictObject({
 /** Offline: no account, key, network or prompt. It creates what is missing and never replaces a secret. */
 export default async function setup({ options, context }: Invocation): Promise<void> {
   const dirs = userDirs(context.env)
-  if (options.export !== undefined) return exportTo(String(options.export), Boolean(options['with-keys']), dirs.config, context)
+  if (options.export !== undefined)
+    return exportTo(String(options.export), Boolean(options['with-keys']), dirs.config, context)
   for (const dir of [dirs.config, join(dirs.config, 'ssh'), dirs.state, dirs.cache]) {
     makeDir(dir, 0o700)
     // Only folders this program owns by name are tightened; nothing above them is touched.
@@ -51,7 +52,12 @@ export default async function setup({ options, context }: Invocation): Promise<v
   context.io.out('set up. Remote work needs a provider key, which arrives in M1.')
 }
 
-async function exportTo(path: string, withKeys: boolean, config: string, context: Invocation['context']): Promise<void> {
+async function exportTo(
+  path: string,
+  withKeys: boolean,
+  config: string,
+  context: Invocation['context'],
+): Promise<void> {
   if (!context.io.isTTY) throw new WfError('WF-E-NO-TTY', 'an export needs a person at a terminal')
   const file = resolve(path)
   refuseInWorkTree(dirname(file), 'the export folder')

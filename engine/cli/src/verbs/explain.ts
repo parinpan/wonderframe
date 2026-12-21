@@ -17,7 +17,10 @@ export default async function explain({ args, options, context }: Invocation): P
     io.out(`  ${label} = ${JSON.stringify(value)}  [${source.rank} ${RANKS[source.rank]}: ${where(source.file)}]`)
 
   io.out(`${tree.project}: profile ${tree.profile}, ${tree.workflow}, ${tree.format.id}`)
-  for (const file of [join(dirname(loaded.files.profile), 'RULES.md'), join(dirname(loaded.files.workflow), 'SKILL.md')]) {
+  for (const file of [
+    join(dirname(loaded.files.profile), 'RULES.md'),
+    join(dirname(loaded.files.workflow), 'SKILL.md'),
+  ]) {
     if (existsSync(file)) io.out(`  read ${where(file)}`)
   }
   for (const [role, sourced] of Object.entries(tree.bindings)) line(role, sourced)

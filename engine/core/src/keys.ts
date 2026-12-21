@@ -31,7 +31,13 @@ export function lookKey({ tree, decls, inputs }: KeyInputs): string {
     )
   const bound = Object.fromEntries(Object.entries(tree.bindings).map(([role, { value }]) => [role, value]))
   return sha256(
-    canonicalJson({ bound, format: tree.format, settings: looked(tree.settings), parameters: looked(tree.parameters), inputs }),
+    canonicalJson({
+      bound,
+      format: tree.format,
+      settings: looked(tree.settings),
+      parameters: looked(tree.parameters),
+      inputs,
+    }),
   )
 }
 

@@ -71,9 +71,7 @@ export interface PersistedCreate {
 }
 
 export type CreateOutcome =
-  | { kind: 'created'; pod: PodView }
-  | { kind: 'refused'; status: 400 | 422 }
-  | { kind: 'unresolved'; reason: string }
+  { kind: 'created'; pod: PodView } | { kind: 'refused'; status: 400 | 422 } | { kind: 'unresolved'; reason: string }
 
 /** Obtainable only inside provision(), which arrives in M1. */
 export interface ProviderProvision {

@@ -26,7 +26,10 @@ export const ApprovalSchema = z
     shownSha256: z.string().regex(/^[0-9a-f]{64}$/),
     budget: BudgetSchema.optional(),
   })
-  .refine((entry) => (entry.kind === 'budget') === (entry.budget !== undefined), 'a budget entry, and only it, has a budget')
+  .refine(
+    (entry) => (entry.kind === 'budget') === (entry.budget !== undefined),
+    'a budget entry, and only it, has a budget',
+  )
 export type Approval = z.infer<typeof ApprovalSchema>
 
 export const ApprovalsSchema = z.strictObject({ version: z.literal(1), approvals: z.array(ApprovalSchema) })
@@ -47,16 +50,23 @@ export type Ack = z.infer<typeof AckSchema>
 
 const ACK_VALID_MS = 30 * 60 * 1000
 
-export function checkAck(ack: Ack, now: { machineId: string; listingSha256: string; time: Date }): void {
-  const age = now.time.getTime() - Date.parse(ack.issuedAt)
-  const wrong = ack.used
-    ? 'it was already used'
-    : ack.machineId !== now.machineId
-      ? 'it was given on another machine'
-      : ack.listingSha256 !== now.listingSha256
-        ? 'the listing has changed since'
-        : age < 0 || age > ACK_VALID_MS
-          ? 'it is more than 30 minutes old'
-          : undefined
-  if (wrong) throw new WfError('WF-E-ACK', `the acknowledgement does not count: ${wrong}`)
+type Now = { machineId: string; listingSha256: string; time: Date }
+
+/** Each way an acknowledgement stops counting. */
+const SPENT: readonly (readonly [string, (ack: Ack, now: Now) => boolean])[] = [
+  ['it was already used', (ack) => ack.used],
+  ['it was given on another machine', (ack, now) => ack.machineId !== now.machineId],
+  ['the listing has changed since', (ack, now) => ack.listingSha256 !== now.listingSha256],
+  [
+    'it is more than 30 minutes old',
+    (ack, now) => {
+      const age = now.time.getTime() - Date.parse(ack.issuedAt)
+      return age < 0 || age > ACK_VALID_MS
+    },
+  ],
+]
+
+export function checkAck(ack: Ack, now: Now): void {
+  const wrong = SPENT.find(([, holds]) => holds(ack, now))
+  if (wrong) throw new WfError('WF-E-ACK', `the acknowledgement does not count: ${wrong[0]}`)
 }

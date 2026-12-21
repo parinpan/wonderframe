@@ -39,73 +39,81 @@ export interface ResolvedTree {
 type Layer = { readonly rank: Rank; readonly file: string }
 type CustomizeOf = Profile['customize']
 
-export function resolve(loaded: Loaded, shot?: string): ResolvedTree {
-  const { project, profile, workflow, files } = loaded
-  const chosen = shot === undefined ? undefined : shotOf(project, shot)
-  refuseLater(profile.compose, files.profile)
-  refuseLater(project.compose, files.project)
+interface Told {
+  readonly layer: Layer
+  readonly configure: Project['configure']
+  readonly customize: CustomizeOf
+}
 
-  const bindings = bind(loaded)
-  const boundOf = (kind: 'asset' | 'capability' | 'format') =>
-    Object.entries(bindings)
-      .filter(([role]) => workflow.roles[role]?.kind === kind)
-      .map(([, { value }]) => value)
-
-  const outputId = bindings[workflow.output]?.value
-  const format = outputId === undefined ? undefined : loaded.formats.get(outputId)
-  if (!format) {
-    throw new WfError('WF-E-UNBOUND', `${workflow.id}: its output role ${workflow.output} is not bound to a format`)
-  }
-
-  const layers: { layer: Layer; configure: Project['configure']; customize: CustomizeOf }[] = [
+/** The profile, the project and, for one shot, the shot: in the order in which they win. */
+function toldBy({ project, profile, files }: Loaded, shot: Shot | undefined): Told[] {
+  const told: Told[] = [
     { layer: { rank: 3, file: files.profile }, configure: profile.configure, customize: profile.customize },
     { layer: { rank: 4, file: files.project }, configure: project.configure, customize: project.customize },
-    ...(chosen
-      ? [{ layer: { rank: 5 as Rank, file: files.project }, configure: chosen.configure ?? {}, customize: chosen.customize ?? {} }]
-      : []),
   ]
-
-  const settings: ResolvedTree['settings'] = {}
-  for (const id of boundOf('capability')) {
-    const capability = loaded.capabilities.get(id)
-    if (!capability) throw new WfError('WF-E-UNKNOWN-ID', `there is no ${id}`)
-    settings[id] = defaults(capability.settings, id, id)
+  if (shot) {
+    const layer: Layer = { rank: 5, file: files.project }
+    told.push({ layer, configure: shot.configure ?? {}, customize: shot.customize ?? {} })
   }
-  for (const { layer, configure } of layers) {
-    for (const [id, values] of Object.entries(configure)) {
-      const capability = loaded.capabilities.get(id)
-      if (!capability) throw new WfError('WF-E-UNKNOWN-ID', `${layer.file} configures ${id}, which does not exist`)
-      for (const [name, value] of Object.entries(values)) {
-        const sourced = accept(capability.settings, name, value, `${id}.${name}`, layer)
-        const into = settings[id]
-        if (into) into[name] = sourced
-      }
+  return told
+}
+
+function boundOf({ workflow }: Loaded, bindings: ResolvedTree['bindings'], kind: 'asset' | 'capability'): string[] {
+  return Object.entries(bindings)
+    .filter(([role]) => workflow.roles[role]?.kind === kind)
+    .map(([, { value }]) => value)
+}
+
+function capabilityOf({ capabilities }: Loaded, id: string, told: string): CapabilityDecls {
+  const capability = capabilities.get(id)
+  if (!capability) throw new WfError('WF-E-UNKNOWN-ID', `${told} ${id}, which does not exist`)
+  return capability
+}
+
+function configureOne(
+  loaded: Loaded,
+  settings: ResolvedTree['settings'],
+  { layer, configure: configured }: Told,
+): void {
+  for (const [id, values] of Object.entries(configured)) {
+    const { settings: decls } = capabilityOf(loaded, id, `${layer.file} configures`)
+    for (const [name, value] of Object.entries(values)) {
+      const sourced = accept(decls, name, value, `${id}.${name}`, layer)
+      const into = settings[id]
+      if (into) into[name] = sourced
     }
   }
+}
+
+function configure(loaded: Loaded, bound: string[], told: Told[]): ResolvedTree['settings'] {
+  const settings: ResolvedTree['settings'] = {}
+  for (const id of bound) settings[id] = defaults(capabilityOf(loaded, id, 'a binding names').settings, id, id)
+  for (const each of told) configureOne(loaded, settings, each)
   for (const [id, values] of Object.entries(settings)) {
     requireAll(loaded.capabilities.get(id)?.settings ?? {}, values, id)
   }
+  return settings
+}
 
-  const parameters: ResolvedTree['parameters'] = {}
-  const inUse = boundOf('asset')
-  for (const id of inUse) {
-    const asset = loaded.assets.get(id)
-    if (!asset) throw new WfError('WF-E-UNKNOWN-ID', `there is no ${id}`)
-    parameters[id] = defaults(asset.parameters ?? {}, id, `${id}/asset.json`)
-  }
+function checkVariants(loaded: Loaded): void {
+  const { profile, project, files } = loaded
   for (const [file, variants] of [
     [files.profile, profile.variant],
     [files.project, project.variant],
   ] as const) {
     for (const [id, name] of Object.entries(variants)) {
-      const asset = assetOf(loaded, id, file)
-      const variant = asset.variants?.[name]
-      if (!variant) throw new WfError('WF-E-UNKNOWN-ID', `${file}: ${id} has no variant "${name}"`)
+      if (!assetOf(loaded, id, file).variants?.[name]) {
+        throw new WfError('WF-E-UNKNOWN-ID', `${file}: ${id} has no variant "${name}"`)
+      }
     }
   }
-  // The highest-ranked selection wins.
-  for (const [id, name] of Object.entries({ ...profile.variant, ...project.variant })) {
-    const asset = assetOf(loaded, id, files.project)
+}
+
+/** The highest-ranked selection of a variant wins. */
+function applyVariants(loaded: Loaded, parameters: ResolvedTree['parameters']): void {
+  checkVariants(loaded)
+  for (const [id, name] of Object.entries({ ...loaded.profile.variant, ...loaded.project.variant })) {
+    const asset = assetOf(loaded, id, loaded.files.project)
     for (const [parameter, value] of Object.entries(asset.variants?.[name] ?? {})) {
       const layer: Layer = { rank: 2, file: `${id}#variant:${name}` }
       const sourced = accept(asset.parameters ?? {}, parameter, value, `${id}.values.${parameter}`, layer)
@@ -113,10 +121,18 @@ export function resolve(loaded: Loaded, shot?: string): ResolvedTree {
       if (into) into[parameter] = sourced
     }
   }
-  for (const { layer, customize } of layers) {
-    for (const { asset: id, parameter, value, address } of addresses(customize, layer.file)) {
-      const asset = assetOf(loaded, id, layer.file)
-      const sourced = accept(asset.parameters ?? {}, parameter, value, address, layer)
+}
+
+function customize(loaded: Loaded, bound: string[], told: Told[]): ResolvedTree['parameters'] {
+  const parameters: ResolvedTree['parameters'] = {}
+  for (const id of bound) {
+    const asset = assetOf(loaded, id, 'a binding')
+    parameters[id] = defaults(asset.parameters ?? {}, id, `${id}/asset.json`)
+  }
+  applyVariants(loaded, parameters)
+  for (const { layer, customize: customized } of told) {
+    for (const { asset: id, parameter, value, address } of addresses(customized, layer.file)) {
+      const sourced = accept(assetOf(loaded, id, layer.file).parameters ?? {}, parameter, value, address, layer)
       const into = parameters[id]
       if (into) into[parameter] = sourced
     }
@@ -124,8 +140,33 @@ export function resolve(loaded: Loaded, shot?: string): ResolvedTree {
   for (const [id, values] of Object.entries(parameters)) {
     requireAll(loaded.assets.get(id)?.parameters ?? {}, values, id)
   }
+  return parameters
+}
 
-  return { project: project.id, profile: project.profile, workflow: workflow.id, format, bindings, settings, parameters }
+function formatOf({ workflow, formats }: Loaded, bindings: ResolvedTree['bindings']): Format {
+  const id = bindings[workflow.output]?.value
+  const format = id === undefined ? undefined : formats.get(id)
+  if (!format) {
+    throw new WfError('WF-E-UNBOUND', `${workflow.id}: its output role ${workflow.output} is not bound to a format`)
+  }
+  return format
+}
+
+export function resolve(loaded: Loaded, shot?: string): ResolvedTree {
+  const { project, profile, workflow, files } = loaded
+  refuseLater(profile.compose, files.profile)
+  refuseLater(project.compose, files.project)
+  const told = toldBy(loaded, shot === undefined ? undefined : shotOf(project, shot))
+  const bindings = bind(loaded)
+  return {
+    project: project.id,
+    profile: project.profile,
+    workflow: workflow.id,
+    format: formatOf(loaded, bindings),
+    bindings,
+    settings: configure(loaded, boundOf(loaded, bindings, 'capability'), told),
+    parameters: customize(loaded, boundOf(loaded, bindings, 'asset'), told),
+  }
 }
 
 function shotOf(project: Project, id: string): Shot {
@@ -140,19 +181,25 @@ function refuseLater(compose: Record<string, unknown>, file: string): void {
   }
 }
 
-function bind({ profile, project, workflow, files, assets, capabilities, formats }: Loaded): ResolvedTree['bindings'] {
+function bindOne(loaded: Loaded, role: string, value: string, file: string): void {
+  const { workflow, assets, capabilities, formats } = loaded
+  const declared = workflow.roles[role]
+  if (!declared) throw new WfError('WF-E-UNDECLARED', `${file} binds ${role}, which ${workflow.id} does not have`)
+  const known = { asset: assets, capability: capabilities, format: formats }[declared.kind]
+  if (!known.has(value)) {
+    throw new WfError('WF-E-UNKNOWN-ID', `${file} binds ${role} to ${value}, which is no ${declared.kind} here`)
+  }
+}
+
+function bind(loaded: Loaded): ResolvedTree['bindings'] {
+  const { profile, project, workflow, files } = loaded
   const bindings: ResolvedTree['bindings'] = {}
   for (const [rank, file, register] of [
     [3, files.profile, profile.register],
     [4, files.project, project.register],
   ] as const) {
     for (const [role, value] of Object.entries(register)) {
-      const declared = workflow.roles[role]
-      if (!declared) throw new WfError('WF-E-UNDECLARED', `${file} binds ${role}, which ${workflow.id} does not have`)
-      const known = { asset: assets, capability: capabilities, format: formats }[declared.kind]
-      if (!known.has(value)) {
-        throw new WfError('WF-E-UNKNOWN-ID', `${file} binds ${role} to ${value}, which is no ${declared.kind} here`)
-      }
+      bindOne(loaded, role, value, file)
       bindings[role] = { value, source: { rank, address: role, file } }
     }
   }
@@ -200,21 +247,30 @@ function assetOf({ assets }: Loaded, id: string, file: string): Asset {
   return asset
 }
 
+interface Addressed {
+  asset: string
+  parameter: string
+  value: Value
+}
+
+/** One key of `customize`: a dotted address with a value, or an asset with its `values`. */
+function read(key: string, told: CustomizeOf[string], file: string): Addressed[] {
+  if (key.includes('#')) throw new WfError('WF-E-UNSUPPORTED', `${file}: ${key} addresses a part, which arrives in M2`)
+  const [, asset, parameter] = /^(asset:[^.]+)(?:\.values\.([^.]+))?$/.exec(key) ?? []
+  if (asset && parameter && typeof told !== 'object') return [{ asset, parameter, value: told }]
+  if (asset && !parameter && typeof told === 'object') {
+    return Object.entries(told.values).map(([name, value]) => ({ asset, parameter: name, value }))
+  }
+  throw new WfError('WF-E-DATA', `${file}: "${key}" is not an address with a value`)
+}
+
 /** Flattens both ways of writing a value. Two that reach one value in one file are refused. */
 function addresses(customize: CustomizeOf, file: string) {
-  const found = new Map<string, { asset: string; parameter: string; value: Value; address: string }>()
-  const add = (asset: string, parameter: string, value: Value) => {
-    const address = `${asset}.values.${parameter}`
+  const found = new Map<string, Addressed & { address: string }>()
+  for (const each of Object.entries(customize).flatMap(([key, told]) => read(key, told, file))) {
+    const address = `${each.asset}.values.${each.parameter}`
     if (found.has(address)) throw new WfError('WF-E-AMBIGUOUS', `${file} sets ${address} twice`)
-    found.set(address, { asset, parameter, value, address })
-  }
-  for (const [key, told] of Object.entries(customize)) {
-    if (key.includes('#')) throw new WfError('WF-E-UNSUPPORTED', `${file}: ${key} addresses a part, which arrives in M2`)
-    const [, asset, parameter] = /^(asset:[^.]+)(?:\.values\.([^.]+))?$/.exec(key) ?? []
-    if (asset && parameter && typeof told !== 'object') add(asset, parameter, told)
-    else if (asset && !parameter && typeof told === 'object') {
-      for (const [name, value] of Object.entries(told.values)) add(asset, name, value)
-    } else throw new WfError('WF-E-DATA', `${file}: "${key}" is not an address with a value`)
+    found.set(address, { ...each, address })
   }
   return found.values()
 }

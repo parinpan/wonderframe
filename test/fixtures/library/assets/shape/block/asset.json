@@ -1,0 +1,11 @@
+{
+  "id": "asset:shape/block",
+  "category": "shape",
+  "build": { "capability": "capability:stub-renderer", "entry": "build.txt", "files": ["build.txt"] },
+  "parameters": {
+    "size": { "type": "number", "default": 1, "min": 0.1, "max": 10, "affects": "look" },
+    "tint": { "type": "colour", "creative": true, "affects": "look" },
+    "sway": { "type": "number", "default": 0, "affects": "motion" }
+  },
+  "variants": { "big": { "size": 3 } }
+}

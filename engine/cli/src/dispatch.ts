@@ -31,22 +31,24 @@ export function readOnly(provider: ProviderRead): ProviderRead {
   }
 }
 
+function valueAfter(argv: readonly string[], at: number, word: string): string {
+  const value = argv[at]
+  if (value === undefined || value.startsWith('--')) throw new WfError('WF-E-USAGE', `${word} needs a value`)
+  return value
+}
+
 function parse(argv: readonly string[], flags: readonly string[]) {
   const args: string[] = []
   const options: Record<string, string | true> = {}
   for (let at = 0; at < argv.length; at++) {
     const word = argv[at] as string
-    if (!word.startsWith('--')) args.push(word)
-    else {
-      const name = word.slice(2)
-      if (Object.hasOwn(options, name)) throw new WfError('WF-E-USAGE', `${word} is given twice`)
-      if (flags.includes(name)) options[name] = true
-      else {
-        const value = argv[++at]
-        if (value === undefined || value.startsWith('--')) throw new WfError('WF-E-USAGE', `${word} needs a value`)
-        options[name] = value
-      }
+    if (!word.startsWith('--')) {
+      args.push(word)
+      continue
     }
+    const name = word.slice(2)
+    if (Object.hasOwn(options, name)) throw new WfError('WF-E-USAGE', `${word} is given twice`)
+    options[name] = flags.includes(name) || valueAfter(argv, ++at, word)
   }
   return { args, options }
 }

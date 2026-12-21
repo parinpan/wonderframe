@@ -1,1 +1,12 @@
-{ "name": "@wf/cli", "private": true, "type": "module", "exports": { ".": "./src/dispatch.ts" }, "dependencies": { "@wf/core": "*" } }
+{
+  "name": "@wf/cli",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/dispatch.ts"
+  },
+  "dependencies": {
+    "@wf/core": "*",
+    "zod": "^4.6.7"
+  }
+}
