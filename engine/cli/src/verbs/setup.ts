@@ -17,7 +17,11 @@ import { refuseInWorkTree, userDirs } from '../paths'
 import { runTool } from '../spawn'
 import { makeDir, writeNew, writeWhole } from '../write'
 
+/** Names an export bundle, so that the secret scan knows one wherever it turns up. */
+const MARK = ['wonderframe', 'export', 'bundle'].join('-')
+
 const BundleSchema = z.strictObject({
+  mark: z.string().refine((mark) => mark === MARK),
   version: z.literal(1),
   credentials: CredentialsSchema,
   sshPrivate: z.string().min(1),
@@ -64,6 +68,7 @@ async function exportTo(
   const credentials = readCredentials(config)
   if (!credentials) throw new WfError('WF-E-NOT-SET-UP', 'there is nothing to export')
   const bundle = {
+    mark: MARK,
     version: 1,
     credentials: withKeys ? credentials : { ...credentials, keys: {} },
     sshPrivate: readFileSync(sshKeyFile(config), 'utf8'),

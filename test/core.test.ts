@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import {
   canonicalJson,
   ERRORS,
@@ -16,7 +18,7 @@ import { declsOf, unitsOf } from '../engine/cli/src/plan'
 import { loadProject, type Workspace } from '../engine/cli/src/workspace'
 import { compile } from '../engine/core/src/compile'
 import { type Sandbox, sandbox } from './support/sandbox'
-import { removeRoot } from './support/workdir'
+import { makeDir, removeRoot, writeIn } from './support/workdir'
 
 let box: Sandbox
 let workspace: Workspace
@@ -156,3 +158,50 @@ describe('errors', () => {
     }
   })
 })
+
+describe('ids and creative settings, planted in a copy of the fixtures', () => {
+  const asset = 'test/fixtures/library/assets/shape/block/asset.json'
+  // biome-ignore lint/suspicious/noExplicitAny: a manifest being broken on purpose.
+  const plant = async (file: string, change: (data: Record<string, any>) => void) => {
+    const planted = sandbox('planted')
+    try {
+      const path = join(planted.repo, file)
+      const data = JSON.parse(readFileSync(join(planted.repo, asset), 'utf8'))
+      change(data)
+      if (file !== asset) makeFolders(planted, dirname(file))
+      writeIn(planted.root, path, JSON.stringify(data))
+      await planted.wf(['check', 'fixture-film'])
+      return planted.output.join('\n')
+    } finally {
+      removeRoot(planted.root)
+    }
+  }
+
+  it('refuses an id that does not match its folder', async () => {
+    const output = await plant(asset, (data) => {
+      data.id = 'asset:shape/other'
+    })
+    expect(output).toContain('calls itself asset:shape/other')
+  })
+
+  it('refuses a local resource that takes a library id', async () => {
+    const local = 'test/fixtures/projects/fixture-film/local/shape/block/asset.json'
+    expect(await plant(local, () => {})).toContain('WF-E-AMBIGUOUS')
+  })
+
+  it('refuses a creative setting that has a default', async () => {
+    const output = await plant(asset, (data) => {
+      data.parameters.tint.default = '#ffffff'
+    })
+    expect(output).toContain('WF-E-DATA')
+    expect(output).toContain('creative')
+  })
+})
+
+function makeFolders(box: Sandbox, dir: string): void {
+  let at = box.repo
+  for (const part of dir.split('/')) {
+    at = join(at, part)
+    if (!existsSync(at)) makeDir(box.root, at)
+  }
+}

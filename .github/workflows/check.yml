@@ -24,6 +24,7 @@ jobs:
       - run: npm ci
       - run: node tools/gitleaks.mjs install
       - run: npm run check
+      - run: node tools/secrets.mjs scan-all
       - run: node tools/gitleaks.mjs scan-all
       - name: Set up and check with no provider key
         run: |
