@@ -2,7 +2,7 @@
 import { chmodSync, existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { type Ack, checkAck } from '@wf/core'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { COMMANDS } from '../engine/cli/src/commands'
 import { providerKey } from '../engine/cli/src/credentials'
 import { invocationOf, readOnly } from '../engine/cli/src/dispatch'
@@ -167,6 +167,21 @@ describe('setup and doctor', () => {
     await box.wf(['setup'])
     spoil(box.config)
     expect(await box.wf(['doctor'])).toBe(1)
+  })
+
+  it('has doctor name a missing SSH key, and each missing tool', async () => {
+    await box.wf(['setup'])
+    removeIn(box.root, join(box.config, 'ssh/id_ed25519'))
+    expect(await box.wf(['doctor'])).toBe(1)
+    expect(failure().failed).toContain('the SSH key is missing')
+    vi.stubEnv('PATH', box.root.dir)
+    try {
+      expect(await box.wf(['doctor'])).toBe(1)
+      for (const tool of ['git', 'ssh', 'ssh-keygen', 'tar'])
+        expect(failure().failed).toContain(`${tool} is not installed`)
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 })
 

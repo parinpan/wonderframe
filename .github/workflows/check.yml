@@ -8,8 +8,8 @@ jobs:
   check:
     strategy:
       matrix:
-        # macOS runs when a milestone closes, by hand.
-        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
+        # macOS runs when a milestone closes, by hand: push a tag, or start the workflow.
+        os: ${{ fromJSON((github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
